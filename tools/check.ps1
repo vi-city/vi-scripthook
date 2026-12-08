@@ -21,10 +21,12 @@ try {
     if ($LASTEXITCODE -ne 0) { $failed = $true }
 
     Write-Output "== file size (max $maxLines lines)"
+    # Written by `cargo xtask natives`, a file per namespace of the catalog (AGENTS.md, rule 2).
+    $generated = 'crates[\\/]vi-natives[\\/]src[\\/]generated[\\/]'
     $oversized = @("crates", "xtask") | ForEach-Object {
         Get-ChildItem -Path (Join-Path $repositoryRoot $_) -Recurse -Filter *.rs -File
     } |
-        Where-Object { $_.FullName -notmatch '[\\/]target[\\/]' } |
+        Where-Object { $_.FullName -notmatch '[\\/]target[\\/]' -and $_.FullName -notmatch $generated } |
         ForEach-Object {
             $lines = [System.IO.File]::ReadAllLines($_.FullName).Length
             if ($lines -gt $maxLines) {

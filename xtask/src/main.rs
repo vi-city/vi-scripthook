@@ -6,6 +6,7 @@
 
 mod deploy;
 mod install;
+mod natives;
 mod scan;
 mod selftest;
 
@@ -20,6 +21,10 @@ cargo xtask <command>
   scan      Find the native handlers in the game executable and check them
             against the native catalog.
               --exe <file>       default: ../../game_scarlett_master.exe
+              --catalog <file>   default: ../../natives/natives.json
+
+  natives   Regenerate the wrappers of vi-natives (crates/vi-natives/src/generated)
+            from the native catalog and native-patches.json beside it.
               --catalog <file>   default: ../../natives/natives.json
 
   selftest  Load the loader and the scripthook into this process together
@@ -38,6 +43,7 @@ fn main() -> ExitCode {
   let args: Vec<String> = std::env::args().skip(1).collect();
   let result = match args.first().map(String::as_str) {
     Some("scan") => scan::run(&Options::new(&args[1..])),
+    Some("natives") => natives::run(&Options::new(&args[1..])),
     Some("selftest") => selftest::run(&Options::new(&args[1..])),
     Some("deploy") => deploy::run(&Options::new(&args[1..])),
     _ => {

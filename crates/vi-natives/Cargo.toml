@@ -9,8 +9,5 @@ description = "Typed wrappers for the game's native commands, generated from the
 [dependencies]
 vi-core.workspace = true
 
-[build-dependencies]
-vi-natives-gen.workspace = true
-
 [lints]
 workspace = true

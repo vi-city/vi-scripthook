@@ -1,5 +1,5 @@
 use vi_natives_gen::{
-  GenerateError,
+  GenerateError, GeneratedFile,
   catalog::{CatalogError, Patch, Pointee, Value},
   generate,
   kind::{self, KindError, Param, Plain, Ret},
@@ -32,6 +32,14 @@ fn catalog(namespace: &str, natives: &[(&str, String)]) -> String {
   format!(r#"{{ "{namespace}": {{ {} }} }}"#, natives.join(", "))
 }
 
+fn file<'a>(files: &'a [GeneratedFile], name: &str) -> &'a str {
+  &files
+    .iter()
+    .find(|file| file.name == name)
+    .expect("the file is generated")
+    .source
+}
+
 fn value(ty: &str, cells: u32, evidence: &str) -> Value {
   Value {
     name: "value".to_owned(),
@@ -48,15 +56,19 @@ fn a_command_becomes_an_unsafe_function_in_its_namespace_module() {
     &[("entity", "Entity", 2, ""), ("alive", "BOOL", 1, "")],
     ("Vector3", 2),
   );
-  let source = generate(&catalog("ENTITY", &[("0x6C660BB25792A0F9", coords)]), None).expect("the catalog is valid");
+  let files = generate(&catalog("ENTITY", &[("0x6C660BB25792A0F9", coords)]), None).expect("the catalog is valid");
+  assert_eq!(
+    files.iter().map(|file| file.name.as_str()).collect::<Vec<_>>(),
+    ["entity.rs", "mod.rs"]
+  );
+  let (source, index) = (file(&files, "entity.rs"), file(&files, "mod.rs"));
 
-  assert!(source.contains("pub mod entity {"));
+  assert!(index.contains("pub mod entity;"));
+  assert!(index.contains("#![allow(unsafe_code)]"));
   assert!(source.contains("pub unsafe fn get_entity_coords(entity: crate::Entity, alive: bool) -> crate::Vector3 {"));
   assert!(source.contains("let mut __args = [__p0[0], __p0[1], u64::from(alive)];"));
   assert!(source.contains("unsafe { crate::invoke(0x6C660BB25792A0F9, &mut __args, &mut __ret) };"));
-  assert!(
-    source.contains(r#"NativeInfo { namespace: "ENTITY", name: "GET_ENTITY_COORDS", hash: 0x6C660BB25792A0F9 }"#)
-  );
+  assert!(index.contains(r#"NativeInfo { namespace: "ENTITY", name: "GET_ENTITY_COORDS", hash: 0x6C660BB25792A0F9 }"#));
 }
 
 #[test]
@@ -67,8 +79,9 @@ fn a_command_known_only_by_its_hash_gets_no_wrapper() {
     "MISC",
     &[("0x18C6D4AAB7600333", unnamed), ("0x0000000000000001", named)],
   );
-  let source = generate(&both, None).expect("the catalog is valid");
-  assert!(!source.contains("18C6D4AAB7600333"));
+  let files = generate(&both, None).expect("the catalog is valid");
+  let source = file(&files, "misc.rs");
+  assert!(files.iter().all(|file| !file.source.contains("18C6D4AAB7600333")));
   assert!(source.contains("pub unsafe fn named_by_the_community() {"));
   assert!(source.contains("crate::invoke(0x0000000000000001, &mut [], &mut [])"));
 }
@@ -82,7 +95,8 @@ fn a_patched_pointer_is_a_mutable_reference_written_back_after_the_call() {
   );
   let patches = r#"{ "natives": { "0x2FAB58182347222A": { "parameters": {
     "minimum": { "ref": "Vector3Ref", "direction": "out" } } } } }"#;
-  let source = generate(&catalog("MISC", &[("0x2FAB58182347222A", dimensions)]), Some(patches)).expect("valid");
+  let files = generate(&catalog("MISC", &[("0x2FAB58182347222A", dimensions)]), Some(patches)).expect("valid");
+  let source = file(&files, "misc.rs");
   assert!(source.contains("pub unsafe fn get_model_dimensions(model: u64, minimum: &mut crate::Vector3) {"));
   assert!(source.contains("let mut __p1: [f32; 4] = Default::default();"));
   assert!(source.contains("*minimum = crate::Vector3::from_lanes(__p1);"));

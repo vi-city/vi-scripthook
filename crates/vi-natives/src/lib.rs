@@ -10,12 +10,12 @@
 //!   handler read cells that were not passed or write more than was reserved.
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
 
-mod commands;
+mod generated;
 mod handles;
 mod invoker;
 mod text;
 
-pub use commands::*;
+pub use generated::*;
 pub use handles::*;
 pub(crate) use invoker::invoke;
 pub use invoker::{Invoker, InvokerAlreadySet, set_invoker};

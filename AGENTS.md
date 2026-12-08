@@ -8,8 +8,9 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
   to look elsewhere: `game_scarlett_master.exe` (the executable), `natives/natives.json` (the native catalog) and
   `Larp/` (larp's folder).
 - A fact about the game that the code relies on is noted beside that code, in a line or two (rules 14 and 17).
-- `crates/vi-natives` is generated when it is built, from the native catalog (`VI_NATIVES_CATALOG`, or the place
-  above) and `native-patches.json` beside it. Without the catalog the workspace does not build.
+- The wrappers of `crates/vi-natives` are generated from the native catalog and checked in
+  (`crates/vi-natives/src/generated/`). Never edit them: change the catalog or the generator, and run
+  `cargo xtask natives`.
 - The toolchain is Rust 1.94.0 (`rust-toolchain.toml`). Nightly is used for rustfmt only.
 
 Workspace layout. A crate appears with the work that fills it; no empty placeholder crates.
@@ -28,13 +29,14 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   per named command (`emit`). A type it does not know stops the generation. No game, no operating system.
 - `crates/vi-natives` (`vi-natives`): the generated wrappers, one module per namespace (`ped::`, `vehicle::`), with
   what they need at run time: the handle types (`handles`), the VM string (`text`) and the invoker a host sets
-  (`invoker`). Its `build.rs` runs the generator.
+  (`invoker`). The wrappers are the files of `generated/`, written by `cargo xtask natives`.
 - `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's image
   among the loaded modules (`image`), scans its natives, hooks `PLAYER_PED_ID` with MinHook for a tick on the script
   thread (`tick`), gives `vi-natives` its invoker over the handlers it found (`handlers`), and logs through `tracing`
   to `vi_scripthook.log` beside itself (`logging`).
 - `xtask`: the project's tasks, run as `cargo xtask <command>`:
   - `scan` runs the native scan on the executable file and checks it against the native catalog;
+  - `natives` regenerates the wrappers of `vi-natives` from the native catalog and formats them;
   - `selftest` loads the loader and the scripthook into its own process beside the mapped game image, without starting
     the game, and checks what they report;
   - `deploy` builds and installs into larp's folder (`bin\<proxy>.dll`, `mods\vi_scripthook.dll`).
@@ -50,6 +52,7 @@ Hard requirements:
    only the files.
 1. Before writing or reviewing Rust code, read `.claude/skills/rust-code-quality/SKILL.md` and follow it.
 2. Rust source files stay under 600 lines. At 600+, split by responsibility first; never create a 600+ line file.
+   The generated wrappers (`crates/vi-natives/src/generated/`) are exempt.
 3. Functions stay small: clippy's `too_many_lines` (80) and `cognitive_complexity` (25) are warnings, and warnings
    fail the check.
 4. Never go outside the requested scope. Report unrelated issues or tempting improvements instead of doing them.
@@ -65,7 +68,7 @@ Hard requirements:
    `crates/vi-core/src/call.rs` (a handler is called through a pointer); `crates/vi-process/src/memory.rs`
    (`VirtualQuery`, and slices of memory no Rust code owns) and `module.rs` (the Windows loader);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
-   `crates/vi-natives/src/commands.rs` (the generated wrappers) and `invoker.rs` (the host's function pointer);
+   `crates/vi-natives/src/generated/` (the generated wrappers) and `invoker.rs` (the host's function pointer);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
    of the game's handlers) and `tick.rs` (MinHook's hook, and the detour the game calls). Among the tests:
    `crates/vi-core/tests/call.rs` and `crates/vi-natives/tests/wrappers.rs`.

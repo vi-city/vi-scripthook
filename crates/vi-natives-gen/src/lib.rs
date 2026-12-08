@@ -1,4 +1,5 @@
-//! Turns the native catalog into the Rust source of `vi-natives`: one `unsafe fn` per named command.
+//! Turns the native catalog into the Rust source of `vi-natives`: one `unsafe fn` per named command, in a file per
+//! namespace.
 
 pub mod catalog;
 mod emit;
@@ -8,6 +9,7 @@ pub mod names;
 use std::{collections::HashSet, fmt};
 
 use catalog::{CatalogError, Native, Patches};
+pub use emit::GeneratedFile;
 use emit::Wrapper;
 use kind::KindError;
 
@@ -44,7 +46,7 @@ impl std::error::Error for GenerateError {}
 
 /// The source for the named commands of `catalog` (the text of `natives.json`), corrected by `patches` (the text of
 /// `native-patches.json`).
-pub fn generate(catalog: &str, patches: Option<&str>) -> Result<String, GenerateError> {
+pub fn generate(catalog: &str, patches: Option<&str>) -> Result<Vec<GeneratedFile>, GenerateError> {
   let natives = catalog::parse(catalog).map_err(GenerateError::Catalog)?;
   let patches = patches
     .map(catalog::parse_patches)

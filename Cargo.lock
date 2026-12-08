@@ -308,7 +308,6 @@ name = "vi-natives"
 version = "0.1.0"
 dependencies = [
  "vi-core",
- "vi-natives-gen",
 ]
 
 [[package]]
@@ -360,6 +359,7 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "vi-core",
+ "vi-natives-gen",
  "vi-process",
 ]
 
