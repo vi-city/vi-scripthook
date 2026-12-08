@@ -72,7 +72,8 @@ fn a_command_becomes_an_unsafe_function_in_its_namespace_module() {
   assert!(source.contains("unsafe { crate::invoke(0x6C660BB25792A0F9, &mut __args, &mut __ret) };"));
   assert!(index.contains(concat!(
     r#"NativeInfo { namespace: "ENTITY", name: "GET_ENTITY_COORDS", hash: 0x6C660BB25792A0F9, "#,
-    r#"params: &[("entity", P::Value(V::Entity)), ("alive", P::Value(V::Bool))], ret: Some(V::Vector3) }"#
+    r#"confidence: "guide", params: &[("entity", P::Value(V::Entity)), ("alive", P::Value(V::Bool))], "#,
+    r#"ret: Some(V::Vector3) }"#
   )));
 }
 

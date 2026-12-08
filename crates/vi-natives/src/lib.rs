@@ -31,6 +31,8 @@ pub struct NativeInfo {
   pub namespace: &'static str,
   pub name: &'static str,
   pub hash: u64,
+  /// The catalog's confidence in the signature, in its own words (`verified-high`, `guide`).
+  pub confidence: &'static str,
   /// The wrapper's parameters, by name.
   pub params: &'static [(&'static str, signature::Param)],
   pub ret: Option<signature::Value>,

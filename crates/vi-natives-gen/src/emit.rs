@@ -275,10 +275,12 @@ fn info(wrapper: &Wrapper) -> String {
     Ret::Plain(plain) => format!("Some({})", value_info(plain)),
   };
   format!(
-    "  crate::NativeInfo {{ namespace: \"{}\", name: \"{}\", hash: 0x{:016X}, params: &[{}], ret: {ret} }},\n",
+    "  crate::NativeInfo {{ namespace: \"{}\", name: \"{}\", hash: 0x{:016X}, confidence: \"{}\", params: &[{}], \
+     ret: {ret} }},\n",
     wrapper.namespace,
     wrapper.command,
     wrapper.hash,
+    wrapper.confidence,
     params.join(", "),
   )
 }
