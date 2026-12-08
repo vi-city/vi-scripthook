@@ -343,14 +343,67 @@ fn a_file_is_a_js_file_of_the_folder_or_of_a_folder_in_it_and_nothing_else() {
   snippets
     .rename("racing/track/layout.js", "racing/layout.js")
     .expect("moved up");
-  assert!(
-    !snippets.dir().join("racing").join("track").exists(),
-    "the folder it left empty goes"
+  let (files, folders) = snippets.tree().expect("readable");
+  assert_eq!(files, ["c.js", "racing/layout.js", "racing/main.js"]);
+  assert_eq!(folders, ["racing", "racing/track"], "a folder left empty stays");
+
+  snippets.create_folder("racing/audio").expect("an empty folder");
+  assert!(matches!(
+    snippets.create_folder("racing/audio"),
+    Err(SnippetError::Exists(_))
+  ));
+  for bad in ["", "../out", "racing/../out", "racing//x", ".hidden"] {
+    assert!(
+      matches!(snippets.create_folder(bad), Err(SnippetError::Name(_))),
+      "{bad:?}"
+    );
+  }
+  snippets.rename_folder("racing/audio", "racing/sound").expect("renamed");
+  snippets
+    .rename_folder("racing", "drift")
+    .expect("renamed with what is in it");
+  assert_eq!(snippets.files_in("drift").expect("readable"), 2);
+  assert_eq!(snippets.delete_folder("drift").expect("deleted"), 2);
+  assert_eq!(
+    snippets.tree().expect("readable"),
+    (vec!["c.js".to_owned()], Vec::new())
   );
-  snippets.delete("racing/layout.js").expect("it is there");
-  snippets.delete("racing/main.js").expect("it is there");
-  assert!(!snippets.dir().join("racing").exists());
-  assert_eq!(snippets.list().expect("readable"), ["c.js"]);
+}
+
+#[test]
+fn a_script_turned_off_stays_off_without_the_game_and_goes_at_once_with_it() {
+  let dir = folder("turn");
+  let scripts = dir.join("mods").join("scripts");
+  fs::create_dir_all(scripts.join("racing")).expect("the scripts folder can be made");
+  fs::write(scripts.join("racing").join("main.js"), "").expect("writable");
+  let pipe = scripthook("turn", move |request| match request {
+    Request::Status => status(&scripts, None),
+    Request::Unload { name } => Answer::Reload {
+      scripts: vec![format!("all but {name}")],
+    },
+    Request::ReloadScript { name } => Answer::Reload { scripts: vec![name] },
+    _ => Answer::NotTicking,
+  });
+  let desk = Desk::new(&pipe, dir.join("settings.json"));
+  desk.state();
+  assert_eq!(
+    desk.turn("racing", false).expect("turned off"),
+    Some(vec!["all but racing".to_owned()])
+  );
+  assert_eq!(desk.folder(Place::Scripts).expect("readable").off, ["racing"]);
+  assert_eq!(
+    desk.turn("racing", true).expect("turned on"),
+    Some(vec!["racing".to_owned()])
+  );
+  assert!(desk.folder(Place::Scripts).expect("readable").off.is_empty());
+
+  let later = Desk::new(&self::pipe("turn-nobody"), dir.join("settings.json"));
+  assert_eq!(
+    later.turn("racing", false).expect("turned off"),
+    None,
+    "no game to unload it from"
+  );
+  assert_eq!(later.folder(Place::Scripts).expect("readable").off, ["racing"]);
 }
 
 #[test]
@@ -369,9 +422,16 @@ fn the_declarations_name_every_command_and_what_a_script_has_beside_them() {
     );
   }
   assert!(text.contains("  getEntityCoords(entity: Entity | null, alive: boolean): Vector3;"));
-  assert!(text.contains("`GET_ENTITY_COORDS` in ENTITY, `0x6C660BB25792A0F9`."));
+  let coords = text
+    .find("`GET_ENTITY_COORDS` `0x6C660BB25792A0F9` in ENTITY")
+    .expect("its documentation");
+  let coords = &text[coords..text[coords..].find("*/").map_or(text.len(), |end| coords + end)];
+  assert!(coords.contains("@param entity an entity handle"), "{coords}");
+  assert!(coords.contains("@param alive true or false"), "{coords}");
+  assert!(coords.contains("@returns a position { x, y, z }"), "{coords}");
+  assert!(coords.contains("@confidence "), "{coords}");
   assert!(text.contains("declare function wait(ms: number): Promise<void>;"));
   assert!(text.contains("declare const console: {"));
   let by_hash = text.find("Known only by its hash").expect("some commands have no name");
-  assert!(text[by_hash..].contains("Catalog confidence: unnamed."));
+  assert!(text[by_hash..].contains("@confidence unnamed"));
 }

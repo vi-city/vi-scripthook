@@ -36,7 +36,8 @@ export type Log = { lines: LogLine[]; lost: boolean; last: number };
 /** One of the two folders of `.js` files: what is run on request, and what the game loads. */
 export type Place = "snippets" | "scripts";
 
-export type Folder = { dir: string | null; names: string[] };
+/** `names` are the files and `folders` every folder, empty ones too, by paths with `/`; `off` the scripts turned off. */
+export type Folder = { dir: string | null; names: string[]; folders: string[]; off: string[] };
 
 export type Installed = { installed: "exists" } | { installed: "done"; loaded: boolean; scripts: string[] };
 
@@ -52,6 +53,14 @@ export interface Backend {
   create(place: Place, name: string): Promise<void>;
   rename(place: Place, from: string, to: string): Promise<void>;
   remove(place: Place, name: string): Promise<void>;
+  createFolder(place: Place, folder: string): Promise<void>;
+  renameFolder(place: Place, from: string, to: string): Promise<void>;
+  /** How many files went with it. */
+  deleteFolder(place: Place, folder: string): Promise<number>;
+  /** Turns a script off or on, now and from now on. The scripts loaded after it; `null` without the game. */
+  turn(script: string, on: boolean): Promise<string[] | null>;
+  /** Loads one script again; the others go on. The scripts loaded after it. */
+  reloadScript(script: string): Promise<string[]>;
   /** Copies a snippet into the scripts and reloads. */
   install(name: string, replace: boolean): Promise<Installed>;
   declarations(): Promise<string>;
@@ -76,6 +85,11 @@ const tauri: Backend = {
   create: (place, name) => invoke("file_create", { place, name }),
   rename: (place, from, to) => invoke("file_rename", { place, from, to }),
   remove: (place, name) => invoke("file_delete", { place, name }),
+  createFolder: (place, folder) => invoke("folder_create", { place, folder }),
+  renameFolder: (place, from, to) => invoke("folder_rename", { place, from, to }),
+  deleteFolder: (place, folder) => invoke("folder_delete", { place, folder }),
+  turn: (name, on) => invoke("script_turn", { name, on }),
+  reloadScript: (name) => invoke("script_reload", { name }),
   install: (name, replace) => invoke("install", { name, replace }),
   declarations: () => invoke("declarations"),
   setTitle: (title) => getCurrentWindow().setTitle(title),

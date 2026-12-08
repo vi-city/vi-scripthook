@@ -46,7 +46,12 @@ struct Places {
 pub struct Folder {
   /// `None` until the game has been seen once: the folder is found through it.
   pub dir: Option<String>,
+  /// The files, by their paths with `/`.
   pub names: Vec<String>,
+  /// Every folder, empty ones too, by its path with `/`.
+  pub folders: Vec<String>,
+  /// The scripts turned off: not loaded until turned on. Empty for the snippets.
+  pub off: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -131,12 +136,56 @@ impl Desk {
       return Ok(Folder {
         dir: None,
         names: Vec::new(),
+        folders: Vec::new(),
+        off: Vec::new(),
       });
     };
+    let (names, folders) = files.tree()?;
+    let off = match place {
+      Place::Scripts => vi_js::turned_off::read(files.dir()).map_err(SnippetError::Io)?,
+      Place::Snippets => Vec::new(),
+    };
     Ok(Folder {
-      names: files.list()?,
+      names,
+      folders,
+      off,
       dir: Some(files.dir().display().to_string()),
     })
+  }
+
+  pub fn create_folder(&self, place: Place, folder: &str) -> Result<(), DeskError> {
+    Ok(self.files(place)?.create_folder(folder)?)
+  }
+
+  pub fn rename_folder(&self, place: Place, from: &str, to: &str) -> Result<(), DeskError> {
+    Ok(self.files(place)?.rename_folder(from, to)?)
+  }
+
+  /// How many files went with the folder.
+  pub fn delete_folder(&self, place: Place, folder: &str) -> Result<usize, DeskError> {
+    Ok(self.files(place)?.delete_folder(folder)?)
+  }
+
+  /// Turns the script `name` off or on: from now on, at every start and reload, until changed. With the game there
+  /// it is also unloaded, or loaded, at once: the scripts loaded after it, `None` without the game.
+  pub fn turn(&self, name: &str, on: bool) -> Result<Option<Vec<String>>, DeskError> {
+    let scripts = self.files(Place::Scripts)?;
+    vi_js::turned_off::set(scripts.dir(), name, !on).map_err(SnippetError::Io)?;
+    let now = if on {
+      self.game.reload_script(name)
+    } else {
+      self.game.unload(name)
+    };
+    match now {
+      Ok(loaded) => Ok(Some(loaded)),
+      Err(LinkError::NoServer) => Ok(None),
+      Err(error) => Err(DeskError::Link(error)),
+    }
+  }
+
+  /// Loads the script `name` again from its files; the others go on. The scripts loaded after it.
+  pub fn reload_script(&self, name: &str) -> Result<Vec<String>, DeskError> {
+    self.game.reload_script(name).map_err(DeskError::Link)
   }
 
   pub fn read(&self, place: Place, name: &str) -> Result<String, DeskError> {

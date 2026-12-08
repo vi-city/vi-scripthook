@@ -33,19 +33,49 @@ const declarations = `
 type Vector3 = { x: number; y: number; z: number };
 type Entity = string;
 declare const natives: {
-  /** \`PLAYER_PED_ID\` in PLAYER. Catalog confidence: verified-high. */
+  /**
+   * \`PLAYER_PED_ID\` \`0xD80958FC74E988A6\` in PLAYER
+   *
+   * @returns an entity handle
+   * @confidence verified-high — how sure the catalog is of this signature
+   */
   playerPedId(): Entity | null;
-  /** \`GET_ENTITY_COORDS\` in ENTITY. Catalog confidence: guide. */
+  /**
+   * \`GET_ENTITY_COORDS\` \`0x6C660BB25792A0F9\` in ENTITY
+   *
+   * @param entity an entity handle
+   * @param alive true or false
+   * @returns a position { x, y, z }
+   * @confidence guide — how sure the catalog is of this signature
+   */
   getEntityCoords(entity: Entity | null, alive: boolean): Vector3;
-  /** \`GET_ENTITY_HEADING\` in ENTITY. Catalog confidence: corroborated. */
+  /**
+   * \`GET_ENTITY_HEADING\` \`0x91D0AAF83DCF226A\` in ENTITY
+   *
+   * @param entity an entity handle
+   * @returns a number
+   * @confidence corroborated — how sure the catalog is of this signature
+   */
   getEntityHeading(entity: Entity | null): number;
-  /** \`GET_ENTITY_HEALTH\` in ENTITY. Catalog confidence: verified-high. */
+  /**
+   * \`GET_ENTITY_HEALTH\` \`0x158C3F087DC97878\` in ENTITY
+   *
+   * @param entity an entity handle
+   * @returns a whole number
+   * @confidence verified-high — how sure the catalog is of this signature
+   */
   getEntityHealth(entity: Entity | null): number;
-  /** \`GET_ENTITY_HEIGHT_ABOVE_GROUND\` in ENTITY. Catalog confidence: verified-medium. */
-  getEntityHeightAboveGround(entity: Entity | null, b1: boolean): number;
-  /** \`SET_ENTITY_HEALTH\` in ENTITY. Catalog confidence: guide. */
-  setEntityHealth(entity: Entity | null, health: number, p2: number): void;
-  /** \`GET_WATER_HEIGHT\` in WATER. Catalog confidence: guide. */
+  /**
+   * \`SET_CLOCK_TIME\` \`0x04D21127C5AD3A60\` in CLOCK
+   *
+   * @param hour a whole number
+   * @param minute a whole number
+   * @param second a whole number
+   * @param notify true or false
+   * @confidence verified-high — how sure the catalog is of this signature
+   */
+  setClockTime(hour: number, minute: number, second: number, notify: boolean): void;
+  /** \`GET_WATER_HEIGHT\` in WATER. */
   getWaterHeight(position: Vector3): [boolean, number];
 };
 declare function wait(ms: number): Promise<void>;
@@ -73,16 +103,40 @@ const scripts = new Map<string, string>([
   ["racing/main.js", 'import { laps } from "./track/layout.js";\n\nexport function lap(n) {\n  return n % laps;\n}\n'],
   ["racing/track/layout.js", "export const laps = 3;\n"],
   ["hud/main.js", 'import { lap } from "script:racing";\n\nconsole.log(`lap ${lap(4)}`);\n'],
-  ["notes/todo.js", "// Not a script: this folder has no main.js.\n"],
+  ["drift/notes.js", "// Not a script: this folder has no main.js.\n"],
 ]);
 const files: Record<Place, Map<string, string>> = { snippets, scripts };
-/** As the game would: the files at the top and the folders with a main.js, but for one that does not parse. */
+/** Folders with no file in them. */
+const emptyFolders: Record<Place, Set<string>> = { snippets: new Set(), scripts: new Set(["racing/audio"]) };
+const off = new Set(["position.js"]);
+/** As the game would: the files at the top and the folders with a main.js, but those turned off and one that does
+ * not parse. */
 const loaded = () =>
   [...scripts.keys()]
-    .filter((name) => !name.includes("/") || name.endsWith("/main.js"))
+    .filter((name) => !name.includes("/") || /^[^/]+\/main\.js$/.test(name))
     .map((name) => name.replace(/\/main\.js$/, ""))
-    .filter((name) => name !== "broken.js")
+    .filter((name) => name !== "broken.js" && !off.has(name))
     .sort();
+/** Every folder of `place`: those of its files, and the empty ones. */
+const foldersOf = (place: Place) => {
+  const found = new Set(emptyFolders[place]);
+  for (const name of files[place].keys()) {
+    const parts = name.split("/").slice(0, -1);
+    parts.forEach((_, at) => found.add(parts.slice(0, at + 1).join("/")));
+  }
+  for (const folder of [...found]) {
+    const parts = folder.split("/");
+    parts.forEach((_, at) => found.add(parts.slice(0, at + 1).join("/")));
+  }
+  return [...found].sort();
+};
+const moveFolder = <T>(map: Map<string, T>, from: string, to: string) => {
+  for (const [name, value] of [...map]) {
+    if (!name.startsWith(`${from}/`)) continue;
+    map.delete(name);
+    map.set(to + name.slice(from.length), value);
+  }
+};
 
 export const fixture: Backend = {
   async gameState(): Promise<GameState> {
@@ -118,7 +172,34 @@ export const fixture: Backend = {
     return loaded();
   },
   async folder(place) {
-    return { dir: `E:\\gta6\\Larp\\mods\\${place}`, names: [...files[place].keys()].sort() };
+    const dir = `E:\\gta6\\Larp\\mods\\${place}`;
+    return { dir, names: [...files[place].keys()].sort(), folders: foldersOf(place), off: place === "scripts" ? [...off] : [] };
+  },
+  async createFolder(place, folder) {
+    if (foldersOf(place).includes(folder)) throw new Error(`there is a ${folder} already`);
+    emptyFolders[place].add(folder);
+  },
+  async renameFolder(place, from, to) {
+    moveFolder(files[place], from, to);
+    for (const folder of [...emptyFolders[place]]) {
+      if (folder !== from && !folder.startsWith(`${from}/`)) continue;
+      emptyFolders[place].delete(folder);
+      emptyFolders[place].add(to + folder.slice(from.length));
+    }
+  },
+  async deleteFolder(place, folder) {
+    const gone = [...files[place].keys()].filter((name) => name.startsWith(`${folder}/`));
+    for (const name of gone) files[place].delete(name);
+    for (const empty of [...emptyFolders[place]]) if (empty === folder || empty.startsWith(`${folder}/`)) emptyFolders[place].delete(empty);
+    return gone.length;
+  },
+  async turn(name, on) {
+    if (on) off.delete(name);
+    else off.add(name);
+    return gameOff ? null : loaded();
+  },
+  async reloadScript() {
+    return loaded();
   },
   async read(place, name) {
     return files[place].get(name) ?? "";

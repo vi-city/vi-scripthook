@@ -47,7 +47,12 @@ export interface EditorEvents {
   navigate(name: string, at: monaco.IRange | monaco.IPosition | undefined): void;
   moved(position: Position): void;
   run(): void;
+  /** What the file `name` may import: `./` and `../` paths of its own script's files, and `script:<name>`. */
+  importable(name: string): string[];
 }
+
+/** The start of an import's specifier, up to the cursor: `from "`, `import("`, or `import "`. */
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\n]*)$/;
 
 /**
  * Resolves once the editor can be made: its font is there to be measured, and its grammar is in place.
@@ -174,6 +179,41 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
   document.fonts.addEventListener("loadingdone", () => monaco.editor.remeasureFonts());
 
   const models = new Map<string, monaco.editor.ITextModel>();
+
+  // The completions' details (a command's parameters, its hash, the catalog's confidence) are shown beside the list
+  // from the start, as the design has them, not only once asked for. Monaco has no option for it: its own toggle is
+  // run once, the first time the list shows.
+  const suggest = editor.getContribution("editor.contrib.suggestController") as
+    | { widget?: { value?: { onDidShow?: (listener: () => void) => monaco.IDisposable } } }
+    | null;
+  const firstShow = suggest?.widget?.value?.onDidShow?.(() => {
+    firstShow?.dispose();
+    editor.trigger("vi", "toggleSuggestionDetails", null);
+  });
+
+  // TypeScript completes the paths of a file system, which the checker here has none of: what a file may import is
+  // offered from the app's own list.
+  monaco.languages.registerCompletionItemProvider("javascript", {
+    triggerCharacters: ['"', "'", "/", ":", "."],
+    provideCompletionItems(model, position) {
+      const before = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
+      const typed = SPECIFIER.exec(before)?.[2];
+      const name = [...models].find(([, candidate]) => candidate === model)?.[0];
+      if (typed === undefined || name === undefined) return { suggestions: [] };
+      const range = new monaco.Range(position.lineNumber, position.column - typed.length, position.lineNumber, position.column);
+      const suggestions = events.importable(name).map((specifier, order) => ({
+        label: specifier,
+        kind: specifier.startsWith("script:")
+          ? monaco.languages.CompletionItemKind.Module
+          : monaco.languages.CompletionItemKind.File,
+        detail: specifier.startsWith("script:") ? "another script" : "a file of this script",
+        insertText: specifier,
+        range,
+        sortText: String(order).padStart(4, "0"),
+      }));
+      return { suggestions };
+    },
+  });
   const views = new Map<string, monaco.editor.ICodeEditorViewState | null>();
   let shown: string | null = null;
   const errorMark = editor.createDecorationsCollection();

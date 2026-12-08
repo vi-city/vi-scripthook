@@ -4,19 +4,27 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  Ellipsis,
   FileCode,
+  FilePlus,
   Folder,
   FolderOpen,
+  FolderPlus,
   type IconNode,
+  Lightbulb,
   Loader,
   Minus,
   Package,
   Pencil,
   Play,
+  Power,
+  PowerOff,
   Plus,
   RefreshCw,
+  SquareCode,
   Square,
   Trash2,
+  TriangleAlert,
   Unplug,
   X,
   createElement,
@@ -49,9 +57,17 @@ const ICONS = {
   chevronDown: ChevronDown,
   chevronRight: ChevronRight,
   copy: Copy,
+  more: Ellipsis,
+  newFile: FilePlus,
+  tip: Lightbulb,
+  power: Power,
+  powerOff: PowerOff,
+  code: SquareCode,
+  warn: TriangleAlert,
   file: FileCode,
   folder: Folder,
   folderOpen: FolderOpen,
+  newFolder: FolderPlus,
   install: ArrowDownToLine,
   loader: Loader,
   minimize: Minus,
@@ -67,7 +83,9 @@ const ICONS = {
   x: X,
 } satisfies Record<string, IconNode>;
 
-export function icon(name: keyof typeof ICONS, size = 14): SVGElement {
+export type IconName = keyof typeof ICONS;
+
+export function icon(name: IconName, size = 14): SVGElement {
   return createElement(ICONS[name], { class: "icon", width: size, height: size });
 }
 

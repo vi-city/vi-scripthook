@@ -1,5 +1,7 @@
 import type { Folder, GameState, Place } from "./backend";
-import { fill, h, icon, must } from "./dom";
+import { ask } from "./dialog";
+import { fill, h, icon } from "./dom";
+import { type MenuItem, showMenu } from "./menu";
 
 /** A file of one of the two folders, named by its path in it with `/`: `racing/track/layout.js`. */
 export type FileRef = { place: Place; name: string };
@@ -11,31 +13,39 @@ export type SidebarView = {
   reloading: boolean;
 };
 
+/** Each rejects with the reason for the person. */
 export interface SidebarEvents {
   open(file: FileRef): void;
-  /** Each rejects with the reason for the person. */
-  create(file: FileRef): Promise<void>;
+  createFile(file: FileRef): Promise<void>;
+  createFolder(place: Place, folder: string): Promise<void>;
+  /** A folder at the top of the scripts with an empty `main.js`. */
+  createScript(name: string): Promise<void>;
   rename(file: FileRef, to: string): Promise<void>;
+  renameFolder(place: Place, from: string, to: string): Promise<void>;
   remove(file: FileRef): Promise<void>;
+  removeFolder(place: Place, folder: string): Promise<void>;
+  turn(script: string, on: boolean): Promise<void>;
+  reloadScript(script: string): Promise<void>;
   reload(): void;
+  copyPath(place: Place, path: string): void;
 }
 
-/** `inside` is the folder a new file goes into, as the start of its name: `racing/track/`, or "" at the top. */
-type Editing = { kind: "new"; place: Place; inside: string } | ({ kind: "rename" | "delete" } & FileRef) | null;
+/** What is being typed in the tree, and where: a new file, folder or script, or a new name. */
+type Editing =
+  | { kind: "file" | "folder"; place: Place; inside: string }
+  | { kind: "script" }
+  | { kind: "rename"; place: Place; path: string; folder: boolean }
+  | { kind: "delete"; file: FileRef }
+  | null;
 
 type Branch = { folders: Map<string, Branch>; files: string[] };
 
 const PLACES: Place[] = ["snippets", "scripts"];
-const WHAT: Record<Place, { one: string; none: string }> = {
-  snippets: { one: "snippet", none: "No snippets yet. The + writes one: code to run in the game when you say." },
-  scripts: {
-    one: "script",
-    none: "No scripts. A script is a .js file here, or a folder with a main.js; the game loads it at start and on a reload.",
-  },
-};
 /** The file of a script that is a folder, the one the game runs. */
 const MAIN = "main.js";
 const INDENT_PX = 14;
+/** Set once the person has asked not to be warned before main.js is renamed or deleted. */
+const NO_MAIN_WARNING = "vi-desktop.no-main-warning";
 
 /** `name`, with the ending a file here has if the person left it out. */
 function asFileName(typed: string): string {
@@ -43,32 +53,42 @@ function asFileName(typed: string): string {
   return name === "" || name.toLowerCase().endsWith(".js") ? name : `${name}.js`;
 }
 
-function branches(names: string[]): Branch {
+const asFolderName = (typed: string) => typed.trim().replace(/\\/g, "/").replace(/\/+$/, "");
+const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+/** The folders a path is in, with its `/`: `racing/track/` for `racing/track/layout.js`, "" at the top. */
+const parentOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+
+function branches(folder: Folder): Branch {
   const top: Branch = { folders: new Map(), files: [] };
-  for (const name of names) {
-    const parts = name.split("/");
+  const reach = (path: string[]) => {
     let branch = top;
-    for (const folder of parts.slice(0, -1)) {
-      let next = branch.folders.get(folder);
+    for (const part of path) {
+      let next = branch.folders.get(part);
       if (!next) {
         next = { folders: new Map(), files: [] };
-        branch.folders.set(folder, next);
+        branch.folders.set(part, next);
       }
       branch = next;
     }
-    branch.files.push(name);
-  }
+    return branch;
+  };
+  for (const path of folder.folders) reach(path.split("/"));
+  for (const name of folder.names) reach(name.split("/").slice(0, -1)).files.push(name);
   return top;
 }
 
-const baseName = (name: string) => name.slice(name.lastIndexOf("/") + 1);
 const indented = (row: HTMLElement, depth: number) => {
   row.style.paddingLeft = `${30 + depth * INDENT_PX}px`;
   return row;
 };
 
-export function createSidebar(events: SidebarEvents): (view: SidebarView) => void {
-  const tree = must<HTMLElement>("#files");
+export interface Sidebar {
+  render(view: SidebarView): void;
+  /** Starts a new file (a snippet) or a new script, as Ctrl+N and Ctrl+Shift+N do. */
+  start(what: "snippet" | "script"): void;
+}
+
+export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar {
   /** Folders that are closed, as `place/path/`. */
   const folded = new Set<string>();
   let editing: Editing = null;
@@ -88,22 +108,42 @@ export function createSidebar(events: SidebarEvents): (view: SidebarView) => voi
         render();
       },
     );
-  const stop = (act: () => void) => (event: MouseEvent) => {
-    event.stopPropagation();
-    act();
-  };
 
-  function nameInput(place: Place, depth: number, initial: string, done: (name: string) => Promise<void>): HTMLElement {
+  /** Whether main.js may go: a warning first, unless the person asked for none. */
+  async function mainMayGo(script: string, what: "Rename" | "Delete"): Promise<boolean> {
+    if (localStorage.getItem(NO_MAIN_WARNING) === "yes") return true;
+    const answer = await ask({
+      title: `${what} ${script}/${MAIN}?`,
+      body: `${MAIN} is the file the game runs. Without it, ${script} is a folder and no longer a script: the game skips it on the next reload, and scripts that import script:${script} do not load.`,
+      confirm: `${what} ${MAIN}`,
+      keep: "Keep it",
+      danger: what === "Delete",
+      check: `Don't warn me about ${MAIN} again`,
+    });
+    if (answer.confirmed && answer.checked) localStorage.setItem(NO_MAIN_WARNING, "yes");
+    return answer.confirmed;
+  }
+  const isMain = (file: FileRef) =>
+    file.place === "scripts" && file.name.split("/").length === 2 && baseName(file.name) === MAIN;
+
+  function nameInput(
+    place: Place,
+    depth: number,
+    glyph: "file" | "newFolder" | "script",
+    start: string,
+    placeholder: string,
+    done: (typed: string) => Promise<void>,
+  ): HTMLElement {
     const input = h("input");
-    input.value = initial;
+    input.value = start;
+    input.placeholder = placeholder;
     input.spellcheck = false;
-    input.title = "A / in the name makes a folder: track/layout.js";
     input.addEventListener("keydown", (event) => {
+      event.stopPropagation();
       if (event.key === "Escape") edit(null);
       if (event.key !== "Enter") return;
-      const name = asFileName(input.value);
-      if (name === "" || name === initial) edit(null);
-      else void attempt(place, done(name));
+      if (input.value.trim() === "" || input.value === start) edit(null);
+      else void attempt(place, done(input.value));
     });
     input.addEventListener("blur", () => {
       // Kept while it shows why the name was refused, so the person can correct it.
@@ -111,27 +151,81 @@ export function createSidebar(events: SidebarEvents): (view: SidebarView) => voi
     });
     queueMicrotask(() => {
       input.focus();
-      const stem = initial.replace(/\.js$/i, "");
+      const stem = start.replace(/\.js$/i, "");
       input.setSelectionRange(stem.lastIndexOf("/") + 1, stem.length);
     });
-    return indented(h("div", { class: "row file" }, icon("file"), input), depth);
+    return indented(h("div", { class: "row file" }, icon(glyph, 14), input), depth);
   }
 
-  /** Whether the game has the script `name` loaded, where that can be told: with the game there. */
-  function loadedMark(name: string): HTMLElement | false {
+  /** The state a script is in, as a mark at the end of its row. */
+  function scriptMark(script: string, folder: Folder): HTMLElement | false {
+    if (folder.off.includes(script)) return h("span", { class: "badge" }, icon("powerOff", 11), "off");
     if (view.game.state !== "present") return false;
-    const loaded = view.game.scripts.includes(name);
-    const title = loaded
-      ? "Loaded in the game"
-      : "Not loaded: a reload loads it, and the console says why if it does not";
+    const loaded = view.game.scripts.includes(script);
+    const title = loaded ? "Loaded in the game" : "Not loaded: the console says why";
     return h("span", { class: loaded ? "dot" : "dot hollow", title });
   }
 
-  function fileRow(file: FileRef, depth: number): HTMLElement {
+  /** The `…` of a row, which opens its menu, as a right click does. */
+  function withMenu(row: HTMLElement, items: () => MenuItem[]): HTMLElement {
+    const more = h("button", { class: "icon-button more", title: "More" }, icon("more", 14));
+    more.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const box = more.getBoundingClientRect();
+      showMenu(box.left, box.bottom + 4, items());
+    });
+    row.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      showMenu(event.clientX, event.clientY, items());
+    });
+    row.append(more);
+    row.tabIndex = 0;
+    return row;
+  }
+
+  function creating(place: Place, inside: string): MenuItem[] {
+    return [
+      { icon: "newFile", label: "New file", run: () => edit({ kind: "file", place, inside }) },
+      { icon: "newFolder", label: "New folder", run: () => edit({ kind: "folder", place, inside }) },
+    ];
+  }
+
+  function scriptItems(script: string, folder: Folder): MenuItem[] {
+    const off = folder.off.includes(script);
+    return [
+      off
+        ? { icon: "power", label: "Turn on", run: () => void attempt("scripts", events.turn(script, true)) }
+        : { icon: "power", label: "Turn off", run: () => void attempt("scripts", events.turn(script, false)) },
+      {
+        icon: "reload",
+        label: `Reload ${script}`,
+        disabled: off || view.game.state !== "present",
+        run: () => void attempt("scripts", events.reloadScript(script)),
+      },
+      "separator",
+    ];
+  }
+
+  async function renameFile(file: FileRef): Promise<void> {
+    if (isMain(file) && !(await mainMayGo(file.name.split("/")[0] ?? "", "Rename"))) return;
+    edit({ kind: "rename", place: file.place, path: file.name, folder: false });
+  }
+
+  async function deleteFile(file: FileRef): Promise<void> {
+    if (!isMain(file)) {
+      edit({ kind: "delete", file });
+      return;
+    }
+    if (await mainMayGo(file.name.split("/")[0] ?? "", "Delete")) void attempt(file.place, events.remove(file));
+  }
+
+  function fileRow(file: FileRef, depth: number, folder: Folder): HTMLElement {
     const { place, name } = file;
-    const isEdited = editing !== null && editing.kind !== "new" && editing.place === place && editing.name === name;
-    if (isEdited && editing?.kind === "rename") return nameInput(place, depth, name, (to) => events.rename(file, to));
-    if (isEdited && editing?.kind === "delete") {
+    if (editing?.kind === "rename" && !editing.folder && editing.place === place && editing.path === name) {
+      // The name alone is typed; a `/` in it still moves the file, from the folder it is in.
+      return nameInput(place, depth, "file", baseName(name), "", (to) => events.rename(file, parentOf(name) + asFileName(to)));
+    }
+    if (editing?.kind === "delete" && editing.file.place === place && editing.file.name === name) {
       return indented(
         h(
           "div",
@@ -143,125 +237,198 @@ export function createSidebar(events: SidebarEvents): (view: SidebarView) => voi
         depth,
       );
     }
-    const act = (kind: "rename" | "delete", title: string, glyph: "pencil" | "trash") =>
-      h("button", { class: "icon-button", title, onclick: stop(() => edit({ kind, place, name })) }, icon(glyph, 13));
     const isActive = view.active?.place === place && view.active.name === name;
-    // A file at the top of the scripts is a script of its own; the files of a folder are its script's.
+    // A file at the top of the scripts is a script of its own.
     const isScript = place === "scripts" && !name.includes("/");
     const row = h(
       "div",
-      { class: isActive ? "row file active" : "row file", title: name, onclick: () => events.open(file) },
+      { class: isActive ? "row file active" : "row file", title: baseName(name), onclick: () => events.open(file) },
       icon("file"),
       h("span", { class: "name" }, baseName(name)),
-      isScript && loadedMark(name),
-      h("span", { class: "row-actions" }, act("rename", "Rename or move", "pencil"), act("delete", "Delete", "trash")),
+      isScript && scriptMark(name, folder),
     );
     row.setAttribute("role", "button");
-    return indented(row, depth);
+    row.dataset.place = place;
+    row.dataset.file = name;
+    const items = (): MenuItem[] => [
+      ...(isScript ? scriptItems(name, folder) : []),
+      { icon: "pencil", label: "Rename", key: "F2", run: () => void renameFile(file) },
+      { icon: "copy", label: "Copy path", run: () => events.copyPath(place, name) },
+      "separator",
+      { icon: "trash", label: "Delete", key: "Del", danger: true, run: () => void deleteFile(file) },
+    ];
+    return indented(withMenu(row, items), depth);
   }
 
-  function newButton(place: Place, inside: string, title: string, disabled = false): HTMLElement {
-    const open = () => {
-      folded.delete(`${place}/${inside}`);
-      edit({ kind: "new", place, inside });
-    };
-    return h("button", { class: "icon-button", title, disabled, onclick: stop(open) }, icon("plus", 15));
-  }
-
-  function branchRows(place: Place, branch: Branch, inside: string, depth: number): HTMLElement[] {
-    const rows: HTMLElement[] = [];
-    if (editing?.kind === "new" && editing.place === place && editing.inside === inside) {
-      rows.push(nameInput(place, depth, "", (name) => events.create({ place, name: inside + name })));
-    }
-    for (const [folder, below] of [...branch.folders].sort(([a], [b]) => a.localeCompare(b))) {
-      const path = `${inside}${folder}/`;
-      const open = !folded.has(`${place}/${path}`);
-      const isScript = place === "scripts" && depth === 0 && below.files.includes(`${path}${MAIN}`);
-      const title = isScript
-        ? `The script ${folder}: the game runs its ${MAIN}`
-        : place === "scripts" && depth === 0
-          ? `Not a script: it has no ${MAIN}`
-          : path;
-      const row = h(
-        "div",
-        {
-          class: "row folder-row nested",
-          title,
-          onclick: () => {
-            if (open) folded.add(`${place}/${path}`);
-            else folded.delete(`${place}/${path}`);
-            render();
-          },
-        },
-        icon(open ? "chevronDown" : "chevronRight", 13),
-        icon(isScript ? "script" : open ? "folderOpen" : "folder", 14),
-        h("span", { class: "name" }, folder),
-        isScript && loadedMark(folder),
-        h("span", { class: "row-actions" }, newButton(place, path, `New file in ${folder}`)),
+  function folderRow(place: Place, path: string, below: Branch, depth: number, folder: Folder): HTMLElement {
+    const name = baseName(path);
+    if (editing?.kind === "rename" && editing.folder && editing.place === place && editing.path === path) {
+      return nameInput(place, depth - 1, "newFolder", name, "", (to) =>
+        events.renameFolder(place, path, parentOf(path) + asFolderName(to)),
       );
-      row.setAttribute("role", "button");
-      rows.push(indented(row, depth - 1));
-      if (open) rows.push(...branchRows(place, below, path, depth + 1));
     }
-    rows.push(...branch.files.map((name) => fileRow({ place, name }, depth)));
+    const empty = below.files.length === 0 && below.folders.size === 0;
+    const open = !empty && !folded.has(`${place}/${path}/`);
+    const atTop = place === "scripts" && depth === 1;
+    const isScript = atTop && below.files.includes(`${path}/${MAIN}`);
+    const note = empty ? "empty" : atTop && !isScript ? `no ${MAIN}: not run` : null;
+    const row = h(
+      "div",
+      {
+        class: "row folder-row nested",
+        title: isScript ? `The script ${name}: the game runs its ${MAIN}` : name,
+        onclick: () => {
+          if (open) folded.add(`${place}/${path}/`);
+          else folded.delete(`${place}/${path}/`);
+          render();
+        },
+      },
+      icon(open ? "chevronDown" : "chevronRight", 13),
+      icon(isScript ? "script" : open ? "folderOpen" : "folder", 14),
+      h("span", { class: "name" }, name),
+      note !== null && h("span", { class: "note" }, note),
+      isScript && scriptMark(name, folder),
+    );
+    row.setAttribute("role", "button");
+    row.dataset.place = place;
+    row.dataset.folder = path;
+    const items = (): MenuItem[] => [
+      ...(isScript ? scriptItems(name, folder) : []),
+      ...creating(place, `${path}/`),
+      "separator",
+      { icon: "pencil", label: "Rename", key: "F2", run: () => edit({ kind: "rename", place, path, folder: true }) },
+      { icon: "copy", label: "Copy path", run: () => events.copyPath(place, path) },
+      "separator",
+      {
+        icon: "trash",
+        label: "Delete",
+        key: "Del",
+        danger: true,
+        run: () => void attempt(place, events.removeFolder(place, path)),
+      },
+    ];
+    return indented(withMenu(row, items), depth - 1);
+  }
+
+  function inputRows(place: Place, inside: string, depth: number): HTMLElement[] {
+    if (editing?.kind === "script") {
+      if (place !== "scripts" || inside !== "") return [];
+      return [nameInput(place, depth, "script", "", "script name", (typed) => events.createScript(asFolderName(typed)))];
+    }
+    if (!editing || (editing.kind !== "file" && editing.kind !== "folder")) return [];
+    if (editing.place !== place || editing.inside !== inside) return [];
+    if (editing.kind === "file") {
+      const make = (typed: string) => events.createFile({ place, name: inside + asFileName(typed) });
+      return [nameInput(place, depth, "file", "", "file name", make)];
+    }
+    const make = (typed: string) => events.createFolder(place, inside + asFolderName(typed));
+    return [nameInput(place, depth, "newFolder", "", "folder name", make)];
+  }
+
+  function branchRows(place: Place, branch: Branch, inside: string, depth: number, folder: Folder): HTMLElement[] {
+    const rows = inputRows(place, inside, depth);
+    for (const [name, below] of [...branch.folders].sort(([a], [b]) => a.localeCompare(b))) {
+      const path = inside + name;
+      rows.push(folderRow(place, path, below, depth + 1, folder));
+      if (!folded.has(`${place}/${path}/`)) rows.push(...branchRows(place, below, `${path}/`, depth + 1, folder));
+    }
+    rows.push(...branch.files.map((name) => fileRow({ place, name }, depth, folder)));
     return rows;
   }
 
-  function folderRows(place: Place): HTMLElement[] {
+  function placeRows(place: Place): HTMLElement[] {
     const folder = view.folders[place];
     const open = !folded.has(`${place}/`);
-    const fold = () => {
-      if (open) folded.add(`${place}/`);
-      else folded.delete(`${place}/`);
-      render();
-    };
+    const plus = h(
+      "button",
+      { class: "icon-button", title: "New file or folder", disabled: !folder?.dir },
+      icon("plus", 15),
+    );
+    plus.addEventListener("click", (event) => {
+      event.stopPropagation();
+      folded.delete(`${place}/`);
+      const box = plus.getBoundingClientRect();
+      showMenu(box.left, box.bottom + 4, creating(place, ""));
+    });
     const reload =
       place === "scripts" &&
       h(
         "button",
         {
           class: "icon-button",
-          title: "Reload: stop every script and load this folder again (F11 in the game)",
+          title: "Reload every script (F11 in the game)",
           disabled: view.game.state !== "present" || view.reloading,
-          onclick: stop(() => events.reload()),
+          onclick: (event) => {
+            event.stopPropagation();
+            events.reload();
+          },
         },
         icon("reload", 13),
       );
+    const toggle = () => {
+      if (open) folded.add(`${place}/`);
+      else folded.delete(`${place}/`);
+      render();
+    };
     const head = h(
       "div",
-      { class: "row folder-row", title: folder?.dir ?? "", onclick: fold },
+      { class: "row folder-row", title: folder?.dir ?? "", onclick: toggle },
       icon(open ? "chevronDown" : "chevronRight", 14),
       icon(open ? "folderOpen" : "folder", 14),
       h("span", { class: "name" }, place),
-      h("span", { class: "folder-actions" }, reload, newButton(place, "", `New ${WHAT[place].one}`, !folder?.dir)),
+      h("span", { class: "folder-actions" }, reload, plus),
     );
     head.setAttribute("role", "button");
     if (!open) return [head];
-
-    const rows: HTMLElement[] = [head];
-    if (!folder?.dir) {
-      const why = "Found the first time the game is seen running: the scripthook says where it is.";
-      rows.push(h("div", { class: "hint nested" }, why));
-      return rows;
-    }
-    rows.push(...branchRows(place, branches(folder.names), "", 0));
-    if (folder.names.length === 0 && editing === null) rows.push(h("div", { class: "hint nested" }, WHAT[place].none));
+    if (!folder?.dir) return [head, h("div", { class: "hint nested" }, "Found once the game has run")];
+    const rows: HTMLElement[] = [head, ...branchRows(place, branches(folder), "", 0, folder)];
+    if (rows.length === 1) rows.push(h("div", { class: "hint nested" }, "empty"));
     if (problem?.place === place) rows.push(h("div", { class: "hint nested problem" }, problem.text));
     return rows;
   }
 
   function render() {
     fill(
-      tree,
+      host,
       h("div", { class: "section-head" }, h("span", { class: "section-title" }, "FILES")),
-      h("div", { class: "list" }, ...PLACES.flatMap(folderRows)),
+      h("div", { class: "list" }, ...PLACES.flatMap(placeRows)),
     );
   }
 
-  return (next) => {
-    // A file that is gone cannot be the one being renamed or deleted.
-    if (editing && editing.kind !== "new" && !next.folders[editing.place]?.names.includes(editing.name)) editing = null;
-    view = next;
-    render();
+  // F2 and Delete act on the row that has the focus, as its menu does.
+  host.addEventListener("keydown", (event) => {
+    const row = (event.target as HTMLElement).closest<HTMLElement>(".row");
+    const place = row?.dataset.place as Place | undefined;
+    if (!row || !place || (event.key !== "F2" && event.key !== "Delete")) return;
+    event.preventDefault();
+    const file = row.dataset.file;
+    const path = row.dataset.folder;
+    if (file !== undefined) {
+      void (event.key === "F2" ? renameFile({ place, name: file }) : deleteFile({ place, name: file }));
+    } else if (path !== undefined && event.key === "F2") {
+      edit({ kind: "rename", place, path, folder: true });
+    } else if (path !== undefined) {
+      void attempt(place, events.removeFolder(place, path));
+    }
+  });
+
+  return {
+    render(next) {
+      // A file that is gone cannot be the one being deleted.
+      if (editing?.kind === "delete" && !next.folders[editing.file.place]?.names.includes(editing.file.name)) {
+        editing = null;
+      }
+      view = next;
+      render();
+    },
+    start(what) {
+      if (what === "snippet") {
+        folded.delete("snippets/");
+        edit({ kind: "file", place: "snippets", inside: "" });
+      } else {
+        folded.delete("scripts/");
+        edit({ kind: "script" });
+      }
+    },
   };
 }

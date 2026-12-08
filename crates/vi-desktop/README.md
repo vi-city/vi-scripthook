@@ -37,15 +37,24 @@ so in the status bar; `?game=off` shows it without the game and `?run=threw` mak
 - **Files** at the left are two folders, shown as a tree:
   - `snippets` (`Larp\mods\snippets`): code run on request, once, with Run;
   - `scripts` (`Larp\mods\scripts`): what the game loads at start and on a reload. A green dot marks a script the
-    game has loaded; a hollow one, a file it did not load (it does not parse, or threw at once).
+    game has loaded; a hollow one, one it did not load (it does not parse, or threw at once); `off`, one turned
+    off. A folder at the top without a `main.js` is marked `no main.js: not run`, and an empty folder `empty`.
 
   The app learns where both are from the scripthook the first time it sees the game, and remembers them
   (`%APPDATA%\city.vi.scripthook.desktop\settings.json`), so both can be edited without the game from then on.
-  Folders show as a tree, at any depth. In `scripts`, a folder with a `main.js` is a script of several files
-  and has the dot; one without is not a script. A folder's + makes a file in it, and a `/` in the name makes
-  folders (`ui/hud.js`); a row's pencil renames or moves a file, its bin deletes it, and a folder left empty
-  goes. A file is saved as it is typed. The editor knows every script's files, so what one imports from another
-  (`./track/layout.js`, `script:racing`) is completed and checked.
+  Folders show as a tree, at any depth, empty ones too. What can be done with a row is in its menu: a right
+  click, or the `…` on the row under the pointer. A script's menu turns it off or on, and reloads it alone; a
+  folder's makes a file or a folder in it; every row's renames it (F2), copies its full path, and deletes it
+  (Del). A folder with files in it is deleted only once confirmed, and `main.js` is renamed or deleted only after
+  a warning that the folder stops being a script (which can be turned off with `Don't warn me about main.js
+  again`). The `+` of `snippets` and `scripts` makes a file or folder at the top. A file is saved as it is typed.
+  The editor knows every script's files, so what one imports from another (`./track/layout.js`, `script:racing`)
+  is completed and checked.
+- **Turning a script off** unloads it at once, if the game runs, and keeps it out of every start and reload until
+  it is turned on, which loads it. The list is the file `.turned-off` of the scripts folder, which the scripthook
+  reads too (`crates/vi-js/README.md`).
+- **With no file open** the editor offers a new snippet (Ctrl+N) or a new script (Ctrl+Shift+N), a folder with an
+  empty `main.js`.
 - **Run** (Ctrl+Enter) runs the open snippet in the game, or what is selected of it. With a script open, the same
   button and keys are **Reload scripts**: everything typed is saved, and the game loads the folder again. A
   snippet is the body of an async function, or one expression: it may `await` and `return`. It runs apart from

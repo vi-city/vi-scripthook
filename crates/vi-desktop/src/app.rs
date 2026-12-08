@@ -78,6 +78,31 @@ async fn file_delete(app: AppHandle, place: Place, name: String) -> Result<(), S
 }
 
 #[tauri::command]
+async fn folder_create(app: AppHandle, place: Place, folder: String) -> Result<(), String> {
+  text(off_the_window(app, move |desk| desk.create_folder(place, &folder)).await)
+}
+
+#[tauri::command]
+async fn folder_rename(app: AppHandle, place: Place, from: String, to: String) -> Result<(), String> {
+  text(off_the_window(app, move |desk| desk.rename_folder(place, &from, &to)).await)
+}
+
+#[tauri::command]
+async fn folder_delete(app: AppHandle, place: Place, folder: String) -> Result<usize, String> {
+  text(off_the_window(app, move |desk| desk.delete_folder(place, &folder)).await)
+}
+
+#[tauri::command]
+async fn script_turn(app: AppHandle, name: String, on: bool) -> Result<Option<Vec<String>>, String> {
+  text(off_the_window(app, move |desk| desk.turn(&name, on)).await)
+}
+
+#[tauri::command]
+async fn script_reload(app: AppHandle, name: String) -> Result<Vec<String>, String> {
+  text(off_the_window(app, move |desk| desk.reload_script(&name)).await)
+}
+
+#[tauri::command]
 async fn install(app: AppHandle, name: String, replace: bool) -> Result<Installed, String> {
   text(off_the_window(app, move |desk| desk.install(&name, replace)).await)
 }
@@ -107,6 +132,11 @@ pub fn run_app() -> tauri::Result<()> {
       file_create,
       file_rename,
       file_delete,
+      folder_create,
+      folder_rename,
+      folder_delete,
+      script_turn,
+      script_reload,
       install,
       declarations,
     ])

@@ -54,11 +54,50 @@ impl Snippets {
 
   /// The `.js` files of the folder and of the folders in it, in name order. The folder is made if it is not there.
   pub fn list(&self) -> Result<Vec<String>, SnippetError> {
+    Ok(self.tree()?.0)
+  }
+
+  /// The files, as `list` gives them, and every folder, empty ones too, by its path with `/`: `racing/track`.
+  pub fn tree(&self) -> Result<(Vec<String>, Vec<String>), SnippetError> {
     fs::create_dir_all(&self.dir)?;
-    let mut names = Vec::new();
-    collect(&self.dir, "", 0, &mut names)?;
-    names.sort_by_key(|name| name.to_lowercase());
-    Ok(names)
+    let (mut files, mut folders) = (Vec::new(), Vec::new());
+    collect(&self.dir, "", 0, &mut files, &mut folders)?;
+    files.sort_by_key(|name| name.to_lowercase());
+    folders.sort_by_key(|name| name.to_lowercase());
+    Ok((files, folders))
+  }
+
+  /// An empty folder, with the folders above it.
+  pub fn create_folder(&self, folder: &str) -> Result<(), SnippetError> {
+    let path = self.folder_path(folder)?;
+    if path.exists() {
+      return Err(SnippetError::Exists(folder.to_owned()));
+    }
+    Ok(fs::create_dir_all(path)?)
+  }
+
+  pub fn rename_folder(&self, from: &str, to: &str) -> Result<(), SnippetError> {
+    let (from, to_path) = (self.folder_path(from)?, self.folder_path(to)?);
+    let same_folder = from.to_string_lossy().to_lowercase() == to_path.to_string_lossy().to_lowercase();
+    if to_path.exists() && !same_folder {
+      return Err(SnippetError::Exists(to.to_owned()));
+    }
+    make_folder_of(&to_path)?;
+    Ok(fs::rename(from, to_path)?)
+  }
+
+  /// Deletes the folder and everything in it. How many files went with it.
+  pub fn delete_folder(&self, folder: &str) -> Result<usize, SnippetError> {
+    let path = self.folder_path(folder)?;
+    let files = self.files_in(folder)?;
+    fs::remove_dir_all(path)?;
+    Ok(files)
+  }
+
+  /// How many files the folder holds, at any depth.
+  pub fn files_in(&self, folder: &str) -> Result<usize, SnippetError> {
+    let prefix = format!("{folder}/");
+    Ok(self.list()?.iter().filter(|name| name.starts_with(&prefix)).count())
   }
 
   pub fn has(&self, name: &str) -> Result<bool, SnippetError> {
@@ -94,17 +133,12 @@ impl Snippets {
       return Err(SnippetError::Exists(to.to_owned()));
     }
     make_folder_of(&to_path)?;
-    fs::rename(&from, to_path)?;
-    self.remove_empty_folders_of(&from);
-    Ok(())
+    Ok(fs::rename(&from, to_path)?)
   }
 
-  /// Deletes the file, and the folders it leaves empty.
+  /// Deletes the file. The folder it was in stays, empty or not.
   pub fn delete(&self, name: &str) -> Result<(), SnippetError> {
-    let path = self.path(name)?;
-    fs::remove_file(&path)?;
-    self.remove_empty_folders_of(&path);
-    Ok(())
+    Ok(fs::remove_file(self.path(name)?)?)
   }
 
   fn path(&self, name: &str) -> Result<PathBuf, SnippetError> {
@@ -115,16 +149,16 @@ impl Snippets {
     Ok(path)
   }
 
-  /// A folder with nothing left in it is not shown, so it is not kept either.
-  fn remove_empty_folders_of(&self, path: &Path) {
-    let mut folder = path.parent();
-    while let Some(dir) = folder.filter(|dir| *dir != self.dir && dir.starts_with(&self.dir)) {
-      // A folder that is not empty is not removed, which is all this asks.
-      if fs::remove_dir(dir).is_err() {
-        break;
-      }
-      folder = dir.parent();
+  fn folder_path(&self, folder: &str) -> Result<PathBuf, SnippetError> {
+    if folder.is_empty() || folder.len() > LONGEST_PATH {
+      return Err(SnippetError::Name("is no folder's"));
     }
+    let mut path = self.dir.clone();
+    for part in folder.split('/') {
+      checked_folder(part)?;
+      path.push(part);
+    }
+    Ok(path)
   }
 }
 
@@ -132,15 +166,22 @@ fn make_folder_of(path: &Path) -> io::Result<()> {
   path.parent().map_or(Ok(()), fs::create_dir_all)
 }
 
-fn collect(dir: &Path, prefix: &str, depth: usize, names: &mut Vec<String>) -> io::Result<()> {
+fn collect(
+  dir: &Path,
+  prefix: &str,
+  depth: usize,
+  files: &mut Vec<String>,
+  folders: &mut Vec<String>,
+) -> io::Result<()> {
   for entry in fs::read_dir(dir)? {
     let entry = entry?;
     let name = entry.file_name().to_string_lossy().into_owned();
     let kind = entry.file_type()?;
     if kind.is_dir() && depth < DEEPEST && checked_folder(&name).is_ok() {
-      collect(&entry.path(), &format!("{prefix}{name}/"), depth + 1, names)?;
+      folders.push(format!("{prefix}{name}"));
+      collect(&entry.path(), &format!("{prefix}{name}/"), depth + 1, files, folders)?;
     } else if kind.is_file() && checked(&name).is_ok() {
-      names.push(format!("{prefix}{name}"));
+      files.push(format!("{prefix}{name}"));
     }
   }
   Ok(())

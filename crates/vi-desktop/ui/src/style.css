@@ -921,3 +921,383 @@ svg.icon {
   background: #ffffff26;
   background-clip: content-box;
 }
+
+/* Tree rows: their actions are in a menu, opened by the … that shows on the row under the pointer. */
+
+.row .more {
+  display: none;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  flex: none;
+}
+
+.row .dot,
+.row .badge {
+  margin-left: auto;
+}
+
+.row .more + .dot,
+.row .dot + .more,
+.row .badge + .more {
+  margin-left: 4px;
+}
+
+.row:hover .more,
+.row:focus-within .more,
+.row:focus .more {
+  display: grid;
+}
+
+.row:hover .more ~ .dot,
+.row:focus .more ~ .dot {
+  margin-left: 4px;
+}
+
+.row:focus {
+  outline: none;
+  background: var(--bg-hover);
+}
+
+.row .note {
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.row .badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #ffffff0d;
+  color: var(--text-faint);
+  font-size: 11px;
+  flex: none;
+}
+
+.row.folder-row .folder-actions {
+  margin-left: auto;
+}
+
+/* The context menu */
+
+.context-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-raised);
+  box-shadow: 0 10px 28px #00000099;
+  user-select: none;
+}
+
+.context-menu .item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--text);
+}
+
+.context-menu .item svg.icon {
+  color: var(--text-muted);
+}
+
+.context-menu .item .label {
+  flex: 1;
+}
+
+.context-menu .item .key {
+  font: 11px var(--font-mono);
+  color: var(--text-faint);
+}
+
+.context-menu .item:hover:not(:disabled),
+.context-menu .item:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.context-menu .item:hover:not(:disabled) svg.icon {
+  color: var(--text);
+}
+
+.context-menu .item:disabled {
+  color: var(--text-faint);
+}
+
+.context-menu .item.danger,
+.context-menu .item.danger svg.icon {
+  color: var(--error);
+}
+
+.context-menu .separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-strong);
+}
+
+/* The dialog */
+
+.dialog-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: #0000008c;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 440px;
+  padding: 20px 22px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  box-shadow: 0 16px 40px #00000099;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dialog-head svg.icon {
+  color: var(--warn);
+}
+
+.dialog-body {
+  color: var(--text-muted);
+  line-height: 1.5;
+  user-select: text;
+}
+
+.dialog-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.dialog-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.dialog-button {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  font-size: 12.5px;
+}
+
+.dialog-button:hover {
+  background: var(--bg-hover);
+}
+
+.dialog-button.primary {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.dialog-button.danger {
+  border: 0;
+  background: var(--error);
+  color: #1a0806;
+  font-weight: 600;
+}
+
+/* What the editor shows with no file open */
+
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 440px;
+  padding-bottom: 40px;
+}
+
+.start > svg.icon {
+  margin-bottom: 12px;
+  color: var(--text-faint);
+}
+
+.start-title {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.start-text {
+  max-width: 380px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.choices {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.choice {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 104px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-panel);
+  text-align: left;
+}
+
+.choice:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-raised);
+}
+
+.choice.primary {
+  border-color: #ec5f9f66;
+  background: var(--accent-soft);
+}
+
+.choice-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.choice-head svg.icon {
+  color: var(--text-muted);
+}
+
+.choice.primary .choice-head svg.icon {
+  color: var(--accent);
+}
+
+.choice-title {
+  flex: 1;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.choice .key {
+  font: 10.5px var(--font-mono);
+  color: var(--text-faint);
+}
+
+.choice-text {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.start-tip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+/* The editor's tooltips and the details beside its completions, as the design draws them: the signature, then the
+   catalog's name and hash, then a column of what each parameter is, what comes back and how sure the catalog is. */
+
+.monaco-editor .monaco-hover,
+.monaco-editor .suggest-details-container .suggest-details {
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 6px;
+  background: var(--bg-raised) !important;
+  box-shadow: 0 10px 28px #00000080;
+}
+
+.monaco-editor .monaco-hover .hover-row .markdown-hover + .markdown-hover,
+.monaco-editor .suggest-details .docs {
+  border-top: 1px solid var(--border-strong);
+}
+
+.monaco-editor .monaco-hover .hover-contents {
+  padding: 8px 14px !important;
+}
+
+.monaco-editor .monaco-hover .rendered-markdown p,
+.monaco-editor .suggest-details .rendered-markdown p {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font: 12.5px/1.6 var(--font-ui);
+}
+
+.monaco-editor .monaco-hover .rendered-markdown p:first-child,
+.monaco-editor .suggest-details .rendered-markdown p:first-child {
+  margin-bottom: 8px;
+  color: var(--text-faint);
+}
+
+.monaco-editor .monaco-hover .rendered-markdown code,
+.monaco-editor .suggest-details .rendered-markdown code {
+  padding: 0;
+  background: none !important;
+  color: var(--text);
+  font: 12px var(--font-mono);
+}
+
+.monaco-editor .monaco-hover .rendered-markdown p:first-child code,
+.monaco-editor .suggest-details .rendered-markdown p:first-child code {
+  color: var(--text-muted);
+  margin-right: 6px;
+}
+
+/* The tag of a line, `@param` or `@returns`: a column of labels. */
+.monaco-editor .monaco-hover .rendered-markdown em,
+.monaco-editor .suggest-details .rendered-markdown em {
+  display: inline-block;
+  min-width: 92px;
+  color: var(--text-faint);
+  font: 11.5px var(--font-mono);
+  font-style: normal;
+}
+
+.monaco-editor .monaco-hover .rendered-markdown em + code,
+.monaco-editor .suggest-details .rendered-markdown em + code {
+  display: inline-block;
+  min-width: 80px;
+}
+
+.monaco-editor .monaco-hover .hover-copy-button {
+  display: none;
+}

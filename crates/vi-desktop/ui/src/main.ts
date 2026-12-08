@@ -10,6 +10,7 @@ import { type Backend, type Folder, type GameState, type Place, backend, inTheAp
 import { fill, h, icon, must } from "./dom";
 import { type Editor, type Position, createEditor, editorReady } from "./editor";
 import { type ResultView, createConsole, createResult } from "./output";
+import { ask } from "./dialog";
 import { type FileRef, createSidebar } from "./sidebar";
 
 const RUN_TIMEOUT_MS = 10_000;
@@ -23,7 +24,16 @@ const key = (file: FileRef) => `${file.place}/${file.name}`;
 /** Where a tab's file is: `scripts\racing\` before `main.js`. */
 const where = (file: FileRef) => {
   const folders = file.name.slice(0, file.name.lastIndexOf("/") + 1).replace(/\//g, "\\");
-  return (file.place === "scripts" ? "scripts\\" : "") + folders;
+  return `${file.place}\\${folders}`;
+};
+/** Whether `file` is in the folder `folder` of its place, at any depth. */
+const within = (file: FileRef, place: Place, folder: string) => file.place === place && file.name.startsWith(`${folder}/`);
+/** The path to `to` from the folder `from`, both as parts: `./track/layout.js`, `../../main.js`. */
+const relative = (from: string[], to: string[]) => {
+  let shared = 0;
+  while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared++;
+  const up = from.length - shared;
+  return (up === 0 ? "./" : "../".repeat(up)) + to.slice(shared).join("/");
 };
 const same = (one: FileRef | null, other: FileRef | null) =>
   one !== null && other !== null && one.place === other.place && one.name === other.name;
@@ -77,21 +87,35 @@ async function start(): Promise<void> {
       renderStatus();
     },
     run: () => void primaryAction(),
+    importable: (fileKey) => importable(fileKey),
   });
-  const showSidebar = createSidebar({
+  const sidebar = createSidebar(must<HTMLElement>("#files"), {
     open: (file) => void openFile(file),
-    create: async (file) => {
+    createFile: async (file) => {
       await app.create(file.place, file.name);
       await loadFolders();
       await openFile(file);
     },
+    createFolder: async (place, folder) => {
+      await app.createFolder(place, folder);
+      await loadFolders();
+    },
+    createScript: async (name) => {
+      const main: FileRef = { place: "scripts", name: `${name}/main.js` };
+      await app.create(main.place, main.name);
+      await loadFolders();
+      await openFile(main);
+    },
     rename: async (file, to) => {
       await saveNow(file);
       await app.rename(file.place, file.name, to);
-      const renamed = { place: file.place, name: to };
-      open = open.map((candidate) => (same(candidate, file) ? renamed : candidate));
-      if (same(active, file)) active = renamed;
-      editor.rename(key(file), key(renamed));
+      moved(file.place, (name) => (name === file.name ? to : null));
+      await loadFolders();
+    },
+    renameFolder: async (place, from, to) => {
+      await Promise.all(open.filter((file) => within(file, place, from)).map(saveNow));
+      await app.renameFolder(place, from, to);
+      moved(place, (name) => (name.startsWith(`${from}/`) ? to + name.slice(from.length) : null));
       await loadFolders();
     },
     remove: async (file) => {
@@ -100,8 +124,76 @@ async function start(): Promise<void> {
       closeTab(file);
       await loadFolders();
     },
+    removeFolder: async (place, folder) => {
+      const files = (folders[place]?.names ?? []).filter((name) => name.startsWith(`${folder}/`));
+      if (files.length > 0) {
+        const answer = await ask({
+          title: `Delete ${folder}?`,
+          body: `${folder} and the ${files.length} file${files.length === 1 ? "" : "s"} in it go for good.`,
+          confirm: "Delete it",
+          keep: "Keep it",
+          danger: true,
+        });
+        if (!answer.confirmed) return;
+      }
+      for (const file of open.filter((candidate) => within(candidate, place, folder))) {
+        forgetSave(file);
+        closeTab(file);
+      }
+      await app.deleteFolder(place, folder);
+      await loadFolders();
+    },
+    turn: async (script, on) => {
+      await saveAll();
+      const loaded = await app.turn(script, on);
+      console_.mark(on ? "ok" : "wait", `${script} turned ${on ? "on" : "off"}${loaded ? "" : ": the game is not running"}`);
+      await loadFolders();
+      await pollState();
+    },
+    reloadScript: (script) => reloadOne(script),
     reload: () => void reload(),
+    copyPath: (place, path) => {
+      const dir = folders[place]?.dir;
+      if (dir) void navigator.clipboard.writeText(`${dir}\\${path.replace(/\//g, "\\")}`);
+    },
   });
+
+  /** What the file `fileKey` may import: the files of its own script by a path from it, then the other scripts. */
+  function importable(fileKey: string): string[] {
+    const slash = fileKey.indexOf("/");
+    const place = fileKey.slice(0, slash);
+    const name = fileKey.slice(slash + 1);
+    const names = folders.scripts?.names ?? [];
+    const scripts = [
+      ...names.filter((file) => !file.includes("/")).map((file) => file.replace(/\.js$/, "")),
+      ...names.filter((file) => /^[^/]+\/main\.js$/.test(file)).map((file) => file.slice(0, file.indexOf("/"))),
+    ];
+    // A script's own name, which it does not import: its folder, or its file without `.js`.
+    const own = place === "scripts" ? name.split("/")[0]?.replace(/\.js$/, "") : null;
+    const files: string[] = [];
+    if (place === "scripts" && name.includes("/")) {
+      const from = name.split("/").slice(0, -1);
+      for (const file of names) {
+        if (file === name || !file.startsWith(`${from[0]}/`)) continue;
+        files.push(relative(from, file.split("/")));
+      }
+    }
+    files.sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b));
+    const others = [...new Set(scripts)].filter((script) => script !== own).sort();
+    return [...files, ...others.map((script) => `script:${script}`)];
+  }
+
+  /** Gives the open files of `place` the names `rename` gives them, as their file or folder was renamed. */
+  function moved(place: Place, rename: (name: string) => string | null): void {
+    open = open.map((file) => {
+      const to = file.place === place ? rename(file.name) : null;
+      if (to === null) return file;
+      const renamed: FileRef = { place, name: to };
+      editor.rename(key(file), key(renamed));
+      if (same(active, file)) active = renamed;
+      return renamed;
+    });
+  }
 
   function notice(message: string | null, problem = false, ...buttons: HTMLElement[]): void {
     noticeBar.hidden = message === null;
@@ -182,9 +274,31 @@ async function start(): Promise<void> {
   // The game
 
   /** Ctrl+Enter and the button beside the tabs: a snippet is run, a script is loaded by a reload. */
+  /** The script the file open belongs to: its folder at the top of the scripts, or the file itself there. */
+  const scriptOfActive = () => (active?.place === "scripts" ? (active.name.split("/")[0] ?? null) : null);
+
+  /** Ctrl+Enter and the button beside the tabs: a snippet is run, a script is loaded again, it alone. */
   async function primaryAction(): Promise<void> {
-    if (active?.place === "scripts") await reload();
-    else await run();
+    const script = scriptOfActive();
+    if (script === null) await run();
+    else if (!reloading) await reloadOne(script).catch(failed(`${script} was not reloaded`));
+  }
+
+  /** Saves what is typed, and loads the script `script` again from its files; the others go on. */
+  async function reloadOne(script: string): Promise<void> {
+    reloading = true;
+    render();
+    try {
+      await saveAll();
+      const loaded = await app.reloadScript(script);
+      const ok = loaded.includes(script);
+      console_.mark(ok ? "ok" : "bad", ok ? `reloaded ${script}` : `${script} did not load: the lines above say why`);
+      if (ok) notice(null);
+      else notice(`${script} did not load: the console says why.`, true);
+    } finally {
+      reloading = false;
+      await pollState();
+    }
   }
 
   async function run(): Promise<void> {
@@ -226,7 +340,8 @@ async function start(): Promise<void> {
     render();
     // The game loads what is on disk.
     await saveAll();
-    const edited = active?.place === "scripts" ? active.name : null;
+    // The script of the file open: its folder at the top of the scripts, or the file itself there.
+    const edited = active?.place === "scripts" ? (active.name.split("/")[0] ?? null) : null;
     await app.reload().then((scripts) => {
       console_.mark("ok", scripts.length ? `reloaded: ${scripts.join(", ")}` : "reloaded: no scripts");
       if (edited !== null && !scripts.includes(edited)) {
@@ -345,7 +460,9 @@ async function start(): Promise<void> {
     shownTab = activeKey;
     const present = game.state === "present";
     const nothing = active === null;
-    const forScript = active?.place === "scripts";
+    const script = scriptOfActive();
+    const forScript = script !== null;
+    const turnedOff = script !== null && (folders.scripts?.off.includes(script) ?? false);
     const installButton = h(
       "button",
       {
@@ -361,20 +478,21 @@ async function start(): Promise<void> {
       "button",
       {
         class: "action primary",
-        title: forScript ? "Save, stop every script and load the scripts folder again" : "Run in the game",
-        disabled: !present || nothing || running || reloading,
+        title: turnedOff
+          ? `${script} is turned off: turn it on from its menu`
+          : forScript
+            ? `Save, and load ${script} again; the other scripts go on`
+            : "Run in the game",
+        disabled: !present || nothing || running || reloading || turnedOff,
         onclick: () => void primaryAction(),
       },
       icon(forScript ? "reload" : "play", 13),
-      forScript ? "Reload scripts" : "Run",
+      forScript ? `Reload ${script}` : "Run",
       h("span", { class: "key" }, "Ctrl ↵"),
     );
-    fill(actions, !forScript && installButton, primary);
+    fill(actions, !forScript && !nothing && installButton, primary);
     editorEmpty.hidden = !nothing;
-    if (nothing) {
-      const known = folders.snippets?.dir || folders.scripts?.dir;
-      fill(editorEmpty, known ? "Open a file from the left, or write a new one with +." : "No file is open.");
-    }
+    if (nothing && !editorEmpty.firstChild) fill(editorEmpty, startScreen());
   }
 
   function renderStatus(): void {
@@ -396,7 +514,7 @@ async function start(): Promise<void> {
         h("span", { class: `state ${tone}` }, h("span", { class: "dot" }), label),
         stat("build", game.build ?? "unknown"),
         stat("frame", game.frame === null ? "none" : game.frame.toLocaleString("en-US").replace(/,/g, " ")),
-        stat("scripts", `${game.scripts.length} loaded`),
+        stat("scripts", `${game.scripts.length} loaded${folders.scripts?.off.length ? `, ${folders.scripts.off.length} off` : ""}`),
       );
     }
     if (!inTheApp) left.append(h("span", { class: "stat" }, "stand-in data: not the app"));
@@ -411,7 +529,7 @@ async function start(): Promise<void> {
   }
 
   function render(): void {
-    showSidebar({ folders, active, game, reloading });
+    sidebar.render({ folders, active, game, reloading });
     renderTabs();
     showResult(result);
     renderStatus();
@@ -458,7 +576,39 @@ async function start(): Promise<void> {
     await app.close();
   }
 
+  /** What the editor shows with no file open: the two things to start with. */
+  function startScreen(): HTMLElement {
+    const choice = (glyph: "file" | "script", title: string, text: string, keys: string, primary: boolean, what: "snippet" | "script") =>
+      h(
+        "button",
+        { class: primary ? "choice primary" : "choice", onclick: () => sidebar.start(what) },
+        h("span", { class: "choice-head" }, icon(glyph, 15), h("span", { class: "choice-title" }, title), h("span", { class: "key" }, keys)),
+        h("span", { class: "choice-text" }, text),
+      );
+    return h(
+      "div",
+      { class: "start" },
+      icon("code", 30),
+      h("div", { class: "start-title" }, "Nothing to edit yet"),
+      h("div", { class: "start-text" }, "Write a snippet to try a command in the game, or a script for the game to run."),
+      h(
+        "div",
+        { class: "choices" },
+        choice("file", "New snippet", "Run it with Ctrl+Enter, see what it returns. Nothing stays in the game.", "Ctrl N", true, "snippet"),
+        choice("script", "New script", "A folder with main.js that the game loads at every start and reload, and keeps running.", "Ctrl Shift N", false, "script"),
+      ),
+      h("div", { class: "start-tip" }, icon("tip", 12), "examples\\ in the package has position.js and selftest.js to start from"),
+    );
+  }
+
+  // The web view's own menu (back, reload, inspect) is no menu of the app's. The editor and the tree have their own.
+  window.addEventListener("contextmenu", (event) => event.preventDefault());
   window.addEventListener("keydown", (event) => {
+    if (event.ctrlKey && (event.key === "n" || event.key === "N")) {
+      event.preventDefault();
+      sidebar.start(event.shiftKey ? "script" : "snippet");
+      return;
+    }
     if (event.ctrlKey && event.key === "Enter" && !event.defaultPrevented) void primaryAction();
   });
   app.onResized(() => {

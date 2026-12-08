@@ -117,6 +117,16 @@ impl Game {
     self.client.reload()
   }
 
+  /// Loads one script again, or for the first time. The scripts loaded after it.
+  pub fn reload_script(&self, name: &str) -> Result<Vec<String>, LinkError> {
+    self.client.reload_script(name)
+  }
+
+  /// Takes one script out. The scripts loaded after it.
+  pub fn unload(&self, name: &str) -> Result<Vec<String>, LinkError> {
+    self.client.unload(name)
+  }
+
   pub fn log(&self, after: u64) -> Result<Log, LinkError> {
     let output = self.client.output(after)?;
     Ok(Log {

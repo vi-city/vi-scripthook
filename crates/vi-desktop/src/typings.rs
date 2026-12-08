@@ -1,7 +1,10 @@
 use std::fmt::Write;
 
 use vi_js::declare;
-use vi_natives::{NATIVES, NativeInfo};
+use vi_natives::{
+  NATIVES, NativeInfo,
+  signature::{Access, Param, Pointee, Value},
+};
 
 const GLOBALS: &str = "
 /**
@@ -53,28 +56,97 @@ pub fn declarations() -> String {
   text
 }
 
+/// A command as a member of `natives`, its documentation laid out as the editor's tooltip shows it: the catalog's
+/// name and the hash, then each parameter, what comes back, and how sure the catalog is.
 fn member(text: &mut String, native: &NativeInfo) {
   let name = declare::name(native);
   let hash = native.hash;
   let namespace = native.namespace;
   let what = if native.name == name {
     format!(
-      "Known only by its hash, in {namespace}: nobody has worked out what it does, and its parameters are a guess."
+      "`{name}` in {namespace}\n   *\n   * Known only by its hash: nobody has worked out what it does, and its parameters \
+       are a guess."
     )
   } else {
-    format!("`{}` in {namespace}, `0x{hash:016X}`.", native.name)
+    format!("`{}` `0x{hash:016X}` in {namespace}", native.name)
   };
+  let mut tags = String::new();
   // Writing to a `String` cannot fail.
+  for (param, note) in parameter_notes(native) {
+    let _ = writeln!(tags, "   * @param {param} {note}");
+  }
+  if let Some(note) = return_note(native) {
+    let _ = writeln!(tags, "   * @returns {note}");
+  }
+  let confidence = native.confidence;
+  let _ = writeln!(
+    tags,
+    "   * @confidence {confidence} \u{2014} how sure the catalog is of this signature"
+  );
   let _ = match declare::signature(native) {
-    Some(signature) => writeln!(
-      text,
-      "  /**\n   * {what}\n   *\n   * Catalog confidence: {}.\n   */\n  {name}{signature};",
-      native.confidence
-    ),
+    Some(signature) => writeln!(text, "  /**\n   * {what}\n   *\n{tags}   */\n  {name}{signature};"),
     None => writeln!(
       text,
       "  /**\n   * {what}\n   *\n   * @deprecated It takes a raw pointer, which a script cannot pass.\n   */\n  \
        {name}(...cannot: never[]): never;"
     ),
   };
+}
+
+/// What each parameter a script passes is, in a few words, in the order it passes them.
+fn parameter_notes(native: &NativeInfo) -> Vec<(&'static str, String)> {
+  native
+    .params
+    .iter()
+    .filter_map(|(name, param)| match *param {
+      Param::Value(kind) => Some((*name, value_note(kind).to_owned())),
+      Param::Text => Some((*name, "text".to_owned())),
+      Param::Reference {
+        access: Access::Out, ..
+      }
+      | Param::Pointer => None,
+      Param::Reference { pointee, .. } => Some((*name, format!("{}, read and written back", pointee_note(pointee)))),
+    })
+    .collect()
+}
+
+fn return_note(native: &NativeInfo) -> Option<String> {
+  let written = native
+    .params
+    .iter()
+    .any(|(_, param)| matches!(param, Param::Reference { .. }));
+  match (native.ret, written) {
+    (Some(kind), false) => Some(value_note(kind).to_owned()),
+    (Some(kind), true) => Some(format!(
+      "{}, then what each pointer holds after the call",
+      value_note(kind)
+    )),
+    (None, true) => Some("what each pointer holds after the call".to_owned()),
+    (None, false) => None,
+  }
+}
+
+fn value_note(kind: Value) -> &'static str {
+  match kind {
+    Value::Int { wide: false } => "a whole number",
+    Value::Int { wide: true } => "a 64-bit whole number, a bigint",
+    Value::Float => "a number",
+    Value::Bool => "true or false",
+    Value::Hash { wide: false } => "a hash",
+    Value::Hash { wide: true } => "a 64-bit hash, a bigint",
+    Value::Raw => "a value the catalog does not know, a bigint",
+    Value::Vector3 => "a position { x, y, z }",
+    Value::Entity => "an entity handle",
+    Value::Handle => "a handle",
+  }
+}
+
+fn pointee_note(pointee: Pointee) -> &'static str {
+  match pointee {
+    Pointee::Vector3 => "a position { x, y, z }",
+    Pointee::Float => "a number",
+    Pointee::Int => "a whole number",
+    Pointee::Bool32 | Pointee::Bool8 => "true or false",
+    Pointee::Hash32 | Pointee::Hash64 => "a hash",
+  }
 }
