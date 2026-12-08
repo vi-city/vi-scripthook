@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+license.workspace = true
 description = "The link between the scripthook in the game and the programs that drive it: requests and answers over a named pipe"
 
 [dependencies]

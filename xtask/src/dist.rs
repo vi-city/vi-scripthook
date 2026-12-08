@@ -38,6 +38,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   let installed = install::install(&built, &larp, proxy)?;
   copy(&desktop, &stage.join(DESKTOP))?;
   write_declarations(&desktop, &stage.join(DECLARATIONS))?;
+  copy(&workspace_root().join("LICENSE"), &stage.join("LICENSE.txt"))?;
   copy_examples(&stage.join(EXAMPLES))?;
   let readme = stage.join("README.txt");
   fs::write(&readme, README.replace("{proxy}", proxy).replace("{version}", version)).map_err(failed(&readme))?;
@@ -47,7 +48,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   for file in [&installed.loader, &installed.scripthook, &installed.mcp] {
     println!("packed {}", file.strip_prefix(&stage).unwrap_or(file).display());
   }
-  println!("packed {DESKTOP}, {DECLARATIONS}, {EXAMPLES}\\, README.txt");
+  println!("packed {DESKTOP}, {DECLARATIONS}, {EXAMPLES}\\, README.txt, LICENSE.txt");
   println!("{}", archive.display());
   Ok(())
 }

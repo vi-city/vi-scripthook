@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+license.workspace = true
 description = "The scripthook itself: finds the game and its native handlers, and runs a tick on the game's script thread"
 
 [lib]

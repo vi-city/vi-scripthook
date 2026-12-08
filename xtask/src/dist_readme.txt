@@ -42,3 +42,7 @@ While the game runs, an MCP client (Claude Code, for one) can look up commands a
 http://127.0.0.1:46829/mcp. Only programs on this machine can reach it.
 
 The code you run is code in your game: a command called with the wrong values can crash it.
+
+LICENSE
+
+MIT: LICENSE.txt in this package. https://github.com/vi-city/vi-scripthook has the source.

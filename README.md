@@ -93,4 +93,5 @@ written by and what each crate does.
 
 ## License
 
-There is no license yet: until there is one, all rights are reserved.
+MIT: see [LICENSE](LICENSE). The game, its files and its names belong to their owners; none of them is in this
+repository.
