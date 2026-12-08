@@ -485,6 +485,35 @@ fn a_script_turned_off_stays_off_without_the_game_and_goes_at_once_with_it() {
 }
 
 #[test]
+fn a_script_turned_off_stays_off_renamed_and_is_forgotten_once_no_script() {
+  let dir = folder("turn-renamed");
+  let scripts = dir.join("mods").join("scripts");
+  fs::create_dir_all(scripts.join("racing")).expect("the scripts folder can be made");
+  fs::write(scripts.join("racing").join("main.js"), "").expect("writable");
+  fs::write(scripts.join("position.js"), "").expect("writable");
+  let pipe = scripthook("turn-renamed", move |request| match request {
+    Request::Status => status(&scripts, None),
+    _ => Answer::Reload { scripts: Vec::new() },
+  });
+  let desk = Desk::new(&pipe, dir.join("settings.json"));
+  desk.state();
+  desk.turn("racing", false).expect("turned off");
+  desk.turn("position.js", false).expect("turned off");
+  let off = || desk.folder(Place::Scripts).expect("readable").off;
+
+  desk.rename_folder(Place::Scripts, "racing", "race").expect("renamed");
+  assert_eq!(off(), ["position.js", "race"]);
+
+  desk
+    .rename(Place::Scripts, "position.js", "race/position.js")
+    .expect("moved into a script");
+  assert_eq!(off(), ["race"], "a file of a script is no script of its own");
+
+  desk.delete_folder(Place::Scripts, "race").expect("deleted");
+  assert!(off().is_empty());
+}
+
+#[test]
 fn the_declarations_name_every_command_and_what_a_script_has_beside_them() {
   let text = typings::declarations();
   let members: HashSet<&str> = text

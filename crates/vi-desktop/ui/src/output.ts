@@ -1,29 +1,24 @@
 import type { LogLine, Outcome, Run } from "./backend";
 import { fill, h, icon, must } from "./dom";
 
-export type ResultView =
-  | { kind: "idle" }
-  | { kind: "absent" }
-  | { kind: "running"; name: string }
-  /** `firstLine` is the line of the snippet the code that ran starts on. */
-  | { kind: "done"; run: Run; firstLine: number };
+export type Mark = "run" | "ok" | "bad" | "wait";
 
-type Tone = "ok" | "bad" | "wait";
-
-const OUTCOMES: Record<Outcome, { label: string; tone: Tone; note?: string }> = {
-  returned: { label: "Returned", tone: "ok" },
-  threw: { label: "Threw", tone: "bad" },
-  rejected: { label: "Does not compile", tone: "bad" },
-  running: {
-    label: "Still running",
-    tone: "wait",
-    note: "It did not finish in the time given and goes on in the game. What it comes to is written to the log.",
-  },
-  stopped: { label: "Stopped", tone: "wait", note: "A reload of the scripts stopped it before it finished." },
-  not_ticking: { label: "Not started", tone: "wait" },
-  no_game: { label: "Not started", tone: "bad" },
-  failed: { label: "Link failed", tone: "bad" },
+/** How a run's line in the console reads: its mark, and what follows the name. */
+const OUTCOMES: Record<Outcome, (run: Run) => [Mark, string]> = {
+  returned: (run) => ["ok", `returned · ${run.ms} ms`],
+  threw: (run) => ["bad", `threw · ${run.ms} ms`],
+  rejected: () => ["bad", "does not compile"],
+  running: (run) => ["wait", `still running after ${run.ms} ms: it goes on in the game, and writes to the log`],
+  stopped: () => ["wait", "stopped by a reload"],
+  not_ticking: (run) => ["wait", `not started: ${run.text}`],
+  no_game: (run) => ["bad", `not started: ${run.text}`],
+  failed: (run) => ["bad", `not started: ${run.text}`],
 };
+
+const glyphOf = (kind: Mark) => (kind === "run" ? "play" : kind === "ok" ? "check" : kind === "bad" ? "x" : "loader");
+
+/** A value longer than this many lines shows its first ones, and the rest when asked for. */
+const SHORT_LINES = 12;
 
 const JSON_PART = /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null|undefined)\b|([{}[\],])/g;
 
@@ -63,80 +58,45 @@ function thrown(text: string, firstLine: number, reveal: (line: number) => void)
   return pre;
 }
 
-export function createResult(reveal: (line: number) => void): (view: ResultView) => void {
-  const pane = must<HTMLElement>("#result");
-  const head = (...right: (Node | false)[]) => {
-    const [status, ...rest] = right;
-    return h(
-      "div",
-      { class: "pane-head" },
-      h("div", { class: "left" }, h("span", { class: "section-title" }, "RESULT"), status),
-      h("div", { class: "right" }, ...rest),
-    );
-  };
-  const empty = (...children: (Node | string)[]) => h("div", { class: "pane-body" }, h("div", { class: "empty" }, ...children));
-
-  return (view) => {
-    if (view.kind === "idle") {
-      fill(pane, head(), empty(h("div", { class: "body" }, "Nothing has run yet. Ctrl+Enter runs the snippet, or what is selected of it.")));
-      return;
-    }
-    if (view.kind === "absent") {
-      fill(
-        pane,
-        head(),
-        empty(
-          icon("unplug", 22),
-          h("div", { class: "title" }, "The game is not running"),
-          h("div", { class: "body" }, "Start the game. Run and Reload work once the scripthook is loaded into it. Snippets can be edited meanwhile."),
-          h("div", { class: "waiting" }, icon("loader", 12), "Looking for it every second"),
-        ),
-      );
-      return;
-    }
-    if (view.kind === "running") {
-      const status = h("span", { class: "outcome wait" }, icon("loader", 13), "Running");
-      fill(pane, head(status), empty(h("div", { class: "body" }, `${view.name} is running in the game.`)));
-      return;
-    }
-    const { run, firstLine } = view;
-    const outcome = OUTCOMES[run.outcome];
-    const status = h("span", { class: `outcome ${outcome.tone}` }, icon(outcome.tone === "ok" ? "check" : outcome.tone === "bad" ? "x" : "loader", 13), outcome.label);
-    const copy = h(
-      "button",
-      { class: "icon-button", title: "Copy", disabled: run.text === "", onclick: () => void navigator.clipboard.writeText(run.text) },
-      icon("copy", 13),
-    );
-    const body = h("div", { class: "pane-body" });
-    if (run.outcome === "returned") body.append(coloured(run.text));
-    else if (run.outcome === "threw" || run.outcome === "rejected") {
-      body.append(thrown(run.text, firstLine, reveal));
-      if (run.line !== null) body.append(h("div", { class: "note" }, "The line is marked in the editor."));
-    } else body.append(h("div", { class: "note" }, outcome.note ?? run.text));
-    fill(pane, head(status, h("span", { class: "duration" }, `${run.ms} ms`), copy), body);
-  };
+/** What a run came to, under its line: its value, or what it threw. Long, it shows its first lines and a button. */
+function outcomeValue(run: Run, firstLine: number, reveal: (line: number) => void): HTMLElement | null {
+  const failed = run.outcome === "threw" || run.outcome === "rejected";
+  if ((run.outcome !== "returned" && !failed) || run.text === "") return null;
+  const pre = failed ? thrown(run.text, firstLine, reveal) : coloured(run.text);
+  const value = h("div", { class: failed ? "value thrown" : "value" }, pre);
+  const lines = run.text.split("\n").length;
+  if (lines > SHORT_LINES) {
+    value.classList.add("short");
+    const all = h("button", { class: "show-all" }, `Show all (${lines} lines)`);
+    all.addEventListener("click", () => {
+      value.classList.remove("short");
+      all.remove();
+    });
+    value.append(all);
+  }
+  return value;
 }
 
-export type Mark = "run" | "ok" | "bad" | "wait";
-
 export interface Console {
-  /** `dated` is false for lines that were written before the app saw them: when is not known. */
-  append(lines: LogLine[], dated: boolean): void;
+  append(lines: LogLine[]): void;
   mark(kind: Mark, text: string): void;
-  /** What to say while there are no lines. */
-  setEmpty(text: string): void;
+  /** What the run of `name` came to, with its value or error under it. `firstLine` is where in the file it starts. */
+  result(name: string, run: Run, firstLine: number): void;
+  /** What to say while there are no lines, and whether that is because the game is not there. */
+  setEmpty(text: string, gameAbsent: boolean): void;
 }
 
 const MOST_ROWS = 5000;
 const SCRIPT_SOURCE = "script";
 
-export function createConsole(): Console {
+export function createConsole(reveal: (line: number) => void): Console {
   const pane = must<HTMLElement>("#console");
   const body = h("div", { class: "pane-body" });
   const empty = h("div", { class: "empty" });
   let scriptsOnly = true;
   let count = 0;
   let emptyText = "";
+  let gameAbsent = false;
 
   const filter = (label: string, only: boolean) =>
     h("button", { class: scriptsOnly === only ? "on" : "", onclick: () => setFilter(only) }, label);
@@ -160,7 +120,15 @@ export function createConsole(): Console {
     const none = rows() === 0;
     clear.disabled = body.querySelector(".log") === null;
     if (none) {
-      empty.textContent = emptyText;
+      if (gameAbsent) {
+        fill(
+          empty,
+          icon("unplug", 22),
+          h("div", { class: "title" }, "The game is not running"),
+          h("div", { class: "body" }, "Start the game. Run and Reload work once the scripthook is loaded into it. Snippets can be edited meanwhile."),
+          h("div", { class: "waiting" }, icon("loader", 12), "Looking for it every second"),
+        );
+      } else fill(empty, h("div", { class: "body" }, emptyText));
       body.prepend(empty);
     } else empty.remove();
   }
@@ -189,32 +157,49 @@ export function createConsole(): Console {
     const millis = String(time.getMilliseconds()).padStart(3, "0");
     return `${two(time.getHours())}:${two(time.getMinutes())}:${two(time.getSeconds())}.${millis}`;
   };
-  const row = (classes: string, level: Node | string, text: string, dated = true) =>
+  const row = (classes: string, level: Node | string, text: string) =>
     h(
       "div",
       { class: `log ${classes}` },
-      h("span", { class: "time" }, dated ? now() : ""),
+      h("span", { class: "time" }, now()),
       h("span", { class: "level" }, level),
       h("span", { class: "text" }, text),
     );
 
   refresh();
   return {
-    append(lines, dated) {
+    append(lines) {
       for (const line of lines) {
         const other = line.source === SCRIPT_SOURCE ? "" : " other";
         const text = other ? `${line.source}: ${line.text}` : line.text;
-        add(row(`${line.level}${other}`, line.level, text, dated));
+        add(row(`${line.level}${other}`, line.level, text));
       }
       if (lines.length > 0) refresh();
     },
     mark(kind, text) {
-      const glyph = kind === "run" ? "play" : kind === "ok" ? "check" : kind === "bad" ? "x" : "loader";
-      add(row(`mark ${kind}`, icon(glyph, 12), text));
+      add(row(`mark ${kind}`, icon(glyphOf(kind), 12), text));
       refresh();
     },
-    setEmpty(text) {
+    result(name, run, firstLine) {
+      const [kind, said] = OUTCOMES[run.outcome](run);
+      const line = row(`mark ${kind} result`, icon(glyphOf(kind), 12), `${name} ${said}`);
+      if (run.text !== "") {
+        line.append(
+          h(
+            "button",
+            { class: "icon-button copy", title: "Copy", onclick: () => void navigator.clipboard.writeText(run.text) },
+            icon("copy", 13),
+          ),
+        );
+      }
+      const value = outcomeValue(run, firstLine, reveal);
+      if (value) line.append(value);
+      add(line);
+      refresh();
+    },
+    setEmpty(text, absent) {
       emptyText = text;
+      gameAbsent = absent;
       refresh();
     },
   };

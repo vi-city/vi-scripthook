@@ -1,6 +1,6 @@
 import type { Folder, GameState, Place } from "./backend";
 import { ask } from "./dialog";
-import { fill, h, icon } from "./dom";
+import { type Child, fill, h, icon } from "./dom";
 import { type Dragged, destination, treeDragging } from "./drag";
 import { type MenuItem, showMenu } from "./menu";
 
@@ -11,9 +11,6 @@ export type SidebarView = {
   folders: Record<Place, Folder | null>;
   active: FileRef | null;
   game: GameState;
-  reloading: boolean;
-  /** Whether the Resources tab is open. */
-  monitorOpen: boolean;
   /** The snippets that left something running in the game. */
   running: string[];
 };
@@ -31,9 +28,6 @@ export interface SidebarEvents {
   removeFolder(place: Place, folder: string): Promise<void>;
   turn(script: string, on: boolean): Promise<void>;
   reloadScript(script: string): Promise<void>;
-  reload(): void;
-  /** Opens the Resources tab. */
-  monitor(): void;
   copyPath(place: Place, path: string): void;
 }
 
@@ -94,6 +88,8 @@ const indented = (row: HTMLElement, depth: number) => {
   row.style.paddingLeft = `${HEAD_PX + (depth + 1) * INDENT_PX}px`;
   return row;
 };
+/** What is told at the end of a row, kept in view at the edge of the sidebar however far the tree is scrolled. */
+const marks = (...children: Child[]) => h("span", { class: "marks" }, ...children);
 /** Where a file's chevron would be, so that its icon lines up with those of the folders beside it. */
 const noChevron = () => h("span", { class: "chevron-slot" });
 
@@ -243,7 +239,8 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       event.preventDefault();
       showMenu(event.clientX, event.clientY, items());
     });
-    row.append(more);
+    // Before the marks, which stay where they are when it shows.
+    (row.querySelector(":scope > .marks") ?? row.appendChild(marks())).prepend(more);
     row.tabIndex = 0;
     return row;
   }
@@ -312,10 +309,12 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       noChevron(),
       icon("file"),
       h("span", { class: "name" }, baseName(name)),
-      isScript && scriptCost(name),
-      place === "snippets" && scriptCost(`snippet:${name}`),
-      place === "snippets" && view.running.includes(name) && h("span", { class: "dot", title: "Still running in the game" }),
-      isScript && scriptMark(name, folder),
+      marks(
+        isScript && scriptCost(name),
+        place === "snippets" && scriptCost(`snippet:${name}`),
+        place === "snippets" && view.running.includes(name) && h("span", { class: "dot", title: "Still running in the game" }),
+        isScript && scriptMark(name, folder),
+      ),
     );
     row.setAttribute("role", "button");
     row.dataset.place = place;
@@ -357,9 +356,11 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       icon(open ? "chevronDown" : "chevronRight", 14),
       icon(isScript ? "script" : open ? "folderOpen" : "folder", 14),
       h("span", { class: "name" }, name),
-      note !== null && h("span", { class: "note" }, note),
-      isScript && scriptCost(name),
-      isScript && scriptMark(name, folder),
+      marks(
+        note !== null && h("span", { class: "note" }, note),
+        isScript && scriptCost(name),
+        isScript && scriptMark(name, folder),
+      ),
     );
     row.setAttribute("role", "button");
     row.dataset.place = place;
@@ -424,35 +425,6 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       const box = plus.getBoundingClientRect();
       showMenu(box.left, box.bottom + 4, creating(place, ""));
     });
-    const monitor =
-      place === "scripts" &&
-      h(
-        "button",
-        {
-          class: view.monitorOpen ? "icon-button on" : "icon-button",
-          title: "Resources: what each script costs the game",
-          onclick: (event) => {
-            event.stopPropagation();
-            events.monitor();
-          },
-        },
-        icon("activity", 13),
-      );
-    const reload =
-      place === "scripts" &&
-      h(
-        "button",
-        {
-          class: "icon-button",
-          title: "Reload every script (F11 in the game)",
-          disabled: view.game.state !== "present" || view.reloading,
-          onclick: (event) => {
-            event.stopPropagation();
-            events.reload();
-          },
-        },
-        icon("reload", 13),
-      );
     const toggle = () => {
       if (open) folded.add(`${place}/`);
       else folded.delete(`${place}/`);
@@ -464,7 +436,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       icon(open ? "chevronDown" : "chevronRight", 14),
       icon(open ? "folderOpen" : "folder", 14),
       h("span", { class: "name" }, place),
-      h("span", { class: "folder-actions" }, monitor, reload, plus),
+      h("span", { class: "folder-actions" }, plus),
     );
     head.setAttribute("role", "button");
     head.dataset.place = place;

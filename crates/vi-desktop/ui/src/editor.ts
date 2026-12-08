@@ -32,6 +32,8 @@ export interface Editor {
   keepOnly(names: Set<string>): void;
   /** Puts `text` in place of what the open file `name` shows: the file has changed on disk. */
   replace(name: string, text: string): void;
+  /** What the file `name` holds in the editor, `null` for one it does not know. */
+  text(name: string): string | null;
   /** The selection and the line it starts on, or the whole text from line one. */
   code(): { source: string; firstLine: number } | null;
   markError(line: number | null): void;
@@ -295,8 +297,14 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
     },
     replace(name, text) {
       const model = models.get(name);
-      if (model && model.getValue() !== text) model.setValue(text);
+      if (!model || model.getValue() === text) return;
+      // As an edit, so that Ctrl+Z takes it back, and the cursor and the scroll of the file shown stay.
+      const view = shown === name ? editor.saveViewState() : null;
+      model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
+      model.pushStackElement();
+      if (view) editor.restoreViewState(view);
     },
+    text: (name) => models.get(name)?.getValue() ?? null,
     code() {
       const model = editor.getModel();
       if (!model) return null;

@@ -36,7 +36,7 @@ import {
   createElement,
 } from "lucide";
 
-type Child = Node | string | null | undefined | false;
+export type Child = Node | string | null | undefined | false;
 type Props = Partial<{
   class: string;
   title: string;

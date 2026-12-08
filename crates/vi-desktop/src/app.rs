@@ -1,9 +1,9 @@
 //! The window, and the commands its front end calls. Each command is a thin call into `desk`, run off the window's
 //! thread: a request to the game waits for the game.
 
-use std::time::Duration;
+use std::{thread, time::Duration};
 
-use tauri::{AppHandle, Manager, async_runtime};
+use tauri::{AppHandle, Emitter, Manager, async_runtime};
 use vi_link::PIPE;
 
 use crate::{
@@ -11,9 +11,13 @@ use crate::{
   game::{GameState, Lasting, Log, Run},
   resources::Monitor,
   typings,
+  watch::Watch,
 };
 
 const SETTINGS_FILE: &str = "settings.json";
+/// The event the window hears when files of its folders change on disk.
+const FILES_CHANGED: &str = "files-changed";
+const LOOK_AT_FOLDERS_EVERY: Duration = Duration::from_secs(1);
 
 async fn off_the_window<T: Send + 'static>(
   app: AppHandle,
@@ -132,11 +136,38 @@ async fn declarations() -> Result<String, String> {
     .map_err(|error| error.to_string())
 }
 
+/// Watches the folders the desk knows, and those alone: they are found through the game, and the snippets folder
+/// may be made later. Each change is told to the window as `FILES_CHANGED`.
+fn follow_folders(app: AppHandle) {
+  thread::spawn(move || {
+    let mut watch: Option<Watch> = None;
+    loop {
+      let dirs: Vec<_> = app
+        .state::<Desk>()
+        .dirs()
+        .into_iter()
+        .filter(|(_, dir)| dir.is_dir())
+        .collect();
+      if watch.as_ref().map(Watch::dirs) != Some(dirs.as_slice()) {
+        let window = app.clone();
+        // A watch that could not start is tried again at the next look.
+        watch = Watch::start(dirs, move |changed| {
+          // A window that is closing has nothing to show it on.
+          let _ = window.emit(FILES_CHANGED, changed);
+        })
+        .ok();
+      }
+      thread::sleep(LOOK_AT_FOLDERS_EVERY);
+    }
+  });
+}
+
 pub fn run_app() -> tauri::Result<()> {
   tauri::Builder::default()
     .setup(|app| {
       let settings = app.path().app_config_dir()?.join(SETTINGS_FILE);
       app.manage(Desk::new(PIPE, settings));
+      follow_folders(app.handle().clone());
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![

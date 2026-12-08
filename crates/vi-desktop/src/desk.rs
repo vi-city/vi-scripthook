@@ -16,9 +16,6 @@ use crate::{
   snippets::{SnippetError, Snippets},
 };
 
-/// The snippets folder, beside the scripts folder the scripthook reports.
-const SNIPPETS_DIR: &str = "snippets";
-
 pub struct Desk {
   game: Game,
   settings_file: PathBuf,
@@ -192,12 +189,26 @@ impl Desk {
   }
 
   pub fn rename_folder(&self, place: Place, from: &str, to: &str) -> Result<(), DeskError> {
-    Ok(self.files(place)?.rename_folder(from, to)?)
+    self.files(place)?.rename_folder(from, to)?;
+    self.follow_turned_off(place, from, Some(to))
   }
 
   /// How many files went with the folder.
   pub fn delete_folder(&self, place: Place, folder: &str) -> Result<usize, DeskError> {
-    Ok(self.files(place)?.delete_folder(folder)?)
+    let files = self.files(place)?.delete_folder(folder)?;
+    self.follow_turned_off(place, folder, None)?;
+    Ok(files)
+  }
+
+  /// A script turned off stays so under the name it is renamed to, and is no longer listed once it is no script: a
+  /// script is what is at the top of the scripts folder.
+  fn follow_turned_off(&self, place: Place, from: &str, to: Option<&str>) -> Result<(), DeskError> {
+    if place != Place::Scripts || from.contains('/') {
+      return Ok(());
+    }
+    let to = to.filter(|to| !to.contains('/'));
+    vi_js::turned_off::renamed(self.files(place)?.dir(), from, to).map_err(SnippetError::Io)?;
+    Ok(())
   }
 
   /// Turns the script `name` off or on: from now on, at every start and reload, until changed. With the game there
@@ -235,11 +246,25 @@ impl Desk {
   }
 
   pub fn rename(&self, place: Place, from: &str, to: &str) -> Result<(), DeskError> {
-    Ok(self.files(place)?.rename(from, to)?)
+    self.files(place)?.rename(from, to)?;
+    self.follow_turned_off(place, from, Some(to))
   }
 
   pub fn delete(&self, place: Place, name: &str) -> Result<(), DeskError> {
-    Ok(self.files(place)?.delete(name)?)
+    self.files(place)?.delete(name)?;
+    self.follow_turned_off(place, name, None)
+  }
+
+  /// The folders known so far, each with its place.
+  pub fn dirs(&self) -> Vec<(Place, PathBuf)> {
+    let places = self.places.lock();
+    [
+      (Place::Snippets, places.snippets_dir.clone()),
+      (Place::Scripts, places.scripts_dir.clone()),
+    ]
+    .into_iter()
+    .filter_map(|(place, dir)| Some((place, dir?)))
+    .collect()
   }
 
   fn files(&self, place: Place) -> Result<Snippets, DeskError> {
@@ -269,7 +294,7 @@ impl Desk {
   /// The scripts folder is where the scripthook says, and the snippets folder beside it.
   fn note_scripts_folder(&self, scripts: PathBuf) {
     let found = Places {
-      snippets_dir: scripts.parent().map(|mods| mods.join(SNIPPETS_DIR)),
+      snippets_dir: vi_link::snippets_dir(&scripts),
       scripts_dir: Some(scripts),
     };
     let mut places = self.places.lock();

@@ -10,11 +10,13 @@ import { type Backend, type Folder, type GameState, type Lasting, type Monitor, 
 import { fill, h, icon, must } from "./dom";
 import { type Editor, type Position, createEditor, editorReady } from "./editor";
 import { type MonitorView, type Stretch, createMonitor } from "./monitor";
-import { type ResultView, createConsole, createResult } from "./output";
+import { createConsole } from "./output";
 import { ask } from "./dialog";
+import { createDisk } from "./disk";
 import { type Moved, followImports, relative } from "./imports";
 import { resizable } from "./resize";
 import { type FileRef, createSidebar } from "./sidebar";
+import { createGameActions } from "./titlebar";
 
 const RUN_TIMEOUT_MS = 10_000;
 const SAVE_AFTER_MS = 400;
@@ -51,6 +53,14 @@ async function start(): Promise<void> {
   const app: Backend = await backend();
   resizable(must<HTMLElement>("#app"), must<HTMLElement>("#sidebar"));
   const tabs = must<HTMLElement>("#tabs");
+  // A click of the wheel closes a tab, as its × does; pressed, it does not start the browser's scrolling.
+  tabs.addEventListener("mousedown", (event) => {
+    if (event.button === 1) event.preventDefault();
+  });
+  tabs.addEventListener("auxclick", (event) => {
+    if (event.button !== 1) return;
+    (event.target as HTMLElement).closest(".tab")?.querySelector<HTMLButtonElement>(".close")?.click();
+  });
   // A wheel turned over the tabs scrolls them sideways, as there is nothing to scroll the other way.
   tabs.addEventListener(
     "wheel",
@@ -67,6 +77,7 @@ async function start(): Promise<void> {
   const monitorHost = must<HTMLElement>("#monitor");
   const statusBar = must<HTMLElement>("#status-bar");
   const titleBar = must<HTMLElement>("#title-bar");
+  const gameActions = createGameActions({ monitor: () => showMonitor(), reload: () => void reload() });
 
   let game: GameState = { state: "absent" };
   const folders: Record<Place, Folder | null> = { snippets: null, scripts: null };
@@ -75,7 +86,6 @@ async function start(): Promise<void> {
   let position: Position = { line: 1, column: 1 };
   let running = false;
   let reloading = false;
-  let result: ResultView = { kind: "idle" };
   /** The Resources tab: whether it is open, and whether it is the one in front. */
   let monitorOpen = false;
   let monitorFront = false;
@@ -89,12 +99,13 @@ async function start(): Promise<void> {
   const saves = new Map<string, { file: FileRef; timer: number; text: string }>();
 
   await editorReady();
-  const console_ = createConsole();
-  const showResult = createResult((line) => editor.revealLine(line));
+  const console_ = createConsole((line) => editor.revealLine(line));
   const editor: Editor = createEditor(must<HTMLElement>("#editor"), await app.declarations(), {
     changed: (fileKey, text) => {
       const file = open.find((candidate) => key(candidate) === fileKey);
-      if (file) saveSoon(file, text);
+      if (!file) return;
+      if (disk.toSave(fileKey, text)) saveSoon(file, text);
+      else forgetSave(file);
     },
     navigate: (fileKey, at) => {
       // A key is the place, then the file's path in it.
@@ -109,6 +120,18 @@ async function start(): Promise<void> {
     },
     run: () => void primaryAction(),
     importable: (fileKey) => importable(fileKey),
+  });
+  const disk = createDisk({
+    open: () => open,
+    reloadFolders: loadFolders,
+    listed: (file) => folders[file.place]?.names.includes(file.name) ?? false,
+    read: (file) => app.read(file.place, file.name).catch(() => null),
+    write: (file, text) => app.write(file.place, file.name, text).catch(failed(`${file.name} was not saved`)),
+    inEditor: (fileKey) => editor.text(fileKey),
+    replace: (fileKey, text) => editor.replace(fileKey, text),
+    forgetSave,
+    close: closeTab,
+    changed: () => render(),
   });
   const sidebar = createSidebar(must<HTMLElement>("#files"), {
     open: (file) => void openFile(file),
@@ -168,9 +191,7 @@ async function start(): Promise<void> {
       await loadFolders();
     },
     turn: (script, on) => turn(script, on),
-    monitor: () => showMonitor(),
     reloadScript: (script) => reloadOne(script),
-    reload: () => void reload(),
     copyPath: (place, path) => {
       const dir = folders[place]?.dir;
       if (dir) void navigator.clipboard.writeText(`${dir}\\${path.replace(/\//g, "\\")}`);
@@ -201,12 +222,14 @@ async function start(): Promise<void> {
   /** Stops what the snippet `name` left running in the game: every run of it that is not over. */
   async function stopSnippet(name: string): Promise<void> {
     for (const run of lasting.filter((candidate) => candidate.name === name)) await app.stopRun(run.id);
+    await caughtUp();
     console_.mark("ok", `stopped ${name}`);
     await pollState();
   }
 
   async function stopRun(run: number, title: string): Promise<void> {
     const stopped = await app.stopRun(run);
+    await caughtUp();
     console_.mark(stopped ? "ok" : "wait", stopped ? `stopped ${title}` : `${title} was over already`);
     if (costsOf !== null && costs?.scripts.find((row) => row.name === costsOf)?.run === run) costsOf = null;
     await pollCosts();
@@ -215,6 +238,7 @@ async function start(): Promise<void> {
   async function turn(script: string, on: boolean): Promise<void> {
     await saveAll();
     const loaded = await app.turn(script, on);
+    await caughtUp();
     console_.mark(on ? "ok" : "wait", `${script} turned ${on ? "on" : "off"}${loaded ? "" : ": the game is not running"}`);
     await loadFolders();
     await pollState();
@@ -252,6 +276,7 @@ async function start(): Promise<void> {
       if (to === null) return file;
       const renamed: FileRef = { place, name: to };
       editor.rename(key(file), key(renamed));
+      disk.rename(key(file), key(renamed));
       if (same(active, file)) active = renamed;
       return renamed;
     });
@@ -283,6 +308,7 @@ async function start(): Promise<void> {
         }
         if (next.text === text) continue;
         await app.write(inPlace, now, next.text);
+        disk.seen(key({ place: inPlace, name: now }), next.text);
         editor.replace(key({ place: inPlace, name: now }), next.text);
         updated.push(now);
       }
@@ -316,7 +342,9 @@ async function start(): Promise<void> {
     const pending = saves.get(key(file));
     if (!pending) return;
     forgetSave(file);
-    await app.write(file.place, file.name, pending.text).catch(failed(`${file.name} was not saved`));
+    await app
+      .write(file.place, file.name, pending.text)
+      .then(() => disk.seen(key(file), pending.text), failed(`${file.name} was not saved`));
   }
   function forgetSave(file: FileRef): void {
     window.clearTimeout(saves.get(key(file))?.timer);
@@ -355,6 +383,7 @@ async function start(): Promise<void> {
       const text = await app.read(file.place, file.name).catch(failed(`${file.name} could not be opened`));
       if (text === undefined) return;
       open.push(file);
+      disk.seen(key(file), text);
       editor.show(key(file), text);
     } else editor.show(key(file));
     active = file;
@@ -418,6 +447,7 @@ async function start(): Promise<void> {
     if (at < 0) return;
     open.splice(at, 1);
     editor.close(key(file));
+    disk.forget(key(file));
     if (same(active, file)) {
       active = open[Math.min(at, open.length - 1)] ?? null;
       editor.show(active && key(active));
@@ -447,6 +477,7 @@ async function start(): Promise<void> {
       await saveAll();
       const loaded = await app.reloadScript(script);
       const ok = loaded.includes(script);
+      await caughtUp();
       console_.mark(ok ? "ok" : "bad", ok ? `reloaded ${script}` : `${script} did not load: the lines above say why`);
       if (ok) notice(null);
       else notice(`${script} did not load: the console says why.`, true);
@@ -462,7 +493,6 @@ async function start(): Promise<void> {
     const ranFile = active;
     const name = ranFile.name;
     running = true;
-    result = { kind: "running", name };
     editor.markError(null);
     console_.mark("run", code.firstLine === 1 ? name : `${name}, from line ${code.firstLine}`);
     render();
@@ -473,19 +503,9 @@ async function start(): Promise<void> {
       ms: 0,
     }));
     running = false;
-    result = { kind: "done", run: ran, firstLine: code.firstLine };
     if (ran.line !== null && same(active, ranFile)) editor.markError(code.firstLine + ran.line - 1);
-    const said: Record<typeof ran.outcome, [Parameters<typeof console_.mark>[0], string]> = {
-      returned: ["ok", `returned in ${ran.ms} ms`],
-      threw: ["bad", `threw after ${ran.ms} ms`],
-      rejected: ["bad", "does not compile"],
-      running: ["wait", `still running after ${ran.ms} ms`],
-      stopped: ["wait", "stopped by a reload"],
-      not_ticking: ["wait", ran.text],
-      no_game: ["bad", ran.text],
-      failed: ["bad", ran.text],
-    };
-    console_.mark(...said[ran.outcome]);
+    await caughtUp();
+    console_.result(name, ran, code.firstLine);
     render();
     // Whether it left something running shows at once, not at the next look at the game.
     await pollState();
@@ -499,7 +519,8 @@ async function start(): Promise<void> {
     await saveAll();
     // The script of the file open: its folder at the top of the scripts, or the file itself there.
     const edited = active?.place === "scripts" ? (active.name.split("/")[0] ?? null) : null;
-    await app.reload().then((scripts) => {
+    await app.reload().then(async (scripts) => {
+      await caughtUp();
       console_.mark("ok", scripts.length ? `reloaded: ${scripts.join(", ")}` : "reloaded: no scripts");
       if (edited !== null && !scripts.includes(edited)) {
         notice(`${edited} did not load: the console says why.`, true);
@@ -539,12 +560,9 @@ async function start(): Promise<void> {
     game = await app.gameState().catch((reason) => ({ state: "failed" as const, reason: String(reason) }));
     // The folders are found through the game.
     if (game.state === "present" && (before !== "present" || !folders.scripts?.dir)) await loadFolders();
-    if (game.state !== "present" && result.kind === "idle") result = { kind: "absent" };
-    if (game.state === "present" && result.kind === "absent") result = { kind: "idle" };
     console_.setEmpty(
-      game.state === "present"
-        ? "No lines yet. What scripts print appears here."
-        : "No log yet. The scripthook's lines appear here once the game is connected.",
+      "No lines yet. What scripts print, and what Ctrl+Enter runs, appears here.",
+      game.state !== "present",
     );
     // The frame changes with every look, and only the status bar shows it: the rest is drawn again only when it
     // has something new to show, so that a name being typed in the sidebar is left alone.
@@ -563,12 +581,27 @@ async function start(): Promise<void> {
   let maximized = false;
   let after = 0;
   let seenLog = false;
-  let pollingLog = false;
-  async function pollLog(): Promise<void> {
-    if (pollingLog || game.state !== "present") return;
-    pollingLog = true;
+  let readingLog: Promise<void> | null = null;
+  /** Shows the lines the game has written since the last look. One look at a time: a second asker waits for it. */
+  function pollLog(): Promise<void> {
+    readingLog ??= readLog().finally(() => {
+      readingLog = null;
+    });
+    return readingLog;
+  }
+  /**
+   * Shows every line the game has written by now. The app's own rows about the game (stopped, turned off,
+   * reloaded) come after it: a line written before the script stopped would else show below the row that says
+   * it stopped, the log being read only four times a second.
+   */
+  async function caughtUp(): Promise<void> {
+    // A look already on its way may have been answered before the last lines were written.
+    await readingLog;
+    await pollLog();
+  }
+  async function readLog(): Promise<void> {
+    if (game.state !== "present") return;
     const log = await app.log(after).catch(() => null);
-    pollingLog = false;
     if (!log) return;
     if (log.last < after) {
       // The numbers start over with the game.
@@ -577,8 +610,11 @@ async function start(): Promise<void> {
       seenLog = false;
       return;
     }
-    if (log.lost) console_.mark("wait", "older lines were dropped before they could be shown");
-    console_.append(log.lines, seenLog);
+    // What the game wrote before the app first looked is left out: the console starts from now.
+    if (seenLog) {
+      if (log.lost) console_.mark("wait", "older lines were dropped before they could be shown");
+      console_.append(log.lines);
+    }
     after = log.last;
     seenLog = true;
   }
@@ -612,6 +648,8 @@ async function start(): Promise<void> {
           icon("file"),
           h("span", { class: "name" }, fileName(file)),
           apart !== null && h("span", { class: "where" }, apart),
+          disk.stateOf(key(file)) === "changed" && h("span", { class: "disk-changed", title: "Changed on disk" }),
+          disk.stateOf(key(file)) === "deleted" && h("span", { class: "disk-deleted" }, "deleted"),
           close,
         );
       }),
@@ -730,12 +768,31 @@ async function start(): Promise<void> {
     fill(statusBar, left, right);
   }
 
+  /** The file in front and how it stands with the disk, as the notice last showed it: shown again only on a change. */
+  let diskNoticeOf: string | null = null;
+  function renderDiskNotice(): void {
+    const front = monitorFront ? null : active;
+    const state = front && disk.stateOf(key(front));
+    const now = front && state ? `${key(front)} ${state}` : null;
+    if (now === diskNoticeOf) return;
+    const was = diskNoticeOf;
+    diskNoticeOf = now;
+    const said = front && disk.notice(front);
+    if (said) {
+      notice(said.message, false, ...said.buttons);
+      const glyph = icon(said.state === "deleted" ? "trash" : "warn", 14);
+      glyph.classList.add(said.state);
+      noticeBar.prepend(glyph);
+    } else if (was !== null) notice(null);
+  }
+
   function render(): void {
     const running = lasting.flatMap((run) => (run.name === null ? [] : [run.name]));
-    sidebar.render({ folders, active: monitorFront ? null : active, game, reloading, monitorOpen, running });
+    sidebar.render({ folders, active: monitorFront ? null : active, game, running });
+    gameActions.update({ monitorOpen, canReload: game.state === "present" && !reloading });
     renderTabs();
+    renderDiskNotice();
     renderMonitor();
-    showResult(result);
     renderStatus();
     const shown = monitorFront ? "Resources" : active?.name;
     const title = shown === undefined ? "vi-scripthook" : `${shown} — vi-scripthook`;
@@ -772,7 +829,7 @@ async function start(): Promise<void> {
       ),
       h("button", { class: "close", title: "Close", onclick: () => void closeWindow() }, icon("x", 14)),
     );
-    fill(titleBar, title, controls);
+    fill(titleBar, title, gameActions.element, controls);
   }
 
   async function closeWindow(): Promise<void> {
@@ -828,6 +885,7 @@ async function start(): Promise<void> {
   render();
   await loadFolders();
   await pollState();
+  app.onFilesChanged((change) => void disk.follow(change));
   window.setInterval(() => void pollState(), STATE_EVERY_MS);
   window.setInterval(() => void pollLog(), LOG_EVERY_MS);
   window.setInterval(() => void pollCosts(), COSTS_EVERY_MS);

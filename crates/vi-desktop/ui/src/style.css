@@ -117,6 +117,51 @@ svg.icon {
   color: var(--text-faint);
 }
 
+#title-bar .title-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+  flex: none;
+}
+
+#title-bar .title-action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+#title-bar .title-action:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+#title-bar .title-action.on {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+
+#title-bar .title-action:disabled {
+  opacity: 0.45;
+}
+
+#title-bar .title-action .key {
+  color: var(--text-faint);
+  font: 10.5px var(--font-mono);
+}
+
+#title-bar .title-actions .divider {
+  width: 1px;
+  height: 16px;
+  margin-left: 8px;
+  background: var(--border);
+}
+
 #title-bar .controls {
   display: flex;
   height: 100%;
@@ -258,20 +303,44 @@ body:has(.sidebar-resizer.dragging) {
   overflow: visible;
 }
 
-/* The … takes no room in its row, so that the tree is as wide with it as without and nothing moves when it shows. It
-   lies over the end of the row, kept at the visible edge of the sidebar when the row is wider, and the marks it would
-   cover step aside without changing the layout. */
-.tree .row > .icon-button.more {
-  order: 3;
+/* The marks at the end of a row stay at the visible edge of the sidebar however far the tree is scrolled, over the
+   name if they must. The … shows before them and takes no room, so that nothing moves when it shows. */
+.tree .row > .marks {
   position: sticky;
   right: 6px;
-  /* Its own width and the row's gap before it. */
-  margin-left: -28px;
-  background: inherit;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex: none;
+  background: var(--bg-panel);
 }
 
-.tree .row:is(:hover, :focus, :focus-within) > :is(.dot, .badge, .note) {
-  transform: translateX(-26px);
+.tree .row > .marks:empty {
+  display: none;
+}
+
+.tree .row:is(:hover, :focus) > .marks {
+  background: var(--bg-hover);
+}
+
+.tree .row.active > .marks {
+  background: var(--bg-raised);
+}
+
+.tree .row.drop-target > .marks {
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-panel);
+}
+
+.tree .row > .marks > * {
+  margin-left: 0;
+}
+
+.tree .row > .marks > .icon-button.more {
+  /* Its own width and the gap after it. */
+  margin-left: -28px;
+  margin-right: 0;
+  background: inherit;
 }
 
 /* Moving files and folders by dragging them */
@@ -669,6 +738,54 @@ body.dragging-row * {
   user-select: text;
 }
 
+#notice > svg.icon:first-child {
+  color: var(--warn);
+  flex: none;
+}
+
+#notice > svg.icon.deleted:first-child {
+  color: var(--error);
+}
+
+.notice-button {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.notice-button.primary {
+  border-color: transparent;
+  background: var(--bg-hover);
+}
+
+.notice-button:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+/* How an open file stands with its copy on disk, on its tab. */
+
+.tab .disk-changed {
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex: none;
+}
+
+.tab .disk-deleted {
+  margin-left: -3px;
+  color: var(--error);
+  font-size: 11.5px;
+  font-weight: 400;
+  flex: none;
+}
+
 #editor-area {
   position: relative;
   flex: 1;
@@ -713,15 +830,6 @@ body.dragging-row * {
   flex: none;
 }
 
-#result {
-  display: flex;
-  flex-direction: column;
-  width: 440px;
-  min-width: 0;
-  border-right: 1px solid var(--border);
-  flex: none;
-}
-
 #console {
   display: flex;
   flex-direction: column;
@@ -745,31 +853,6 @@ body.dragging-row * {
   gap: 12px;
 }
 
-.outcome {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.outcome.ok {
-  color: var(--ok);
-}
-
-.outcome.bad {
-  color: var(--error);
-}
-
-.outcome.wait {
-  color: var(--warn);
-}
-
-.duration {
-  font: 11.5px var(--font-mono);
-  color: var(--text-muted);
-}
-
 .pane-body {
   flex: 1;
   min-height: 0;
@@ -777,56 +860,85 @@ body.dragging-row * {
   user-select: text;
 }
 
-#result .pane-body {
-  padding: 2px 14px 12px;
+/* What a run came to, under its line in the console: under the text, with a bar on its left. */
+
+.log.result {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-bottom: 6px;
 }
 
-#result pre {
+.log.result .copy {
+  width: 22px;
+  height: 17px;
+  flex: none;
+}
+
+.log .value {
+  position: relative;
+  flex: 1 0 100%;
+  /* Below the text: past the time, the level and their gaps. */
+  padding-left: 166px;
+}
+
+.log .value pre {
   margin: 0;
-  font: 12.5px/20px var(--font-mono);
+  padding-left: 12px;
+  border-left: 2px solid var(--border-strong);
+  font: 12px/18px var(--font-mono);
   white-space: pre-wrap;
   word-break: break-word;
+  user-select: text;
 }
 
-#result .key {
+.log .value.thrown pre {
+  border-left-color: var(--error);
+}
+
+.log .value.short pre {
+  max-height: calc(18px * 12);
+  overflow: hidden;
+}
+
+.log .value .show-all {
+  margin: 4px 0 0 14px;
+  color: var(--accent);
+  font: 12px var(--font-ui);
+}
+
+.log .value .key {
   color: var(--syn-key);
 }
 
-#result .string {
+.log .value .string {
   color: var(--syn-string);
 }
 
-#result .number {
+.log .value .number {
   color: var(--syn-number);
 }
 
-#result .word {
+.log .value .word {
   color: var(--syn-keyword);
 }
 
-#result .punct {
+.log .value .punct {
   color: var(--text-muted);
 }
 
-#result .error-message {
+.log .value .error-message {
   color: var(--error);
-  font-weight: 500;
 }
 
-#result .frame {
+.log .value .frame {
   color: var(--text-faint);
 }
 
-#result .frame button {
-  color: var(--syn-key);
+.log .value .frame button {
+  margin-left: 8px;
+  color: var(--accent);
   text-decoration: underline;
-  font: inherit;
-}
-
-#result .note {
-  margin-top: 8px;
-  color: var(--text-muted);
-  font: 12px/1.45 var(--font-ui);
+  font: 12px var(--font-ui);
 }
 
 .empty {

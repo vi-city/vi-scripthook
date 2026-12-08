@@ -2,6 +2,7 @@
 // `desk.rs`), which serde writes.
 
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type GameState =
@@ -126,7 +127,12 @@ export interface Backend {
   close(): Promise<void>;
   /** Calls `changed` whenever the window's size does. */
   onResized(changed: () => void): void;
+  /** Calls `changed` whenever files of a folder change on disk, by the app or anything else (`watch.rs`). */
+  onFilesChanged(changed: (change: FilesChanged) => void): void;
 }
+
+/** Paths in `place`, with `/`, of the files and folders a burst of changes touched. */
+export type FilesChanged = { place: Place; names: string[] };
 
 const tauri: Backend = {
   gameState: () => invoke("game_state"),
@@ -155,6 +161,7 @@ const tauri: Backend = {
   isMaximized: () => getCurrentWindow().isMaximized(),
   close: () => getCurrentWindow().close(),
   onResized: (changed) => void getCurrentWindow().onResized(changed),
+  onFilesChanged: (changed) => void listen<FilesChanged>("files-changed", (event) => changed(event.payload)),
 };
 
 export const inTheApp = "__TAURI_INTERNALS__" in window;

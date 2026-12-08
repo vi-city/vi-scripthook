@@ -2,7 +2,7 @@
 // It is loaded only there (`backend.ts`), and the status bar says it is in use. `?game=off` is the window without
 // the game; `?run=threw` makes Run throw.
 
-import type { Backend, GameState, LogLine, Place, Run } from "../backend";
+import type { Backend, FilesChanged, GameState, LogLine, Place, Run } from "../backend";
 
 const query = new URLSearchParams(location.search);
 const gameOff = query.get("game") === "off";
@@ -10,7 +10,7 @@ const gameOff = query.get("game") === "off";
 if (query.has("resources")) {
   const picked = query.get("resources");
   const rows = () => [...document.querySelectorAll<HTMLElement>(".monitor-row")];
-  setTimeout(() => document.querySelector<HTMLElement>('button[title^="Resources"]')?.click(), 600);
+  setTimeout(() => document.querySelector<HTMLElement>('button[title^="What each script costs"]')?.click(), 600);
   if (picked) setTimeout(() => rows().find((row) => row.textContent?.includes(picked))?.click(), 1800);
 }
 
@@ -293,4 +293,23 @@ export const fixture: Backend = {
   },
   async close() {},
   onResized() {},
+  onFilesChanged(changed) {
+    filesChanged = changed;
+  },
 };
+
+let filesChanged: (change: FilesChanged) => void = () => {};
+
+/** Changes made as another editor would, from the browser's console: `viDisk.write("snippets", "a.js", "1")`. */
+Object.assign(window, {
+  viDisk: {
+    write(place: Place, name: string, text: string) {
+      files[place].set(name, text);
+      filesChanged({ place, names: [name] });
+    },
+    remove(place: Place, name: string) {
+      files[place].delete(name);
+      filesChanged({ place, names: [name] });
+    },
+  },
+});

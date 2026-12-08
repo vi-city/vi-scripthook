@@ -40,6 +40,8 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 interprocess = "2.4"
 # Inline hooks on the game's functions: MinHook, the C library, built from the source the crate carries.
 minhook = "0.9"
+# Telling `vi-desktop` when its folders change on disk, a burst of changes gathered into one.
+notify-debouncer-full = "0.6"
 parking_lot = "0.12"
 # The MCP protocol over stdio and over HTTP, for `vi-mcp` alone. Without its defaults: they bring `chrono`.
 rmcp = { version = "3.12", default-features = false, features = ["macros", "server", "transport-io", "transport-streamable-http-server"] }
