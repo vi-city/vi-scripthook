@@ -114,6 +114,7 @@ in a frame. The scripthook keeps the engine behind the lock of its tick.
 | --------- | ---------------------------------------------------------------------------------------------------- |
 | `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)`, `tick(now)`, and `eval(source, now)` with `eval_result(id)`. |
 | `eval`    | Code run on request, written in JavaScript: started beside the scripts, its value kept as text until asked for. |
+| `declare` | How a command looks to a script, in TypeScript's notation: its name and its signature.               |
 | `console` | `console`, on `tracing` with the target `script`.                                                    |
 | `timers`  | `wait`, written in JavaScript: the waits are kept on the scripts' side, and told the time each tick. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
@@ -150,6 +151,9 @@ first `await` and returns a number; `eval_result` gives what it came to, once: i
 `tests/scripts.rs` runs scripts in a real engine against a stand-in for the game: an invoker that records every call,
 answers with the cells the test set, and for a few commands does what their handlers do with the pointers they get.
 
+`tests/declare.rs` checks the declared names and signatures against the commands of the catalog.
+
 ```text
 cargo test -p vi-js --test scripts <filter>
+cargo test -p vi-js --test declare <filter>
 ```

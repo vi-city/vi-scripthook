@@ -2,6 +2,7 @@
 
 mod bridge;
 mod console;
+pub mod declare;
 mod eval;
 mod marshal;
 mod timers;
