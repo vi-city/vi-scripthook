@@ -34,20 +34,22 @@ vi-natives = { path = "crates/vi-natives" }
 vi-natives-gen = { path = "crates/vi-natives-gen" }
 vi-process = { path = "crates/vi-process" }
 
+# The HTTP server under `rmcp`'s HTTP transport, for `vi-mcp` alone.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 # The link's named pipe: listener, streams and the pipe's access rights.
 interprocess = "2.4"
 # Inline hooks on the game's functions: MinHook, the C library, built from the source the crate carries.
 minhook = "0.9"
 parking_lot = "0.12"
-# The MCP protocol and its stdio transport, for `vi-mcp` alone. Without its defaults: they bring `chrono`.
-rmcp = { version = "3.12", default-features = false, features = ["macros", "server", "transport-io"] }
+# The MCP protocol over stdio and over HTTP, for `vi-mcp` alone. Without its defaults: they bring `chrono`.
+rmcp = { version = "3.12", default-features = false, features = ["macros", "server", "transport-io", "transport-streamable-http-server"] }
 # The script engine: QuickJS, the C library, built from the source the crate carries.
 # `parallel` lets one engine be entered from different threads in turn, as the game runs its scripts.
 rquickjs = { version = "0.15", features = ["parallel"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The runtime `rmcp` runs on, for `vi-mcp` alone.
-tokio = { version = "1", features = ["rt", "macros", "io-std"] }
+tokio = { version = "1", features = ["rt", "macros", "io-std", "net"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 windows-sys = "0.61"

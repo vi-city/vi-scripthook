@@ -7,6 +7,7 @@ publish.workspace = true
 description = "An MCP server through which an agent looks up the game's commands and runs scripts in the running game"
 
 [dependencies]
+axum.workspace = true
 rmcp.workspace = true
 serde.workspace = true
 tokio.workspace = true
