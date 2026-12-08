@@ -3,6 +3,7 @@
 mod entry;
 mod handlers;
 mod image;
+mod link;
 mod logging;
 mod tick;
 
@@ -18,7 +19,7 @@ use tracing::{error, info, warn};
 use vi_core::natives;
 use vi_process::module;
 
-use crate::image::GameImage;
+use crate::{image::GameImage, link::Inbox};
 
 const LOG_FILE: &str = "vi_scripthook.log";
 /// The folder of scripts, beside this DLL.
@@ -41,6 +42,7 @@ fn start(module: usize) {
 
 fn run(scripts_dir: PathBuf) {
   info!(version = env!("CARGO_PKG_VERSION"), host = %path_text(module::path(0)), "scripthook loaded");
+  let inbox = link::start(&scripts_dir);
 
   let Some(game) = wait_for_game() else {
     let waited_s = GAME_IMAGE_TIMEOUT.as_secs();
@@ -49,13 +51,14 @@ fn run(scripts_dir: PathBuf) {
   };
   info!(base = format_args!("{:#X}", game.base), file = %path_text(module::path(game.base)), "game image found");
   describe_build(&game);
+  inbox.note_build(game.build.map(|build| build.version));
   if let Some(natives) = scan_natives(&game) {
-    start_tick(&game, &natives, scripts_dir);
+    start_tick(&game, &natives, scripts_dir, inbox);
   }
 }
 
-fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, scripts_dir: PathBuf) {
-  match tick::install(game.base, natives, scripts_dir) {
+fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, scripts_dir: PathBuf, inbox: Inbox) {
+  match tick::install(game.base, natives, scripts_dir, inbox) {
     Ok(address) => {
       info!(
         address = format_args!("{address:#X}"),

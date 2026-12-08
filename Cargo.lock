@@ -448,6 +448,7 @@ dependencies = [
  "tracing-subscriber",
  "vi-core",
  "vi-js",
+ "vi-link",
  "vi-natives",
  "vi-process",
  "windows-sys",

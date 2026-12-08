@@ -144,7 +144,7 @@ The failure ends that tick's run of ready work; what is left runs in the next ti
 **Code on request** (`eval`) is the body of an async function, or a single expression whose value is the result. It
 is started beside the scripts and shares their `globalThis`, `natives`, `wait` and `console`. `eval` runs it to its
 first `await` and returns a number; `eval_result` gives what it came to, once: its value as JSON text (a bigint as
-`"123n"`), or what it threw.
+`"123n"`), or what it threw. The scripthook runs what its link is asked to run this way.
 
 ## Tests
 

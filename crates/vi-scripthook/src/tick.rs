@@ -22,10 +22,14 @@ use parking_lot::Mutex;
 use tracing::{error, info, warn};
 use vi_core::call::{CallContext, Handler};
 use vi_js::Engine;
+use vi_link::{Answer, Evaluation};
 use vi_natives::misc;
 use vi_process::input;
 
-use crate::handlers::{self, RegisterError};
+use crate::{
+  handlers::{self, RegisterError},
+  link::{Inbox, Reply, Work},
+};
 
 const TICK_COMMAND: &str = "PLAYER_PED_ID";
 /// How long the scripts may run in one tick before the engine stops them. A frame is 16 to 33 ms.
@@ -64,8 +68,14 @@ struct Ticker {
 static TICKER: OnceLock<Ticker> = OnceLock::new();
 
 /// Starts the tick in the game image at `base`, whose native handlers are `handlers` (RVA by hash). The scripts of
-/// `scripts_dir` are loaded in the first tick. Returns the address of the handler it hooked.
-pub fn install(base: usize, handlers: &HashMap<u64, u32>, scripts_dir: PathBuf) -> Result<usize, InstallError> {
+/// `scripts_dir` are loaded in the first tick, and the link's jobs are done in the ticks. Returns the address of the
+/// handler it hooked.
+pub fn install(
+  base: usize,
+  handlers: &HashMap<u64, u32>,
+  scripts_dir: PathBuf,
+  inbox: Inbox,
+) -> Result<usize, InstallError> {
   if TICKER.get().is_some() {
     return Err(InstallError::AlreadyInstalled);
   }
@@ -94,7 +104,7 @@ pub fn install(base: usize, handlers: &HashMap<u64, u32>, scripts_dir: PathBuf) 
   let ticker = Ticker {
     original,
     scripts_dir,
-    state: Mutex::new(State::default()),
+    state: Mutex::new(State::new(inbox)),
   };
   TICKER.set(ticker).map_err(|_| InstallError::AlreadyInstalled)?;
   // SAFETY: the hook was created above, and the ticker its detour uses is set.
@@ -125,7 +135,6 @@ impl Ticker {
   }
 }
 
-#[derive(Default)]
 struct State {
   /// A tick panicked and may have left this half-changed.
   failed: bool,
@@ -136,9 +145,25 @@ struct State {
   /// The game's threads that have ticked so far.
   threads: Vec<ThreadId>,
   reload_key_down: bool,
+  inbox: Inbox,
+  /// The code the link started that has not finished, by the engine's number for it.
+  evals: Vec<(u32, Reply)>,
 }
 
 impl State {
+  fn new(inbox: Inbox) -> Self {
+    Self {
+      failed: false,
+      frame: None,
+      started: false,
+      engine: None,
+      threads: Vec::new(),
+      reload_key_down: false,
+      inbox,
+      evals: Vec::new(),
+    }
+  }
+
   /// The game runs its scripts on several threads, and the first call of the tick command in a frame comes from
   /// any of them. The tick is whichever comes first.
   fn advance(&mut self, scripts_dir: &Path) {
@@ -151,14 +176,69 @@ impl State {
     self.note_thread(frame);
     if !self.started {
       self.started = true;
-      self.engine = start_scripts(scripts_dir);
+      self.restart_scripts(scripts_dir);
     } else if self.reload_pressed() {
       info!("reloading the scripts");
-      // The engine that goes takes every script with it: what they held, and what they were waiting for.
-      self.engine = start_scripts(scripts_dir);
+      self.restart_scripts(scripts_dir);
     } else if let Some(engine) = &self.engine {
       engine.tick(Instant::now());
     }
+    self.inbox.note_tick(frame);
+    self.do_jobs(scripts_dir);
+    self.finish_evals();
+  }
+
+  /// The engine that goes takes every script with it: what they held, and what they were waiting for.
+  fn restart_scripts(&mut self, scripts_dir: &Path) -> Vec<String> {
+    for (_, reply) in self.evals.drain(..) {
+      reply.send(Answer::Eval(Evaluation::Stopped));
+    }
+    let (engine, loaded) = start_scripts(scripts_dir);
+    self.engine = engine;
+    self.inbox.note_scripts(&loaded);
+    loaded
+  }
+
+  fn do_jobs(&mut self, scripts_dir: &Path) {
+    while let Some((work, reply)) = self.inbox.next_job() {
+      match work {
+        Work::Reload => {
+          info!("reloading the scripts, asked over the link");
+          let scripts = self.restart_scripts(scripts_dir);
+          reply.send(match self.engine {
+            Some(_) => Answer::Reload { scripts },
+            None => no_engine(),
+          });
+        }
+        Work::Eval(source) => self.start_eval(&source, reply),
+      }
+    }
+  }
+
+  fn start_eval(&mut self, source: &str, reply: Reply) {
+    let Some(engine) = &self.engine else {
+      reply.send(no_engine());
+      return;
+    };
+    match engine.eval(source, Instant::now()) {
+      Ok(id) => self.evals.push((id, reply)),
+      Err(error) => reply.send(Answer::Eval(Evaluation::Rejected {
+        reason: error.to_string(),
+      })),
+    }
+  }
+
+  fn finish_evals(&mut self) {
+    let Some(engine) = &self.engine else { return };
+    let mut running = Vec::new();
+    for (id, reply) in self.evals.drain(..) {
+      match engine.eval_result(id) {
+        Some(Ok(value)) => reply.send(Answer::Eval(Evaluation::Returned { value })),
+        Some(Err(error)) => reply.send(Answer::Eval(Evaluation::Threw { error })),
+        None => running.push((id, reply)),
+      }
+    }
+    self.evals = running;
   }
 
   fn note_thread(&mut self, frame: i32) {
@@ -185,27 +265,39 @@ impl State {
   }
 }
 
-/// The engine with the scripts of `dir` loaded, or `None` once the reason is logged.
-fn start_scripts(dir: &Path) -> Option<Engine> {
+fn no_engine() -> Answer {
+  Answer::Refused {
+    reason: "the script engine did not start: the log says why".to_owned(),
+  }
+}
+
+/// The engine and the scripts of `dir` it loaded, or no engine once the reason is logged.
+fn start_scripts(dir: &Path) -> (Option<Engine>, Vec<String>) {
   match Engine::new(SCRIPT_BUDGET) {
     Ok(engine) => {
-      load_scripts(&engine, dir);
-      Some(engine)
+      let loaded = load_scripts(&engine, dir);
+      (Some(engine), loaded)
     }
     Err(error) => {
       error!(%error, "scripts will not run");
-      None
+      (None, Vec::new())
     }
   }
 }
 
-fn load_scripts(engine: &Engine, dir: &Path) {
+fn load_scripts(engine: &Engine, dir: &Path) -> Vec<String> {
   if !dir.is_dir() {
     info!(dir = %dir.display(), "no scripts folder: nothing to run");
-    return;
+    return Vec::new();
   }
   match engine.run_dir(dir, Instant::now()) {
-    Ok(loaded) => info!(loaded = loaded.len(), dir = %dir.display(), "scripts started"),
-    Err(error) => warn!(%error, dir = %dir.display(), "the scripts folder could not be read"),
+    Ok(loaded) => {
+      info!(loaded = loaded.len(), dir = %dir.display(), "scripts started");
+      loaded
+    }
+    Err(error) => {
+      warn!(%error, dir = %dir.display(), "the scripts folder could not be read");
+      Vec::new()
+    }
   }
 }
