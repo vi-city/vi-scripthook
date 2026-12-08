@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "vi-mcp": {
-      "command": "target/release/vi-mcp.exe",
-      "args": []
+      "type": "http",
+      "url": "http://127.0.0.1:46829/mcp"
     }
   }
 }

@@ -5,12 +5,13 @@ mod handlers;
 mod image;
 mod link;
 mod logging;
+mod mcp;
 mod tick;
 
 use std::{
   collections::HashMap,
   panic,
-  path::PathBuf,
+  path::{Path, PathBuf},
   thread,
   time::{Duration, Instant},
 };
@@ -35,14 +36,19 @@ fn start(module: usize) {
     .as_ref()
     .map(|path| logging::init(&path.with_file_name(LOG_FILE)));
   panic::set_hook(Box::new(|info| error!("panic: {info}")));
-  let scripts_dir = own_path.map_or_else(|| PathBuf::from(SCRIPTS_DIR), |path| path.with_file_name(SCRIPTS_DIR));
+  let scripts_dir = own_path
+    .as_ref()
+    .map_or_else(|| PathBuf::from(SCRIPTS_DIR), |path| path.with_file_name(SCRIPTS_DIR));
   // A panic must not take the thread, and with it the process, down: the hook above has logged it.
-  let _ = panic::catch_unwind(|| run(scripts_dir));
+  let _ = panic::catch_unwind(|| run(scripts_dir, own_path.as_deref()));
 }
 
-fn run(scripts_dir: PathBuf) {
+fn run(scripts_dir: PathBuf, own_path: Option<&Path>) {
   info!(version = env!("CARGO_PKG_VERSION"), host = %path_text(module::path(0)), "scripthook loaded");
   let inbox = link::start(&scripts_dir);
+  if let Some(own_path) = own_path {
+    mcp::start(own_path);
+  }
 
   let Some(game) = wait_for_game() else {
     let waited_s = GAME_IMAGE_TIMEOUT.as_secs();

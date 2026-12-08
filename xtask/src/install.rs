@@ -9,6 +9,8 @@ use crate::{Options, workspace_root};
 const PROXIES: &[&str] = &["xinput1_4", "winmm"];
 
 pub const SCRIPTHOOK: &str = "vi_scripthook.dll";
+/// The MCP server, which the scripthook starts from beside itself.
+const MCP: &str = "vi-mcp.exe";
 
 pub fn proxy<'a>(options: &Options<'a>) -> Result<&'a str, String> {
   let proxy = options.value("--proxy").unwrap_or(PROXIES[0]);
@@ -22,13 +24,23 @@ pub fn proxy<'a>(options: &Options<'a>) -> Result<&'a str, String> {
 pub struct Built {
   loader: PathBuf,
   scripthook: PathBuf,
+  mcp: PathBuf,
 }
 
 pub fn build(proxy: &str) -> Result<Built, String> {
   let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
   let status = Command::new(cargo)
     .current_dir(workspace_root())
-    .args(["build", "--release", "-p", "vi-loader", "-p", "vi-scripthook"])
+    .args([
+      "build",
+      "--release",
+      "-p",
+      "vi-loader",
+      "-p",
+      "vi-scripthook",
+      "-p",
+      "vi-mcp",
+    ])
     .env("VI_PROXY_DLL", proxy)
     .status()
     .map_err(|error| format!("could not run cargo: {error}"))?;
@@ -39,22 +51,26 @@ pub fn build(proxy: &str) -> Result<Built, String> {
   Ok(Built {
     loader: release.join("vi_loader.dll"),
     scripthook: release.join(SCRIPTHOOK),
+    mcp: release.join(MCP),
   })
 }
 
 pub struct Installed {
   pub loader: PathBuf,
   pub scripthook: PathBuf,
+  pub mcp: PathBuf,
 }
 
 pub fn install(built: &Built, root: &Path, proxy: &str) -> Result<Installed, String> {
   let installed = Installed {
     loader: root.join("bin").join(format!("{proxy}.dll")),
     scripthook: root.join("mods").join(SCRIPTHOOK),
+    mcp: root.join("mods").join(MCP),
   };
   for (from, to) in [
     (&built.loader, &installed.loader),
     (&built.scripthook, &installed.scripthook),
+    (&built.mcp, &installed.mcp),
   ] {
     let dir = to.parent().expect("an installed file has a folder");
     fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;

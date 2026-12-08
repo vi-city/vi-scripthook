@@ -34,8 +34,8 @@ cargo xtask <command>
               --exe <file>       default: ../../game_scarlett_master.exe
               --proxy <name>     xinput1_4 (default) or winmm
 
-  deploy    Build and install into larp's folder: bin/<proxy>.dll and
-            mods/vi_scripthook.dll.
+  deploy    Build and install into larp's folder: bin/<proxy>.dll,
+            mods/vi_scripthook.dll and mods/vi-mcp.exe.
               --larp <folder>    default: ../../Larp
               --proxy <name>     xinput1_4 (default) or winmm
 

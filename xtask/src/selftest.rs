@@ -1,6 +1,8 @@
 use std::{
   ffi::CString,
   fs,
+  io::{Read, Write},
+  net::{Ipv4Addr, TcpStream},
   path::{Path, PathBuf},
   thread,
   time::{Duration, Instant},
@@ -11,7 +13,7 @@ use vi_core::{
   natives::{self, NativeScan},
   pe::ImageView,
 };
-use vi_link::{Client, LinkError, PIPE, Status};
+use vi_link::{Client, LinkError, MCP_PORT, PIPE, Status};
 use vi_process::module;
 
 use crate::{Options, install, workspace_root};
@@ -51,8 +53,54 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   println!("---");
   check_log(&log, game, &expected)?;
   check_link(build)?;
-  println!("selftest passed: the scripthook found the image and its handlers, hooked the tick and answers its pipe");
+  check_mcp()?;
+  println!(
+    "selftest passed: the scripthook found the image and its handlers, hooked the tick, answers its pipe and started \
+     its MCP server"
+  );
   Ok(())
+}
+
+const MCP_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The MCP server the scripthook started answers the protocol's handshake over HTTP. It ends with this process.
+fn check_mcp() -> Result<(), String> {
+  const HELLO: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"selftest","version":"0"}}}"#;
+  let fail = |error| format!("the MCP server on port {MCP_PORT}: {error}");
+  let mut stream = connect_mcp().map_err(fail)?;
+  stream.set_read_timeout(Some(MCP_TIMEOUT)).map_err(fail)?;
+  let request = format!(
+    "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{MCP_PORT}\r\nAccept: application/json, text/event-stream\r\n\
+     Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{HELLO}",
+    HELLO.len()
+  );
+  stream.write_all(request.as_bytes()).map_err(fail)?;
+  let mut answer = String::new();
+  let mut chunk = [0; 4096];
+  // The answer may come as a stream the server keeps open: read until it is there.
+  while !answer.contains(r#""jsonrpc""#) {
+    let read = stream.read(&mut chunk).map_err(fail)?;
+    if read == 0 {
+      break;
+    }
+    answer.push_str(&String::from_utf8_lossy(&chunk[..read]));
+  }
+  if !answer.contains(r#""serverInfo":{"name":"vi-mcp""#) {
+    return Err(format!("the MCP server on port {MCP_PORT} answered: {answer}"));
+  }
+  println!("the MCP server the scripthook started answers at http://127.0.0.1:{MCP_PORT}/mcp");
+  Ok(())
+}
+
+fn connect_mcp() -> std::io::Result<TcpStream> {
+  let deadline = Instant::now() + MCP_TIMEOUT;
+  loop {
+    match TcpStream::connect((Ipv4Addr::LOCALHOST, MCP_PORT)) {
+      Ok(stream) => return Ok(stream),
+      Err(error) if Instant::now() >= deadline => return Err(error),
+      Err(_) => thread::sleep(Duration::from_millis(50)),
+    }
+  }
 }
 
 /// The scan of the file, and the version of the build it is, if a known one.
@@ -112,6 +160,7 @@ fn check_log(log: &str, game: usize, expected: &NativeScan) -> Result<(), String
     .rva;
   let wanted = [
     "link open".to_owned(),
+    "MCP server started".to_owned(),
     format!("base={game:#X}"),
     format!("handlers={}", expected.entries.len()),
     format!("fingerprint={:016X}", expected.fingerprint()),

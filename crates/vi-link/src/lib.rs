@@ -8,4 +8,4 @@ mod message;
 mod pipe;
 
 pub use message::{Answer, Evaluation, Level, LogLine, Output, Request, Status, Tick};
-pub use pipe::{Client, LinkError, PIPE, Server};
+pub use pipe::{Client, LinkError, MCP_PORT, PIPE, Server};

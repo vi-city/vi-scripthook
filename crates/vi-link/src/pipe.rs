@@ -20,6 +20,8 @@ use crate::message::{Answer, Evaluation, Output, Request, Status};
 
 /// The pipe the scripthook serves in the game's process.
 pub const PIPE: &str = r"\\.\pipe\vi-scripthook";
+/// The port of this machine on which the scripthook starts the MCP server, itself a client of the pipe.
+pub const MCP_PORT: u16 = 46829;
 
 /// Full access for the pipe's owner, who is the user the server runs as, and none for anyone else. Windows' own
 /// default would let every user and the anonymous account open the pipe for reading.

@@ -23,8 +23,8 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   the call of a handler with the values that cross it (`call`). It works on byte slices and function pointers, so the
   same code runs on the executable file and on the image in the game's process.
 - `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions (`memory`),
-  its loaded modules (`module`) and the keys held while its window is in front (`input`). Windows only. Nothing of
-  the game.
+  its loaded modules (`module`), the keys held while its window is in front (`input`) and the programs it starts,
+  which Windows ends when it ends (`child`). Windows only. Nothing of the game.
 - `crates/vi-loader` (`vi-loader`): the way into the process. A proxy for a system DLL `larp.exe` loads (`xinput1_4`
   by default, `winmm` with `VI_PROXY_DLL`): `build.rs` turns every export of the system's copy into a forwarder, and
   the DLL loads `mods\vi_scripthook.dll`. It does nothing else.
@@ -51,17 +51,21 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   (`handlers`), hooks `PLAYER_PED_ID` with MinHook for a tick on the script thread, in which the scripts of `vi-js`
   run and are reloaded on a key (`tick`), and logs through `tracing` to `vi_scripthook.log` beside itself and to
   memory (`logging`). It serves the link (`link`): the pipe's threads answer `status` and `output` themselves and
-  queue the rest as jobs, which the tick takes without waiting.
-- `crates/vi-mcp` (`vi-mcp`, the program `vi-mcp.exe`): an MCP server on stdio through which an agent looks up the
-  game's commands (`natives`), and runs scripts in the running game and reads its log as a client of the link
-  (`game`). The tools and what an agent is told are in `tools`. It is not inside the game, and `.mcp.json` at the
-  root names its release build. `crates/vi-mcp/README.md` is kept true to the code.
+  queue the rest as jobs, which the tick takes without waiting. It starts the MCP server found beside it (`mcp`),
+  as a process that ends with the game.
+- `crates/vi-mcp` (`vi-mcp`, the program `vi-mcp.exe`): an MCP server through which an agent looks up the game's
+  commands (`natives`), and runs scripts in the running game and reads its log as a client of the link (`game`). The
+  tools and what an agent is told are in `tools`. It is a process of its own, not inside the game: the scripthook
+  starts it with the game to serve HTTP on this machine alone (`http`), where `.mcp.json` at the root finds it, and
+  an MCP client may start it itself to serve on stdio. `crates/vi-mcp/README.md` is kept true to the code.
 - `xtask`: the project's tasks, run as `cargo xtask <command>`:
   - `scan` runs the native scan on the executable file and checks it against the native catalog;
   - `natives` regenerates the wrappers of `vi-natives` from the native catalog and formats them;
   - `selftest` loads the loader and the scripthook into its own process beside the mapped game image, without starting
-    the game, and checks what they report in the log and over the link. It needs the link's pipe, so the game closed;
-  - `deploy` builds and installs into larp's folder (`bin\<proxy>.dll`, `mods\vi_scripthook.dll`);
+    the game, and checks what they report in the log and over the link, and that the MCP server they start answers.
+    It needs the link's pipe and the server's port, so the game closed;
+  - `deploy` builds and installs into larp's folder (`bin\<proxy>.dll`, `mods\vi_scripthook.dll`,
+    `mods\vi-mcp.exe`);
   - `status`, `run <file.js>` (or `run --eval <code>`), `reload` and `log` talk to the scripthook in the running
     game over the link.
 
@@ -89,8 +93,8 @@ Hard requirements:
    memory, calls into the game, link-level items — in a module that says `#![allow(unsafe_code)]`, explains why at
    the top, keeps each `unsafe` block minimal and precedes it with a `// SAFETY:` comment. List each such module here:
    `crates/vi-core/src/call.rs` (a handler is called through a pointer); `crates/vi-process/src/memory.rs`
-   (`VirtualQuery`, and slices of memory no Rust code owns), `module.rs` (the Windows loader) and `input.rs` (the
-   keyboard);
+   (`VirtualQuery`, and slices of memory no Rust code owns), `module.rs` (the Windows loader), `input.rs` (the
+   keyboard) and `child.rs` (the job object that ends a started program);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
    `crates/vi-natives/src/generated/` (the generated wrappers) and `invoker.rs` (the host's function pointer);
    `crates/vi-js/src/bridge.rs` (a script's call of a command);

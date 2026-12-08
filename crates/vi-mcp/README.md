@@ -5,24 +5,39 @@ the running game and reads what they logged. It turns "try this command and see 
 the game into one tool call.
 
 ```text
-agent  <- stdio, MCP ->  vi-mcp.exe  <- \\.\pipe\vi-scripthook ->  vi_scripthook.dll in the game
+agent  <- HTTP, MCP ->  vi-mcp.exe  <- \\.\pipe\vi-scripthook ->  vi_scripthook.dll in the game
 ```
 
-`vi-mcp.exe` is a small program the MCP client starts and talks to over stdin and stdout. It is not inside the game:
-for anything that needs the game it is a client of the scripthook's pipe (`crates/vi-link`). It never starts the
-game, closes it or sends it input.
+`vi-mcp.exe` is a small program of its own, not inside the game: for anything that needs the game it is a client of
+the scripthook's pipe (`crates/vi-link`). It never starts the game, closes it or sends it input.
 
 ## Using it
 
-Build it once, and again after the native catalog or the scripthook's link changes:
+`cargo xtask deploy` builds the server and puts it beside the scripthook, as `mods\vi-mcp.exe`. The scripthook
+starts it when the game starts, and Windows ends it when the game ends, however that happens. While the game runs
+the server is at
 
 ```text
-cargo build --release -p vi-mcp
+http://127.0.0.1:46829/mcp
 ```
 
-`.mcp.json` at the repository's root names `target/release/vi-mcp.exe`, so Claude Code started in this repository
-offers the server. Another client is given the same path as a stdio server, with no arguments.
-`cargo xtask deploy` leaves the exe alone: it is not part of what goes into larp's folder.
+`.mcp.json` at the repository's root names that address, so Claude Code started in this repository offers the
+server. To have it in every folder, add it once for the user:
+
+```text
+claude mcp add --transport http --scope user vi-mcp http://127.0.0.1:46829/mcp
+```
+
+A session started before the game finds no server: connect again from `/mcp` once the game runs. The server logs to
+`mods\vi_mcp.log`; a port another program holds is said there.
+
+Only this machine reaches the server, under the names `127.0.0.1` and `localhost`, and a request that names an
+`Origin` is refused, so a web page open in a browser here cannot run code in the game. Unlike the pipe, the port is
+open to every program and every user of this machine.
+
+**Without the game.** Started with no arguments, `vi-mcp.exe` serves on its stdin and stdout, for a client that
+starts it itself (`"command": "target/release/vi-mcp.exe"`, after `cargo build --release -p vi-mcp`). The natives
+tools then work with the game closed, and the game tools say that it is.
 
 ## Tools
 
@@ -50,7 +65,7 @@ A tool that fails says why in a sentence: the game is not running or the scripth
 not running scripts now, the code does not compile, the code threw.
 
 There are no tools for the files of `scripts\` (an agent in this repository has file tools, and `reload_scripts`
-covers the rest), no read-only mode, no resources or prompts, and no remote transport.
+covers the rest), no read-only mode, no resources or prompts, and no way in from another machine.
 
 ## What an agent is told
 
@@ -67,7 +82,8 @@ The server's instructions and the tools' descriptions (`src/tools.rs`) say:
 
 | Module    | What it holds                                                                                     |
 | --------- | ------------------------------------------------------------------------------------------------- |
-| `main`    | The server on stdio (`rmcp`, on a `tokio` runtime of one thread). It logs to stderr only: stdout carries the protocol. |
+| `main`    | The server on stdio, or with `--http <port>` over HTTP (`rmcp`, on a `tokio` runtime of one thread). It logs to stderr only: on stdio, stdout carries the protocol. |
+| `http`    | The server at `http://127.0.0.1:<port>/mcp` (`rmcp`'s HTTP transport under `axum`), for this machine alone. |
 | `tools`   | The six tools, each a thin call, and what an agent is told.                                       |
 | `natives` | Search and description over `vi_natives::NATIVES`, with the script's side of a command from `vi_js::declare`. |
 | `game`    | The link's client: answers as text, failures as sentences.                                        |
@@ -83,6 +99,7 @@ cargo test -p vi-mcp --test server <filter>
 ```
 
 `natives` runs the lookups as they are. `game` runs the game tools against a stand-in for the scripthook: a `vi-link`
-server on a pipe of the test's own. `server` starts the built exe and talks MCP to it over its stdin and stdout.
+server on a pipe of the test's own. `server` starts the built exe and talks MCP to it, over its stdin and stdout and
+over HTTP. That the scripthook starts the server is checked by `cargo xtask selftest`.
 What needs the running game is checked there by the person: an agent session that reads the player's position
 through `run_script`.
