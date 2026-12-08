@@ -20,8 +20,10 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
 
 - `crates/vi-core` (`vi-core`): what needs no operating system — reading PE images (`pe`), the scan that finds every
   native handler and the hash it answers to (`natives`), the builds the scripthook is checked against (`builds`), and
-  the call of a handler with the values that cross it (`call`). It works on byte slices and function pointers, so the
-  same code runs on the executable file and on the image in the game's process.
+  the call of a handler with the values that cross it (`call`), byte patterns with wildcards (`pattern`), and the
+  places in the script VM found by their code: the function every command call goes through and the frame counter
+  (`vm`). It works on byte slices and function pointers, so the same code runs on the executable file and on the
+  image in the game's process.
 - `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions (`memory`),
   its loaded modules (`module`), the keys held while its window is in front (`input`) and the programs it starts,
   which Windows ends when it ends (`child`). Windows only. Nothing of the game.
@@ -48,7 +50,8 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   programs on this machine only. Windows only. No game, no engine: its tests run a real pipe inside the test process.
 - `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's
   image among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
-  (`handlers`), hooks `PLAYER_PED_ID` with MinHook for a tick on the script thread, in which the scripts of `vi-js`
+  (`handlers`), hooks the VM's dispatch of commands with MinHook (`PLAYER_PED_ID`'s handler where it is not found)
+  for a tick on the script thread once a frame, in which the scripts of `vi-js`
   run and are reloaded on a key (`tick`), and logs through `tracing` to `vi_scripthook.log` beside itself and to
   memory (`logging`). It serves the link (`link`): the pipe's threads answer `status` and `output` themselves and
   queue the rest as jobs, which the tick takes without waiting. It starts the MCP server found beside it (`mcp`),
@@ -59,7 +62,8 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   starts it with the game to serve HTTP on this machine alone (`http`), where `.mcp.json` at the root finds it, and
   an MCP client may start it itself to serve on stdio. `crates/vi-mcp/README.md` is kept true to the code.
 - `xtask`: the project's tasks, run as `cargo xtask <command>`:
-  - `scan` runs the native scan on the executable file and checks it against the native catalog;
+  - `scan` runs the native scan on the executable file, checks it against the native catalog, and reports where the
+    tick would hook the script VM;
   - `natives` regenerates the wrappers of `vi-natives` from the native catalog and formats them;
   - `selftest` loads the loader and the scripthook into its own process beside the mapped game image, without starting
     the game, and checks what they report in the log and over the link, and that the MCP server they start answers.

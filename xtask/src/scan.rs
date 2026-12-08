@@ -1,6 +1,6 @@
 use std::{collections::HashMap, fs, path::Path};
 
-use vi_core::{builds, natives, pe::ImageView};
+use vi_core::{builds, natives, pe::ImageView, vm};
 
 use crate::Options;
 
@@ -34,6 +34,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   let found = scan
     .by_hash()
     .map_err(|hash| format!("two handlers report the hash {hash:#018X}"))?;
+  report_vm(&image, &found);
 
   if !catalog.exists() {
     println!("catalog   {} not found: nothing to compare with", catalog.display());
@@ -130,4 +131,19 @@ fn compare(found: &HashMap<u64, u32>, catalog: &[CatalogEntry]) -> Result<(), St
   } else {
     Err("the scan disagrees with the catalog".to_owned())
   }
+}
+
+/// Where the tick hooks the script VM, as the scripthook finds it in the game's process.
+fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
+  let place =
+    |found: Result<u32, vm::VmError>| found.map_or_else(|error| error.to_string(), |rva| format!("{rva:#010X}"));
+  let counter = found
+    .get(&vm::GET_FRAME_COUNT)
+    .ok_or(vm::VmError::NotFound)
+    .and_then(|&handler| vm::frame_counter(image, handler));
+  println!(
+    "vm        dispatch {}, frame counter {}",
+    place(vm::dispatch(image)),
+    place(counter)
+  );
 }

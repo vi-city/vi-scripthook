@@ -12,6 +12,7 @@ use vi_core::{
   builds,
   natives::{self, NativeScan},
   pe::ImageView,
+  vm,
 };
 use vi_link::{Client, LinkError, MCP_PORT, PIPE, Status};
 use vi_process::module;
@@ -28,7 +29,7 @@ const FINAL_EVENTS: [&str; 5] = [
   "panic",
 ];
 
-/// Known limit: nothing calls the hooked handler outside the game, so the tick itself is not exercised here.
+/// Known limit: nothing calls the hooked function outside the game, so the tick itself is not exercised here.
 pub fn run(options: &Options<'_>) -> Result<(), String> {
   let exe = options.path("--exe", "game_scarlett_master.exe");
   let proxy = install::proxy(options)?;
@@ -39,7 +40,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     fs::remove_dir_all(&stage).map_err(|error| format!("{}: {error}", stage.display()))?;
   }
   let installed = install::install(&built, &stage, proxy)?;
-  let (expected, build) = scan_file(&exe)?;
+  let (expected, build, tick_rva) = scan_file(&exe)?;
 
   let game = module::map_image(&exe).map_err(|error| error.to_string())?;
   println!("game image mapped at {game:#X}");
@@ -51,7 +52,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   println!("--- {}", log_path.display());
   print!("{log}");
   println!("---");
-  check_log(&log, game, &expected)?;
+  check_log(&log, game, &expected, tick_rva)?;
   check_link(build)?;
   check_mcp()?;
   println!(
@@ -103,12 +104,26 @@ fn connect_mcp() -> std::io::Result<TcpStream> {
   }
 }
 
-/// The scan of the file, and the version of the build it is, if a known one.
-fn scan_file(exe: &Path) -> Result<(NativeScan, Option<&'static str>), String> {
+/// The scan of the file, the version of the build it is if a known one, and the RVA the tick should be hooked at:
+/// the dispatch function where it and the frame counter are found, as the scripthook decides, else `PLAYER_PED_ID`.
+fn scan_file(exe: &Path) -> Result<(NativeScan, Option<&'static str>, u32), String> {
   let data = fs::read(exe).map_err(|error| format!("{}: {error}", exe.display()))?;
   let image = ImageView::from_file(&data).map_err(|error| format!("{}: {error}", exe.display()))?;
   let build = builds::identify(image.headers()).map(|build| build.version);
-  Ok((natives::scan(&image).map_err(|error| error.to_string())?, build))
+  let scan = natives::scan(&image).map_err(|error| error.to_string())?;
+  let handler = |hash: u64| {
+    scan
+      .entries
+      .iter()
+      .find(|entry| entry.hash == hash)
+      .map(|entry| entry.rva)
+  };
+  let counter = handler(vm::GET_FRAME_COUNT).map(|handler| vm::frame_counter(&image, handler));
+  let tick_rva = match (vm::dispatch(&image), counter) {
+    (Ok(dispatch), Some(Ok(_))) => dispatch,
+    _ => handler(PLAYER_PED_ID).ok_or("the scan of the file finds no PLAYER_PED_ID handler")?,
+  };
+  Ok((scan, build, tick_rva))
 }
 
 /// Known limit: with no tick here, what the tick does for the link (running code, reloading) is not exercised.
@@ -148,16 +163,10 @@ fn check_link(build: Option<&str>) -> Result<(), String> {
   Ok(())
 }
 
-fn check_log(log: &str, game: usize, expected: &NativeScan) -> Result<(), String> {
+fn check_log(log: &str, game: usize, expected: &NativeScan, tick_rva: u32) -> Result<(), String> {
   if log.contains("link not open") {
     return Err("the scripthook could not open its pipe, which the selftest needs: is the game running?".to_owned());
   }
-  let tick_rva = expected
-    .entries
-    .iter()
-    .find(|entry| entry.hash == PLAYER_PED_ID)
-    .ok_or("the scan of the file finds no PLAYER_PED_ID handler")?
-    .rva;
   let wanted = [
     "link open".to_owned(),
     "MCP server started".to_owned(),

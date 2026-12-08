@@ -17,7 +17,7 @@ use std::{
 };
 
 use tracing::{error, info, warn};
-use vi_core::natives;
+use vi_core::{natives, vm};
 use vi_process::module;
 
 use crate::{image::GameImage, link::Inbox};
@@ -64,15 +64,38 @@ fn run(scripts_dir: PathBuf, own_path: Option<&Path>) {
 }
 
 fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, scripts_dir: PathBuf, inbox: Inbox) {
-  match tick::install(game.base, natives, scripts_dir, inbox) {
+  let source = tick_source(game, natives);
+  match tick::install(game.base, natives, source, scripts_dir, inbox) {
     Ok(address) => {
       info!(
         address = format_args!("{address:#X}"),
+        ?source,
         wrappers = vi_natives::NATIVES.len(),
         "tick hook installed"
       );
     }
     Err(error) => error!(%error, "tick hook not installed"),
+  }
+}
+
+/// The function every command call goes through, found by its code; where it is not, `PLAYER_PED_ID`.
+fn tick_source(game: &GameImage, natives: &HashMap<u64, u32>) -> tick::Source {
+  let counter = natives
+    .get(&vm::GET_FRAME_COUNT)
+    .ok_or(vm::VmError::NotFound)
+    .and_then(|&handler| vm::frame_counter(&game.view, handler));
+  match (vm::dispatch(&game.view), counter) {
+    (Ok(rva), Ok(counter)) => tick::Source::Dispatch { rva, counter },
+    (dispatch, counter) => {
+      let dispatch = dispatch.err().map(|error| error.to_string());
+      let counter = counter.err().map(|error| error.to_string());
+      warn!(
+        ?dispatch,
+        ?counter,
+        "the tick rides on PLAYER_PED_ID: it misses the frames in which no script calls it"
+      );
+      tick::Source::Command
+    }
   }
 }
 
