@@ -242,7 +242,7 @@ fn widths_and_strings_follow_the_catalogs_evidence() {
   assert_eq!(kind::param(&unpacked, None), Ok(Param::Text));
   let passed_on = value("const char*", 1, "wrapper:i64");
   assert_eq!(kind::param(&passed_on, None), Ok(Param::Pointer { constant: true }));
-  assert_eq!(kind::param(&passed_on, Some(Patch::Text)), Ok(Param::Text));
+  assert_eq!(kind::param(&passed_on, Some(&Patch::Text)), Ok(Param::Text));
   assert_eq!(
     kind::param(&value("Any*", 1, ""), None),
     Ok(Param::Pointer { constant: false })
@@ -261,14 +261,46 @@ fn widths_and_strings_follow_the_catalogs_evidence() {
     inout: false,
   };
   assert_eq!(
-    kind::param(&value("float*", 1, ""), Some(out)),
+    kind::param(&value("float*", 1, ""), Some(&out)),
     Ok(Param::Out {
       pointee: Pointee::Float,
       inout: false
     })
   );
   // A patch that does not fit its parameter is a mistake, not something to pass over.
-  assert!(kind::param(&value("float", 1, ""), Some(out)).is_err());
+  assert!(kind::param(&value("float", 1, ""), Some(&out)).is_err());
+}
+
+#[test]
+fn a_patched_value_takes_the_type_and_the_name_the_patch_gives_it() {
+  // Two cells are a vector or an entity, and the catalog guessed the vector.
+  let quaternion = native(
+    "GET_ENTITY_QUATERNION",
+    &[("vec0", "Vector3", 2, "cmd-proto:__m128 **"), ("w", "float*", 1, "")],
+    ("void", 0),
+  );
+  let patches = r#"{ "natives": { "0x2EDAE1E0ED4ED0A7": { "parameters": {
+    "vec0": { "type": "Entity", "name": "entity" } } } } }"#;
+  let files = generate(&catalog("ENTITY", &[("0x2EDAE1E0ED4ED0A7", quaternion)]), Some(patches))
+    .expect("valid")
+    .files;
+  assert!(
+    file(&files, "entity.rs").contains("pub unsafe fn get_entity_quaternion(entity: crate::Entity, w: &mut f32) {")
+  );
+  assert!(file(&files, "mod.rs").contains(r#"params: &[("entity", P::Value(V::Entity)), "#));
+
+  let retyped = |ty: &str| Patch::Value {
+    ty: ty.to_owned(),
+    name: None,
+  };
+  let two_cells = value("Vector3", 2, "");
+  assert_eq!(
+    kind::param(&two_cells, Some(&retyped("Ped"))),
+    Ok(Param::Plain(Plain::Handle("Ped")))
+  );
+  // A type of another size than the cells the handler takes, and a pointer made a value, are mistakes.
+  assert!(kind::param(&two_cells, Some(&retyped("int"))).is_err());
+  assert!(kind::param(&value("float*", 1, ""), Some(&retyped("float"))).is_err());
 }
 
 #[test]

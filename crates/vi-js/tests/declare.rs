@@ -40,6 +40,11 @@ fn what_a_command_writes_through_pointers_is_declared_as_an_array() {
     dimensions.ends_with(": bigint | number): [Vector3, Vector3]"),
     "{dimensions}"
   );
+  // Its entity is what the patches make of two cells the catalog took for a vector.
+  assert_eq!(
+    declared("GET_ENTITY_QUATERNION"),
+    "getEntityQuaternion(entity: Entity | null): [number, number, number, number]"
+  );
   let water = declared("GET_WATER_HEIGHT");
   assert!(water.ends_with(": Vector3): [boolean, number]"), "{water}");
 }

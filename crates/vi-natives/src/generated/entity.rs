@@ -843,8 +843,8 @@ pub unsafe fn _0x2e3c18bc20c353db(entity0: crate::Entity, i1: i32) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_entity_quaternion(vec0: crate::Vector3, x: &mut f32, y: &mut f32, z: &mut f32, w: &mut f32) {
-  let __p0 = vec0.to_cells();
+pub unsafe fn get_entity_quaternion(entity: crate::Entity, x: &mut f32, y: &mut f32, z: &mut f32, w: &mut f32) {
+  let __p0 = entity.to_cells();
   let mut __args = [
     __p0[0],
     __p0[1],
@@ -2259,8 +2259,8 @@ pub unsafe fn pin_closest_map_entity(model_hash: u64, coords: crate::Vector3, fl
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_entity_forward_vector_yx(vec0: crate::Vector3) -> crate::Vector3 {
-  let __p0 = vec0.to_cells();
+pub unsafe fn get_entity_forward_vector_yx(entity: crate::Entity) -> crate::Vector3 {
+  let __p0 = entity.to_cells();
   let mut __args = [__p0[0], __p0[1]];
   let mut __ret = [0u64; 2];
   // SAFETY: the caller's, by this function's contract.
@@ -2891,8 +2891,8 @@ pub unsafe fn _0x945acbe05be60650(entity0: crate::Entity, hash1: u32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_entity_speed_vector(vec0: crate::Vector3, relative: bool) -> crate::Vector3 {
-  let __p0 = vec0.to_cells();
+pub unsafe fn get_entity_speed_vector(entity: crate::Entity, relative: bool) -> crate::Vector3 {
+  let __p0 = entity.to_cells();
   let mut __args = [__p0[0], __p0[1], u64::from(relative)];
   let mut __ret = [0u64; 2];
   // SAFETY: the caller's, by this function's contract.
@@ -2906,8 +2906,8 @@ pub unsafe fn get_entity_speed_vector(vec0: crate::Vector3, relative: bool) -> c
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_entity_rotation_velocity(vec0: crate::Vector3) -> crate::Vector3 {
-  let __p0 = vec0.to_cells();
+pub unsafe fn get_entity_rotation_velocity(entity: crate::Entity) -> crate::Vector3 {
+  let __p0 = entity.to_cells();
   let mut __args = [__p0[0], __p0[1]];
   let mut __ret = [0u64; 2];
   // SAFETY: the caller's, by this function's contract.
@@ -4406,11 +4406,11 @@ pub unsafe fn _0xe77c20fce7c8aa9f() -> bool {
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn get_entity_world_position_of_dimensions(
-  vec0: crate::Vector3,
+  entity: crate::Entity,
   minimum: &mut crate::Vector3,
   maximum: &mut crate::Vector3,
 ) {
-  let __p0 = vec0.to_cells();
+  let __p0 = entity.to_cells();
   let mut __p1: [f32; 4] = Default::default();
   let mut __p2: [f32; 4] = Default::default();
   let mut __args = [__p0[0], __p0[1], __p1.as_mut_ptr() as u64, __p2.as_mut_ptr() as u64];

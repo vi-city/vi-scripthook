@@ -107,12 +107,20 @@ fn plain(value: &Value) -> Option<Plain> {
   (kind.cells() == value.cells).then_some(kind)
 }
 
-pub fn param(value: &Value, patch: Option<Patch>) -> Result<Param, KindError> {
+pub fn param(value: &Value, patch: Option<&Patch>) -> Result<Param, KindError> {
   let is_pointer = value.ty.ends_with('*') && value.cells == 1;
   let is_string = value.ty == "const char*" && value.cells == 1;
   match patch {
-    Some(Patch::Out { pointee, inout }) if is_pointer && !is_string => Ok(Param::Out { pointee, inout }),
+    Some(&Patch::Out { pointee, inout }) if is_pointer && !is_string => Ok(Param::Out { pointee, inout }),
     Some(Patch::Text) if is_string => Ok(Param::Text),
+    Some(Patch::Value { ty, .. }) if !is_pointer => {
+      let retyped = Value {
+        ty: ty.clone(),
+        ..value.clone()
+      };
+      // The type the patch names must fill the cells the handler takes: those are counted, not guessed.
+      plain(&retyped).map(Param::Plain).ok_or_else(|| unknown(&retyped))
+    }
     // A patch for a parameter it does not fit is a mistake in the patches, not something to pass over.
     Some(_) => Err(unknown(value)),
     None if is_string && value.has_evidence(UNPACKED_STRING) => Ok(Param::Text),

@@ -45,10 +45,19 @@ pub enum Pointee {
   Hash64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Patch {
   Text,
-  Out { pointee: Pointee, inout: bool },
+  Out {
+    pointee: Pointee,
+    inout: bool,
+  },
+  /// The value is of another type than the catalog made of it, and may have a better name. The catalog tells a
+  /// vector from an entity by guessing: both are two cells.
+  Value {
+    ty: String,
+    name: Option<String>,
+  },
 }
 
 pub type Patches = HashMap<u64, HashMap<String, Patch>>;
@@ -177,6 +186,13 @@ pub fn parse_patches(text: &str) -> Result<Patches, CatalogError> {
 fn patch(parameter: &Json) -> Option<Patch> {
   if parameter["vmString"].as_str() == Some("inline") {
     return Some(Patch::Text);
+  }
+  if let Some(ty) = parameter["type"].as_str() {
+    let pointer = parameter.get("ref").is_some() || parameter.get("direction").is_some();
+    return (!pointer).then(|| Patch::Value {
+      ty: ty.to_owned(),
+      name: parameter["name"].as_str().map(str::to_owned),
+    });
   }
   let pointee = match parameter["ref"].as_str()? {
     "Vector3Ref" => Pointee::Vector3,

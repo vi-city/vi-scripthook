@@ -8,7 +8,7 @@ pub mod names;
 
 use std::{collections::HashSet, fmt};
 
-use catalog::{CatalogError, Native, Patches};
+use catalog::{CatalogError, Native, Patch, Patches, Value};
 pub use emit::GeneratedFile;
 use emit::Wrapper;
 use kind::KindError;
@@ -98,16 +98,16 @@ fn wrapper(native: &Native, patches: &Patches) -> Result<Wrapper, GenerateError>
     command: native.name.clone(),
     error,
   };
-  let patched = patches.get(&native.hash);
-  let names = names::parameters(native.params.iter().map(|param| param.name.as_str()));
+  let patch = |param: &Value| patches.get(&native.hash)?.get(&param.name);
+  let names = names::parameters(native.params.iter().map(|param| match patch(param) {
+    Some(Patch::Value { name: Some(name), .. }) => name.as_str(),
+    _ => param.name.as_str(),
+  }));
   let params = native
     .params
     .iter()
     .zip(names)
-    .map(|(param, name)| {
-      let patch = patched.and_then(|patched| patched.get(&param.name)).copied();
-      Ok((name, kind::param(param, patch).map_err(kind)?))
-    })
+    .map(|(param, name)| Ok((name, kind::param(param, patch(param)).map_err(kind)?)))
     .collect::<Result<_, GenerateError>>()?;
   Ok(Wrapper {
     hash: native.hash,
