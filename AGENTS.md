@@ -39,18 +39,31 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   lists every command's signature as data (`signature`).
 - `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` (`timers`)
   and `natives`, every wrapped command as a function (`bridge`), which passes script values as cells by the
-  signatures `vi-natives` carries as data (`marshal`). It knows nothing of Windows or the process, and its tests run
-  scripts against a stand-in for the game.
+  signatures `vi-natives` carries as data (`marshal`). It also runs code on request and gives its value back as text
+  (`eval`), and says how a command looks to a script, in TypeScript's notation (`declare`). It knows nothing of
+  Windows or the process, and its tests run scripts against a stand-in for the game.
+- `crates/vi-link` (`vi-link`): the link between the scripthook in the game and the programs that drive it — the
+  requests and answers (`message`: status, eval, reload, output) and the named pipe `\\.\pipe\vi-scripthook` they
+  cross as one line of JSON each way per connection (`pipe`: `Server`, `Client`). The pipe is open to its owner's
+  programs on this machine only. Windows only. No game, no engine: its tests run a real pipe inside the test process.
 - `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's
   image among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
   (`handlers`), hooks `PLAYER_PED_ID` with MinHook for a tick on the script thread, in which the scripts of `vi-js`
-  run and are reloaded on a key (`tick`), and logs through `tracing` to `vi_scripthook.log` beside itself (`logging`).
+  run and are reloaded on a key (`tick`), and logs through `tracing` to `vi_scripthook.log` beside itself and to
+  memory (`logging`). It serves the link (`link`): the pipe's threads answer `status` and `output` themselves and
+  queue the rest as jobs, which the tick takes without waiting.
+- `crates/vi-mcp` (`vi-mcp`, the program `vi-mcp.exe`): an MCP server on stdio through which an agent looks up the
+  game's commands (`natives`), and runs scripts in the running game and reads its log as a client of the link
+  (`game`). The tools and what an agent is told are in `tools`. It is not inside the game, and `.mcp.json` at the
+  root names its release build. `crates/vi-mcp/README.md` is kept true to the code.
 - `xtask`: the project's tasks, run as `cargo xtask <command>`:
   - `scan` runs the native scan on the executable file and checks it against the native catalog;
   - `natives` regenerates the wrappers of `vi-natives` from the native catalog and formats them;
   - `selftest` loads the loader and the scripthook into its own process beside the mapped game image, without starting
-    the game, and checks what they report;
-  - `deploy` builds and installs into larp's folder (`bin\<proxy>.dll`, `mods\vi_scripthook.dll`).
+    the game, and checks what they report in the log and over the link. It needs the link's pipe, so the game closed;
+  - `deploy` builds and installs into larp's folder (`bin\<proxy>.dll`, `mods\vi_scripthook.dll`);
+  - `status`, `run <file.js>` (or `run --eval <code>`), `reload` and `log` talk to the scripthook in the running
+    game over the link.
 
 Skills live in `.claude/skills/` (`rust-code-quality`). Agents without a skill loader read
 `.claude/skills/<name>/SKILL.md` directly and ignore its YAML frontmatter.
