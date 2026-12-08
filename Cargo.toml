@@ -56,6 +56,8 @@ tokio = { version = "1", features = ["rt", "macros", "io-std", "net"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 windows-sys = "0.61"
+# The release package `cargo xtask dist` makes, for `xtask` alone. Deflate through zlib-rs, and nothing else.
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [profile.release]
 debug = "line-tables-only"

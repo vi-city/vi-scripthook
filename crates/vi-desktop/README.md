@@ -23,6 +23,8 @@ cargo build -p vi-desktop --release
 
 The app is `target\release\vi-desktop.exe`. It needs the WebView2 runtime, which Windows 11 has.
 
+`cargo xtask dist` does all three, and packs the app with the scripthook for players.
+
 Without the front end built, the crate still compiles, so that `tools/check.ps1` needs no Node: `build.rs` puts a
 page in its place that says the front end is missing. An exe built that way shows that page and nothing else.
 

@@ -1,0 +1,38 @@
+vi-scripthook {version}
+======================
+
+A script hook for GTA VI as larp runs it: JavaScript scripts that call the game's native commands, a desktop app
+to write and run them, and an MCP server for AI agents. Story mode only.
+
+INSTALL
+
+1. Close the game.
+2. Copy the Larp folder of this package over your larp folder (the one with bin\larp.exe in it). It adds three
+   files and changes none of larp's:
+     Larp\bin\{proxy}.dll          loads the scripthook when larp starts
+     Larp\mods\vi_scripthook.dll   the scripthook
+     Larp\mods\vi-mcp.exe          the MCP server, which the scripthook starts with the game
+   If Larp\bin\{proxy}.dll is there already, it is another mod's: do not overwrite it.
+3. Start the game as usual. The scripthook writes what it does to Larp\mods\vi_scripthook.log.
+
+To remove it, delete those three files.
+
+SCRIPTS
+
+Scripts are .js files in Larp\mods\scripts (make the folder). The game loads them when it starts, and again when
+F11 is pressed in its window. The examples folder of this package has two to start from:
+  position.js   logs where the player is, once a second
+  selftest.js   checks the scripthook against the game and logs what passed
+
+DESKTOP APP
+
+vi-desktop.exe writes and runs code in the running game: snippets you run once with Ctrl+Enter, and the scripts
+of Larp\mods\scripts. It completes the game's commands as you type. It needs the WebView2 runtime, which Windows 11
+has. Start it any time; it finds the game by itself once the game runs.
+
+MCP SERVER
+
+While the game runs, an MCP client (Claude Code, for one) can look up commands and run code in the game at
+http://127.0.0.1:46829/mcp. Only programs on this machine can reach it.
+
+The code you run is code in your game: a command called with the wrong values can crash it.

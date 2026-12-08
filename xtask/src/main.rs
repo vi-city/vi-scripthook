@@ -5,6 +5,7 @@
 )]
 
 mod deploy;
+mod dist;
 mod install;
 mod link;
 mod natives;
@@ -39,6 +40,12 @@ cargo xtask <command>
               --larp <folder>    default: ../../Larp
               --proxy <name>     xinput1_4 (default) or winmm
 
+  dist      Build everything a player needs, the desktop app with its front
+            end included (pnpm), into target/dist/vi-scripthook-<version>.zip.
+            The release workflow runs it on a tag.
+              --version <text>   default: the workspace's version
+              --proxy <name>     xinput1_4 (default) or winmm
+
   The rest talk to the scripthook in the running game, over its pipe:
 
   status    The scripthook's version, the game's build, the last tick and the
@@ -63,6 +70,7 @@ fn main() -> ExitCode {
     Some("natives") => natives::run(&Options::new(&args[1..])),
     Some("selftest") => selftest::run(&Options::new(&args[1..])),
     Some("deploy") => deploy::run(&Options::new(&args[1..])),
+    Some("dist") => dist::run(&Options::new(&args[1..])),
     Some("status") => link::status(&Options::new(&args[1..])),
     Some("run") => link::run(&Options::new(&args[1..])),
     Some("reload") => link::reload(&Options::new(&args[1..])),

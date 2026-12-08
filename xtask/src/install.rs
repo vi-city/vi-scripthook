@@ -27,7 +27,13 @@ pub struct Built {
   mcp: PathBuf,
 }
 
+/// Builds into the workspace's `target`.
 pub fn build(proxy: &str) -> Result<Built, String> {
+  build_in(proxy, &workspace_root().join("target"))
+}
+
+/// Builds into the folder `target`, for a build that must not touch the files of the usual one.
+pub fn build_in(proxy: &str, target: &Path) -> Result<Built, String> {
   let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
   let status = Command::new(cargo)
     .current_dir(workspace_root())
@@ -42,12 +48,13 @@ pub fn build(proxy: &str) -> Result<Built, String> {
       "vi-mcp",
     ])
     .env("VI_PROXY_DLL", proxy)
+    .env("CARGO_TARGET_DIR", target)
     .status()
     .map_err(|error| format!("could not run cargo: {error}"))?;
   if !status.success() {
     return Err("the build failed".to_owned());
   }
-  let release = workspace_root().join("target").join("release");
+  let release = target.join("release");
   Ok(Built {
     loader: release.join("vi_loader.dll"),
     scripthook: release.join(SCRIPTHOOK),

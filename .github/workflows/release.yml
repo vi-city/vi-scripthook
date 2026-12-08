@@ -1,0 +1,63 @@
+# Builds the package players install (`cargo xtask dist`) and, for a tag `v*`, publishes it as the tag's release.
+# Run by hand from the Actions tab, it builds the package and keeps it as the run's artifact only.
+
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    # The loader is built against the system's own xinput1_4.dll, whose exports it forwards: a Windows host is needed.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The toolchain `rust-toolchain.toml` pins, which rustup 1.28 no longer installs on first use.
+      - name: Rust
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: crates/vi-desktop/ui/pnpm-lock.yaml
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
+          cargo xtask dist --version $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Get-ChildItem target/dist/*.zip | Select-Object -First 1
+          "ZIP=$($zip.FullName)" >> $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vi-scripthook
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ env.ZIP }}
+          generate_release_notes: true

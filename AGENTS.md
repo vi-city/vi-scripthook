@@ -76,6 +76,10 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
     It needs the link's pipe and the server's port, so the game closed;
   - `deploy` builds and installs into larp's folder (`bin\<proxy>.dll`, `mods\vi_scripthook.dll`,
     `mods\vi-mcp.exe`);
+  - `dist` builds the package players install, the desktop app and its front end included, into
+    `target\dist\vi-scripthook-<version>.zip`, from a target folder of its own (`target\dist\build`). Its read-me is
+    `xtask/src/dist_readme.txt`. `.github/workflows/release.yml` runs it on a tag `v*` and publishes the zip as the
+    tag's release;
   - `status`, `run <file.js>` (or `run --eval <code>`), `reload` and `log` talk to the scripthook in the running
     game over the link.
 
