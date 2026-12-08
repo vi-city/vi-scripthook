@@ -16,6 +16,7 @@ parking_lot.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 vi-core.workspace = true
+vi-js.workspace = true
 vi-natives.workspace = true
 vi-process.workspace = true
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_SystemServices"] }

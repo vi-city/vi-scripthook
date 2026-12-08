@@ -26,6 +26,8 @@ hard rules; this skill is how to meet them.
      commands — goes in `vi-scripthook`.
    - How a kind of value is passed to a command goes in `vi-natives-gen` (and its run-time
      half in `vi-natives`), never in a hand-written wrapper for one command.
+   - What a script sees (a global, how a value crosses into a command) goes in `vi-js`,
+     where it is tested by running scripts against a stand-in for the game.
    - `vi-loader` gets nothing new: it forwards and loads.
    - If code in `vi-scripthook` needs an `if` that could be decided from bytes alone, the
      rule belongs in `vi-core`, and the scripthook asks for the answer.

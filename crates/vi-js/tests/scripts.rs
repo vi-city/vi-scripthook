@@ -1,0 +1,222 @@
+// The stand-in for the game reads and writes through the pointers the engine passes, as a handler does.
+#![allow(unsafe_code)]
+
+use std::{
+  cell::RefCell,
+  collections::HashMap,
+  ffi::{CStr, c_char},
+  time::{Duration, Instant},
+};
+
+use vi_core::call::Vector3;
+use vi_js::Engine;
+
+const GET_CLOCK_HOURS: u64 = 0x3D4E_6E66_37D3_0DF7;
+const SET_CLOCK_TIME: u64 = 0x04D2_1127_C5AD_3A60;
+const PLAYER_PED_ID: u64 = 0x6471_F11F_F69D_8A77;
+const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
+const GET_HASH_KEY: u64 = 0x36D4_0BF6_D8EA_1B16;
+const GET_MODEL_DIMENSIONS: u64 = 0x2FAB_5818_2347_222A;
+const GET_POSIX_TIME: u64 = 0x587B_1BAA_6FCC_752B;
+
+thread_local! {
+  static ANSWERS: RefCell<HashMap<u64, Vec<u64>>> = RefCell::new(HashMap::new());
+  static CALLS: RefCell<Vec<(u64, Vec<u64>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Records the call and answers with the cells the test set for the command; for three commands, does what their
+/// handlers do with the pointers they are given.
+unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
+  CALLS.with_borrow_mut(|calls| calls.push((hash, args.to_vec())));
+  ANSWERS.with_borrow(|answers| {
+    if let Some(cells) = answers.get(&hash) {
+      ret.copy_from_slice(&cells[..ret.len()]);
+    }
+  });
+  // SAFETY: the engine under test passes pointers to live values of these layouts, which is what is being tested.
+  unsafe {
+    match hash {
+      GET_HASH_KEY => {
+        let string = args[0] as *const u8;
+        assert!(*string.add(0x14) & 0x04 != 0, "the characters are behind a pointer");
+        let characters = *string.add(0x28).cast::<*const c_char>();
+        ret[0] = CStr::from_ptr(characters).to_bytes().len() as u64;
+      }
+      GET_MODEL_DIMENSIONS => {
+        *(args[1] as *mut [f32; 4]) = [1.0, 2.0, 3.0, 99.0];
+        *(args[2] as *mut [f32; 4]) = [4.0, 5.0, 6.0, 99.0];
+      }
+      GET_POSIX_TIME => {
+        // A whole vector through the first pointer, as a handler mislabelled in the catalog would write.
+        *(args[0] as *mut [i32; 4]) = [7, 111, 222, 333];
+        *(args[1] as *mut i32) = 8;
+        *(args[2] as *mut i32) += 1;
+      }
+      _ => {}
+    }
+  }
+}
+
+fn engine(answers: &[(u64, &[u64])]) -> Engine {
+  // Set by whichever test runs first.
+  let _ = vi_natives::set_invoker(game);
+  ANSWERS.set(answers.iter().map(|(hash, cells)| (*hash, cells.to_vec())).collect());
+  CALLS.set(Vec::new());
+  Engine::new(Duration::from_millis(200)).expect("the engine starts")
+}
+
+/// The arguments of every call of `SET_CLOCK_TIME`, which the scripts here use to show what they computed.
+fn shown() -> Vec<Vec<u64>> {
+  let calls = CALLS.take();
+  calls
+    .into_iter()
+    .filter(|(hash, _)| *hash == SET_CLOCK_TIME)
+    .map(|(_, args)| args)
+    .collect()
+}
+
+#[test]
+fn a_script_calls_commands_with_its_own_values_and_gets_theirs() {
+  let position = Vector3 {
+    x: 1.5,
+    y: -2.0,
+    z: 30.0,
+  }
+  .to_cells();
+  let engine = engine(&[
+    (GET_CLOCK_HOURS, &[14]),
+    (PLAYER_PED_ID, &[0xAAAA, 0xBBBB]),
+    (GET_ENTITY_COORDS, &position),
+  ]);
+  let script = r#"
+    const ped = natives.player.playerPedId();
+    const at = natives.entity.getEntityCoords(ped, true);
+    const same = ped === "000000000000AAAA000000000000BBBB" && at.y === -2;
+    natives.clock.setClockTime(natives.clock.getClockHours(), at.x * 2, at.z, same);
+  "#;
+  engine
+    .run("values.js", script, Instant::now())
+    .expect("the script loads");
+  let calls = CALLS.with_borrow(Clone::clone);
+  assert!(calls.contains(&(GET_ENTITY_COORDS, vec![0xAAAA, 0xBBBB, 1])));
+  assert_eq!(shown(), [[14, 3, 30, 1]]);
+}
+
+#[test]
+fn a_wait_resumes_the_script_in_a_later_tick_and_not_before() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  let script =
+    "natives.clock.setClockTime(1, 0, 0, false); await wait(100); natives.clock.setClockTime(2, 0, 0, false);";
+  engine.run("wait.js", script, start).expect("the script loads");
+  assert_eq!(shown(), [[1, 0, 0, 0]]);
+  engine.tick(start + Duration::from_millis(50));
+  assert_eq!(shown(), Vec::<Vec<u64>>::new());
+  engine.tick(start + Duration::from_millis(150));
+  assert_eq!(shown(), [[2, 0, 0, 0]]);
+}
+
+#[test]
+fn a_wait_of_nothing_still_yields_to_the_next_tick() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  let script = "for (let i = 0; ; i++) { natives.clock.setClockTime(i, 0, 0, false); await wait(0); }";
+  engine.run("loop.js", script, start).expect("the script loads");
+  engine.tick(start);
+  engine.tick(start + Duration::from_millis(1));
+  assert_eq!(shown(), [[0, 0, 0, 0], [1, 0, 0, 0], [2, 0, 0, 0]]);
+}
+
+#[test]
+fn strings_go_in_and_what_a_command_writes_through_pointers_comes_back() {
+  let engine = engine(&[]);
+  let script = r#"
+    const length = natives.misc.getHashKey("adder");
+    const [minimum, maximum] = natives.misc.getModelDimensions(0x1234n);
+    natives.clock.setClockTime(length, minimum.y, maximum.z, false);
+    const [month, day, hour, minute] = natives.clock.getPosixTime(0, 0, 10, 40, null);
+    natives.clock.setClockTime(month, day, hour, minute === 40);
+  "#;
+  engine
+    .run("pointers.js", script, Instant::now())
+    .expect("the script loads");
+  assert_eq!(shown(), [[5, 2, 6, 0], [7, 8, 11, 1]]);
+}
+
+#[test]
+fn a_call_a_script_gets_wrong_is_an_error_it_can_catch() {
+  let engine = engine(&[]);
+  let script = r#"
+    const wrong = [
+      () => natives.clock.setClockTime("noon", 0, 0, false),
+      () => natives.clock.setClockTime(12),
+      () => natives.clock.getClockHours(12),
+      () => natives.entity.getEntityCoords("not an entity", true),
+      () => natives.aicoverpoint.taskEnterCover(0n, 0n, 0n, 0n, 0n),
+    ];
+    let caught = 0;
+    for (const call of wrong) {
+      try { call(); } catch (error) { if (error instanceof TypeError) caught++; }
+    }
+    natives.clock.setClockTime(caught, 0, 0, false);
+  "#;
+  engine
+    .run("wrong.js", script, Instant::now())
+    .expect("the script loads");
+  assert_eq!(shown(), [[5, 0, 0, 0]]);
+}
+
+#[test]
+fn a_script_that_does_not_load_says_why_and_the_engine_goes_on() {
+  let engine = engine(&[]);
+  let now = Instant::now();
+  assert!(engine.run("syntax.js", "let = ;", now).is_err());
+  let thrown = engine
+    .run("throws.js", "throw new Error('boom')", now)
+    .expect_err("the script throws");
+  assert!(thrown.0.contains("boom"), "{thrown}");
+  engine
+    .run(
+      "fine.js",
+      "console.log('still', 'here', 1); natives.clock.setClockTime(9, 0, 0, false);",
+      now,
+    )
+    .expect("loads");
+  assert_eq!(shown(), [[9, 0, 0, 0]]);
+}
+
+#[test]
+fn a_script_that_never_yields_is_stopped_and_the_others_go_on() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  assert!(engine.run("spin.js", "while (true) {}", start).is_err());
+  engine
+    .run("late.js", "await wait(0); while (true) {}", start)
+    .expect("it yields once");
+  engine
+    .run(
+      "fine.js",
+      "await wait(0); natives.clock.setClockTime(3, 0, 0, false);",
+      start,
+    )
+    .expect("the script loads");
+  // The tick's time is spent on the script that spins. The other one has its turn in the next.
+  engine.tick(start + Duration::from_millis(1));
+  assert_eq!(shown(), Vec::<Vec<u64>>::new());
+  engine.tick(start + Duration::from_millis(2));
+  assert_eq!(shown(), [[3, 0, 0, 0]]);
+  assert!(start.elapsed() < Duration::from_secs(5));
+}
+
+#[test]
+fn scripts_are_modules_with_scopes_of_their_own_and_no_imports_or_timers() {
+  let engine = engine(&[]);
+  let now = Instant::now();
+  engine
+    .run("first.js", "const mine = 1; globalThis.shared = 5;", now)
+    .expect("the script loads");
+  let script = "natives.clock.setClockTime(typeof mine === 'undefined' ? 1 : 0, shared, typeof setTimeout === 'undefined' ? 1 : 0, false);";
+  engine.run("second.js", script, now).expect("the script loads");
+  assert_eq!(shown(), [[1, 5, 1, 0]]);
+  assert!(engine.run("import.js", "import other from './first.js';", now).is_err());
+}

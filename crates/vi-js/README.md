@@ -1,0 +1,130 @@
+# vi-js
+
+Runs JavaScript inside the game: QuickJS, driven by the scripthook's tick, with the game's native commands as
+functions.
+
+## Writing a script
+
+Put a `.js` file in the `scripts` folder beside `vi_scripthook.dll` (under larp, `Larp\mods\scripts`). The scripts are
+loaded in name order during the first tick, once the game's own scripts run.
+
+```js
+// Logs where the player stands, once a second.
+while (true) {
+  const ped = natives.player.playerPedId();
+  if (ped) {
+    const at = natives.entity.getEntityCoords(ped, true);
+    console.log(`player at ${at.x.toFixed(1)} ${at.y.toFixed(1)} ${at.z.toFixed(1)}`);
+  }
+  await wait(1000);
+}
+```
+
+- A script is a module: it has a scope of its own and may use `await` at the top level. What scripts want to share
+  goes on `globalThis`.
+- A script runs to its first `await` when it is loaded, and goes on in later ticks. A script that reaches its end is
+  done.
+- Scripts run on the game's script thread, between two frames. Nothing else of the game runs while a script does, so
+  a script that works for long makes the game stutter.
+
+## What a script sees
+
+| Global     | What it is                                                                                         |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| `console`  | `log`, `info`, `warn` and `error`, written to `vi_scripthook.log`. Arguments are joined as strings. |
+| `wait(ms)` | A promise that resolves in the first tick at least `ms` later, and never in the same tick.         |
+| `natives`  | The game's commands, by namespace: `natives.entity.getEntityCoords(ped, true)`.                    |
+
+`await wait(0)` yields until the next frame, which makes `while (true) { …; await wait(0); }` a loop that runs once
+a frame.
+
+There is nothing else: no `setTimeout`, and no `import` of one script by another.
+
+### Names
+
+Every command the native catalog knows by name is there. A namespace is the catalog's in small letters
+(`PED` is `natives.ped`, `_UNNAMED` is `natives.unnamed`), and a command is its name in camel case without leading
+underscores: `GET_ENTITY_COORDS` is `getEntityCoords`, `_GET_PED_IN_TRANSPORT_SEAT` is `getPedInTransportSeat`,
+`GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD` is `getGroundZAndNormalFor3dCoord`.
+
+### Values
+
+| The catalog's type           | In a script                                                             |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| `int`, `float`               | number                                                                  |
+| `Hash` (32 bits)             | number; a bigint is taken too                                           |
+| 64-bit `int` or `Hash`, `Any` | bigint; a whole number is taken too. Returned as a bigint.             |
+| `BOOL`                       | boolean, and only a boolean                                             |
+| `Vector3`                    | an object `{ x, y, z }`                                                 |
+| `Ped`, `Vehicle`, `Entity`…  | a string of 32 hex digits; `null` passes none, and none comes back as `null` |
+| `Cam`, `Blip`, `Volume`…     | a string of 16 hex digits                                               |
+| `const char*`                | string                                                                  |
+
+Handles are plain strings so that two of them compare with `===` and work as keys of a `Map`. They are the game's
+references as it returned them: valid for this run of the game only.
+
+### Pointer parameters
+
+A command that answers through pointers returns an array: its own result first, if it has one, then what each pointer
+parameter holds after the call, in the order of the parameters.
+
+```js
+const [minimum, maximum] = natives.misc.getModelDimensions(model);
+const [found, height] = natives.water.getWaterHeight({ x: 0, y: 0, z: 100 });
+```
+
+What a script passes for a pointer parameter depends on what is known about it:
+
+- **Written only, and checked** (the catalog's patches say `out`): the script passes nothing for it.
+- **Read and written** (`inout`), **or not checked**: the script passes the starting value in the parameter's place.
+  `undefined` and `null` stand for zero.
+- **A raw pointer** (`Any*`): the command cannot be called from a script. Calling it throws a `TypeError`.
+
+### When a call is wrong
+
+- Too many arguments, a missing one, or one of the wrong type throws a `TypeError` before the game is called. A
+  script can catch it.
+- An error a script does not catch ends that script and is logged with its stack. The other scripts go on.
+- A script that never yields is stopped once it has run for the tick's time budget (200 ms under the scripthook).
+  The rest of that tick's work is done in the next tick.
+- None of this makes a command safe. The catalog's word on what a command takes is used as it is: a wrong signature,
+  or a handle to something that no longer exists, can crash the game exactly as it would from any other language.
+
+## How it works
+
+`Engine` owns one QuickJS runtime and context. It is made on the thread that will run it and stays there: the
+scripthook keeps it in a thread-local of the game's script thread.
+
+| Module    | What it holds                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)` and `tick(now)`.              |
+| `console` | `console`, on `tracing` with the target `script`.                                                    |
+| `timers`  | `wait`: a list of deadlines with the functions that resolve their promises.                          |
+| `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
+| `marshal` | Script values to VM cells and back, by kind.                                                         |
+
+**One call, in order.** `bridge::call` looks at the command's signature, which `vi-natives` carries as data
+(`NATIVES`, written by `cargo xtask natives` from the same catalog as the Rust wrappers). It converts each argument
+with `marshal`, gives every pointer parameter 16 bytes of its own, builds a VM string object for every string, lays
+the cells out, and calls `vi_natives::invoke`. Then it converts the result and reads the 16-byte slots back.
+
+**Sixteen bytes for every pointer**, whatever the catalog says it points at: a handler that writes a whole vector
+where the catalog says `float` stays inside them.
+
+**Time is passed in.** `run` and `tick` take the time of the tick as an argument, and `wait` counts from it. The
+tests move time by hand.
+
+**A tick** resolves the waits that are due, then runs everything that this made ready, until nothing is. A wait asked
+for during the tick is never due in it, so a tick always ends.
+
+**The time budget** is QuickJS's interrupt handler: it stops the running script once the tick has used its budget.
+The failure ends that tick's run of ready work; what is left runs in the next tick, with a budget of its own.
+
+## Tests
+
+`tests/scripts.rs` runs scripts in a real engine against a stand-in for the game: an invoker that records every call,
+answers with the cells the test set, and for a few commands does what their handlers do with the pointers they get.
+
+```text
+cargo test -p vi-js --test scripts <filter>
+```

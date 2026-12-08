@@ -1,30 +1,35 @@
 //! The game has no command a script must call to yield, so the tick rides on one the game's own scripts call every
-//! frame: a hook on the handler of `PLAYER_PED_ID` runs the original, then the tick, once a frame.
+//! frame: a hook on the handler of `PLAYER_PED_ID` runs the original, then the tick, once a frame. The tick is the
+//! JavaScript engine's turn.
 //!
 //! `unsafe`: the game calls the detour, and the tick calls the game's commands.
 
 #![allow(unsafe_code)]
 
 use std::{
+  cell::RefCell,
   collections::HashMap,
   ffi::c_void,
   fmt, mem,
   panic::{self, AssertUnwindSafe},
+  path::{Path, PathBuf},
   sync::OnceLock,
-  thread,
+  thread::{self, ThreadId},
   time::{Duration, Instant},
 };
 
 use minhook::{MH_STATUS, MinHook};
 use parking_lot::Mutex;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 use vi_core::call::{CallContext, Handler};
-use vi_natives::{Ped, clock, entity, misc, player};
+use vi_js::Engine;
+use vi_natives::misc;
 
 use crate::handlers::{self, RegisterError};
 
 const TICK_COMMAND: &str = "PLAYER_PED_ID";
-const REPORT_INTERVAL: Duration = Duration::from_secs(1);
+/// How long the scripts may run in one tick before the engine stops them. A frame is 16 to 33 ms.
+const SCRIPT_BUDGET: Duration = Duration::from_millis(200);
 
 #[derive(Debug)]
 pub enum InstallError {
@@ -50,14 +55,20 @@ impl std::error::Error for InstallError {}
 
 struct Ticker {
   original: Handler,
+  scripts_dir: PathBuf,
   state: Mutex<State>,
 }
 
 static TICKER: OnceLock<Ticker> = OnceLock::new();
 
-/// Starts the tick in the game image at `base`, whose native handlers are `handlers` (RVA by hash). Returns the
-/// address of the handler it hooked.
-pub fn install(base: usize, handlers: &HashMap<u64, u32>) -> Result<usize, InstallError> {
+thread_local! {
+  /// The engine belongs to the thread that made it: QuickJS is not to be entered from another.
+  static ENGINE: RefCell<Option<Engine>> = const { RefCell::new(None) };
+}
+
+/// Starts the tick in the game image at `base`, whose native handlers are `handlers` (RVA by hash). The scripts of
+/// `scripts_dir` are loaded in the first tick. Returns the address of the handler it hooked.
+pub fn install(base: usize, handlers: &HashMap<u64, u32>, scripts_dir: PathBuf) -> Result<usize, InstallError> {
   if TICKER.get().is_some() {
     return Err(InstallError::AlreadyInstalled);
   }
@@ -85,6 +96,7 @@ pub fn install(base: usize, handlers: &HashMap<u64, u32>) -> Result<usize, Insta
   let original = unsafe { mem::transmute::<usize, Handler>(trampoline) };
   let ticker = Ticker {
     original,
+    scripts_dir,
     state: Mutex::new(State::default()),
   };
   TICKER.set(ticker).map_err(|_| InstallError::AlreadyInstalled)?;
@@ -109,7 +121,7 @@ impl Ticker {
       return;
     }
     // A panic must not unwind into the game, which called this through the hook.
-    if panic::catch_unwind(AssertUnwindSafe(|| state.advance())).is_err() {
+    if panic::catch_unwind(AssertUnwindSafe(|| state.advance(&self.scripts_dir))).is_err() {
       state.failed = true;
       error!("the tick panicked: it will not run again");
     }
@@ -121,60 +133,57 @@ struct State {
   /// A tick panicked and may have left this half-changed.
   failed: bool,
   frame: Option<i32>,
-  calls: u32,
-  ticks: u32,
-  reported: Option<Instant>,
+  /// The thread the engine was made on, once the first tick has tried to make it.
+  scripts: Option<ThreadId>,
 }
 
 impl State {
-  fn advance(&mut self) {
-    self.calls += 1;
+  fn advance(&mut self, scripts_dir: &Path) {
     // SAFETY: this is a thread of the game running a script: it has just called the tick command.
     let frame = unsafe { misc::get_frame_count() };
     if self.frame == Some(frame) {
       return;
     }
-    if self.frame.is_none() {
-      info!(thread = ?thread::current().id(), frame, "first tick on a script thread");
-    }
     self.frame = Some(frame);
-    self.ticks += 1;
-    if self.reported.is_none_or(|at| at.elapsed() >= REPORT_INTERVAL) {
-      self.report(frame);
+    let thread = thread::current().id();
+    match self.scripts {
+      None => {
+        info!(?thread, frame, "first tick on a script thread");
+        self.scripts = Some(thread);
+        ENGINE.set(start_scripts(scripts_dir));
+      }
+      Some(owner) if owner == thread => ENGINE.with_borrow(|engine| {
+        if let Some(engine) = engine {
+          engine.tick(Instant::now());
+        }
+      }),
+      // A tick on another of the game's threads: the engine stays with the one that made it.
+      Some(_) => {}
     }
   }
+}
 
-  fn report(&mut self, frame: i32) {
-    // SAFETY: as in `advance`, and the ped is the one the game has just named as the player's.
-    let (hours, minutes, seconds, player, position) = unsafe {
-      let player = player::player_ped_id();
-      let position = player.map(|ped| entity::get_entity_coords(ped.into(), true));
-      (
-        clock::get_clock_hours(),
-        clock::get_clock_minutes(),
-        clock::get_clock_seconds(),
-        player,
-        position,
-      )
-    };
-    let player = player
-      .map(Ped::to_cells)
-      .map_or_else(|| "none".to_owned(), |[a, b]| format!("{a:016X}:{b:016X}"));
-    let position = position.map_or_else(
-      || "none".to_owned(),
-      |at| format!("{:.2} {:.2} {:.2}", at.x, at.y, at.z),
-    );
-    info!(
-      frame,
-      ticks = self.ticks,
-      calls = self.calls,
-      clock = format_args!("{hours:02}:{minutes:02}:{seconds:02}"),
-      %player,
-      %position,
-      "tick"
-    );
-    self.calls = 0;
-    self.ticks = 0;
-    self.reported = Some(Instant::now());
+/// The engine with the scripts of `dir` loaded, or `None` once the reason is logged.
+fn start_scripts(dir: &Path) -> Option<Engine> {
+  match Engine::new(SCRIPT_BUDGET) {
+    Ok(engine) => {
+      load_scripts(&engine, dir);
+      Some(engine)
+    }
+    Err(error) => {
+      error!(%error, "scripts will not run");
+      None
+    }
+  }
+}
+
+fn load_scripts(engine: &Engine, dir: &Path) {
+  if !dir.is_dir() {
+    info!(dir = %dir.display(), "no scripts folder: nothing to run");
+    return;
+  }
+  match engine.run_dir(dir, Instant::now()) {
+    Ok(loaded) => info!(loaded, dir = %dir.display(), "scripts started"),
+    Err(error) => warn!(%error, dir = %dir.display(), "the scripts folder could not be read"),
   }
 }

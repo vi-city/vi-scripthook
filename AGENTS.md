@@ -11,6 +11,9 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
 - The wrappers of `crates/vi-natives` are generated from the native catalog and checked in
   (`crates/vi-natives/src/generated/`). Never edit them: change the catalog or the generator, and run
   `cargo xtask natives`.
+- Scripts are JavaScript files in `scripts\` beside `vi_scripthook.dll` (`Larp\mods\scripts\*.js`), run by QuickJS
+  on the game's script thread. `crates/vi-js/README.md` says what a script sees and how the engine works, and is
+  kept true to the code; `examples/` has scripts to copy there.
 - The toolchain is Rust 1.94.0 (`rust-toolchain.toml`). Nightly is used for rustfmt only.
 
 Workspace layout. A crate appears with the work that fills it; no empty placeholder crates.
@@ -29,18 +32,22 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   per named command (`emit`). A type it does not know stops the generation. No game, no operating system.
 - `crates/vi-natives` (`vi-natives`): the generated wrappers, one module per namespace (`ped::`, `vehicle::`), with
   what they need at run time: the handle types (`handles`), the VM string (`text`) and the invoker a host sets
-  (`invoker`). The wrappers are the files of `generated/`, written by `cargo xtask natives`.
+  (`invoker`). The wrappers are the files of `generated/`, written by `cargo xtask natives`, whose `mod.rs` also
+  lists every command's signature as data (`signature`).
+- `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` (`timers`)
+  and `natives`, every wrapped command as a function (`bridge`), which passes script values as cells by the
+  signatures `vi-natives` carries as data (`marshal`). It knows nothing of Windows or the process, and its tests run
+  scripts against a stand-in for the game.
 - `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's image
-  among the loaded modules (`image`), scans its natives, hooks `PLAYER_PED_ID` with MinHook for a tick on the script
-  thread (`tick`), gives `vi-natives` its invoker over the handlers it found (`handlers`), and logs through `tracing`
-  to `vi_scripthook.log` beside itself (`logging`).
+  among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
+  (`handlers`), hooks `PLAYER_PED_ID` with MinHook for a tick on the script thread, in which the scripts of `vi-js`
+  run (`tick`), and logs through `tracing` to `vi_scripthook.log` beside itself (`logging`).
 - `xtask`: the project's tasks, run as `cargo xtask <command>`:
   - `scan` runs the native scan on the executable file and checks it against the native catalog;
   - `natives` regenerates the wrappers of `vi-natives` from the native catalog and formats them;
   - `selftest` loads the loader and the scripthook into its own process beside the mapped game image, without starting
     the game, and checks what they report;
   - `deploy` builds and installs into larp's folder (`bin\<proxy>.dll`, `mods\vi_scripthook.dll`).
-- Planned, with the work that needs it: the crate a script plugin is written against.
 
 Skills live in `.claude/skills/` (`rust-code-quality`). Agents without a skill loader read
 `.claude/skills/<name>/SKILL.md` directly and ignore its YAML frontmatter.
@@ -69,9 +76,10 @@ Hard requirements:
    (`VirtualQuery`, and slices of memory no Rust code owns) and `module.rs` (the Windows loader);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
    `crates/vi-natives/src/generated/` (the generated wrappers) and `invoker.rs` (the host's function pointer);
+   `crates/vi-js/src/bridge.rs` (a script's call of a command);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
    of the game's handlers) and `tick.rs` (MinHook's hook, and the detour the game calls). Among the tests:
-   `crates/vi-core/tests/call.rs` and `crates/vi-natives/tests/wrappers.rs`.
+   `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs` and `crates/vi-js/tests/scripts.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.

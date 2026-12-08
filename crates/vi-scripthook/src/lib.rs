@@ -21,19 +21,25 @@ use vi_process::module;
 use crate::image::GameImage;
 
 const LOG_FILE: &str = "vi_scripthook.log";
+/// The folder of scripts, beside this DLL.
+const SCRIPTS_DIR: &str = "scripts";
 
 const GAME_IMAGE_TIMEOUT: Duration = Duration::from_secs(120);
 const GAME_IMAGE_POLL: Duration = Duration::from_millis(100);
 
 fn start(module: usize) {
   // Without a log there is no way to report anything, a failure to open it included; carry on regardless.
-  let _ = module::path(module).map(|path| logging::init(&path.with_file_name(LOG_FILE)));
+  let own_path = module::path(module);
+  let _ = own_path
+    .as_ref()
+    .map(|path| logging::init(&path.with_file_name(LOG_FILE)));
   panic::set_hook(Box::new(|info| error!("panic: {info}")));
+  let scripts_dir = own_path.map_or_else(|| PathBuf::from(SCRIPTS_DIR), |path| path.with_file_name(SCRIPTS_DIR));
   // A panic must not take the thread, and with it the process, down: the hook above has logged it.
-  let _ = panic::catch_unwind(run);
+  let _ = panic::catch_unwind(|| run(scripts_dir));
 }
 
-fn run() {
+fn run(scripts_dir: PathBuf) {
   info!(version = env!("CARGO_PKG_VERSION"), host = %path_text(module::path(0)), "scripthook loaded");
 
   let Some(game) = wait_for_game() else {
@@ -44,12 +50,12 @@ fn run() {
   info!(base = format_args!("{:#X}", game.base), file = %path_text(module::path(game.base)), "game image found");
   describe_build(&game);
   if let Some(natives) = scan_natives(&game) {
-    start_tick(&game, &natives);
+    start_tick(&game, &natives, scripts_dir);
   }
 }
 
-fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>) {
-  match tick::install(game.base, natives) {
+fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, scripts_dir: PathBuf) {
+  match tick::install(game.base, natives, scripts_dir) {
     Ok(address) => {
       info!(
         address = format_args!("{address:#X}"),

@@ -28,6 +28,7 @@ redundant_clone = "warn"
 
 [workspace.dependencies]
 vi-core = { path = "crates/vi-core" }
+vi-js = { path = "crates/vi-js" }
 vi-natives = { path = "crates/vi-natives" }
 vi-natives-gen = { path = "crates/vi-natives-gen" }
 vi-process = { path = "crates/vi-process" }
@@ -35,6 +36,8 @@ vi-process = { path = "crates/vi-process" }
 # Inline hooks on the game's functions: MinHook, the C library, built from the source the crate carries.
 minhook = "0.9"
 parking_lot = "0.12"
+# The script engine: QuickJS, the C library, built from the source the crate carries.
+rquickjs = "0.15"
 serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
