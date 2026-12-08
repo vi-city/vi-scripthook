@@ -304,6 +304,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "vi-natives"
+version = "0.1.0"
+dependencies = [
+ "vi-core",
+ "vi-natives-gen",
+]
+
+[[package]]
+name = "vi-natives-gen"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "vi-process"
 version = "0.1.0"
 dependencies = [
@@ -319,6 +334,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "vi-core",
+ "vi-natives",
  "vi-process",
  "windows-sys",
 ]

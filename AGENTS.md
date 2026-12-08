@@ -7,10 +7,9 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
 - The repository holds no game files. The tools look for them two folders above the workspace, and each takes a flag
   to look elsewhere: `game_scarlett_master.exe` (the executable), `natives/natives.json` (the native catalog) and
   `Larp/` (larp's folder).
-- What is known about the game's insides is written where the code relies on it, in the module's own documentation:
-  the shape of a native handler (`crates/vi-core/src/natives.rs`), how one is called (`crates/vi-core/src/call.rs`),
-  how the game's image is found (`crates/vi-scripthook/src/image.rs`), where the tick runs
-  (`crates/vi-scripthook/src/tick.rs`).
+- A fact about the game that the code relies on is noted beside that code, in a line or two (rules 14 and 17).
+- `crates/vi-natives` is generated when it is built, from the native catalog (`VI_NATIVES_CATALOG`, or the place
+  above) and `native-patches.json` beside it. Without the catalog the workspace does not build.
 - The toolchain is Rust 1.94.0 (`rust-toolchain.toml`). Nightly is used for rustfmt only.
 
 Workspace layout. A crate appears with the work that fills it; no empty placeholder crates.
@@ -24,17 +23,22 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
 - `crates/vi-loader` (`vi-loader`): the way into the process. A proxy for a system DLL `larp.exe` loads (`xinput1_4`
   by default, `winmm` with `VI_PROXY_DLL`): `build.rs` turns every export of the system's copy into a forwarder, and
   the DLL loads `mods\vi_scripthook.dll`. It does nothing else.
+- `crates/vi-natives-gen` (`vi-natives-gen`): turns the native catalog into Rust source — reads the catalog and its
+  patches (`catalog`), decides how each value is passed (`kind`), names things (`names`) and writes one `unsafe fn`
+  per named command (`emit`). A type it does not know stops the generation. No game, no operating system.
+- `crates/vi-natives` (`vi-natives`): the generated wrappers, one module per namespace (`ped::`, `vehicle::`), with
+  what they need at run time: the handle types (`handles`), the VM string (`text`) and the invoker a host sets
+  (`invoker`). Its `build.rs` runs the generator.
 - `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's image
   among the loaded modules (`image`), scans its natives, hooks `PLAYER_PED_ID` with MinHook for a tick on the script
-  thread (`tick`), calls the few commands it needs by hash (`commands`), and logs through `tracing` to
-  `vi_scripthook.log` beside itself (`logging`).
+  thread (`tick`), gives `vi-natives` its invoker over the handlers it found (`handlers`), and logs through `tracing`
+  to `vi_scripthook.log` beside itself (`logging`).
 - `xtask`: the project's tasks, run as `cargo xtask <command>`:
   - `scan` runs the native scan on the executable file and checks it against the native catalog;
   - `selftest` loads the loader and the scripthook into its own process beside the mapped game image, without starting
     the game, and checks what they report;
   - `deploy` builds and installs into larp's folder (`bin\<proxy>.dll`, `mods\vi_scripthook.dll`).
-- Planned, each with the work that needs it: typed wrappers generated from the native catalog, and the crate a script
-  plugin is written against.
+- Planned, with the work that needs it: the crate a script plugin is written against.
 
 Skills live in `.claude/skills/` (`rust-code-quality`). Agents without a skill loader read
 `.claude/skills/<name>/SKILL.md` directly and ignore its YAML frontmatter.
@@ -61,9 +65,10 @@ Hard requirements:
    `crates/vi-core/src/call.rs` (a handler is called through a pointer); `crates/vi-process/src/memory.rs`
    (`VirtualQuery`, and slices of memory no Rust code owns) and `module.rs` (the Windows loader);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
-   `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `commands.rs` (calls
+   `crates/vi-natives/src/commands.rs` (the generated wrappers) and `invoker.rs` (the host's function pointer);
+   `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
    of the game's handlers) and `tick.rs` (MinHook's hook, and the detour the game calls). Among the tests:
-   `crates/vi-core/tests/call.rs`.
+   `crates/vi-core/tests/call.rs` and `crates/vi-natives/tests/wrappers.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.
@@ -80,8 +85,10 @@ Hard requirements:
     game runs: ask.
 14. A fact about the game — an address, a layout, a hash, what a command takes — enters the code only once it is
     checked in the executable (in IDA, or by `cargo xtask scan`), and the comment beside it says where it comes from
-    and for which build. A catalog's entry is a lead, not a check. No bytes of the game enter the repository: tests
-    build the code they need.
+    and for which build. A catalog's entry is a lead, not a check. The generated wrappers are the one exception:
+    they carry the catalog's signatures as they are, each `unsafe` and labelled with the catalog's confidence; what
+    the generator itself assumes (how a string or a pointer is passed) is checked like any other fact. No bytes of
+    the game enter the repository: tests build the code they need.
 15. Dependencies go into `[workspace.dependencies]` and are pulled with `workspace = true`. Do not add a crate for
     what a few lines of code can do, and do not write by hand what an established library already does well (inline
     hooks, disassembly, logging): state why a new dependency is needed, or why none fits.
@@ -89,6 +96,10 @@ Hard requirements:
     600-line limit) and report its result, the tests you ran, and plainly what you did not run. Its format check runs
     `cargo +nightly fmt`, since `rustfmt.toml` uses nightly-only options: install it once with
     `rustup toolchain install nightly --profile minimal --component rustfmt`.
+17. Comments are rare. Write one only for what the code cannot say for itself: something unclear or surprising (a
+    fact about the game, a constraint that is not obvious), a safety reason (`// SAFETY:`, a `# Safety` section, the
+    line that says why a module needs `unsafe`), or a known issue. No doc comment that restates a name or a
+    signature, no module essays, no narration of what the code does or of the change being made.
 
 Scratch files: throwaway artifacts (one-off scripts, dumps, captures) go in the git-ignored `.tmp/<topic>/`, never in
 OS temp folders or the source tree.

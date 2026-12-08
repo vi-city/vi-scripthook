@@ -1,12 +1,7 @@
-//! The scripthook: a DLL in the process that runs the game.
-//!
-//! It finds the game's image and the native handlers in it, then runs a tick on the game's script thread, and
-//! reports through `tracing` to `vi_scripthook.log` beside itself.
-
 #![cfg(windows)]
 
-mod commands;
 mod entry;
+mod handlers;
 mod image;
 mod logging;
 mod tick;
@@ -27,12 +22,9 @@ use crate::image::GameImage;
 
 const LOG_FILE: &str = "vi_scripthook.log";
 
-/// How long to wait for larp to load the game. It does so within a second of starting; a process that never does (one
-/// of larp's other commands) is left alone after this.
 const GAME_IMAGE_TIMEOUT: Duration = Duration::from_secs(120);
 const GAME_IMAGE_POLL: Duration = Duration::from_millis(100);
 
-/// The scripthook's own thread, started when the DLL is loaded. `module` is this DLL.
 fn start(module: usize) {
   // Without a log there is no way to report anything, a failure to open it included; carry on regardless.
   let _ = module::path(module).map(|path| logging::init(&path.with_file_name(LOG_FILE)));
@@ -58,7 +50,13 @@ fn run() {
 
 fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>) {
   match tick::install(game.base, natives) {
-    Ok(address) => info!(address = format_args!("{address:#X}"), "tick hook installed"),
+    Ok(address) => {
+      info!(
+        address = format_args!("{address:#X}"),
+        wrappers = vi_natives::NATIVES.len(),
+        "tick hook installed"
+      );
+    }
     Err(error) => error!(%error, "tick hook not installed"),
   }
 }
@@ -92,7 +90,6 @@ fn describe_build(game: &GameImage) {
   }
 }
 
-/// The game's native handlers, RVA by hash. `None` once the reason is logged.
 fn scan_natives(game: &GameImage) -> Option<HashMap<u64, u32>> {
   let started = Instant::now();
   let scan = match natives::scan(&game.view) {

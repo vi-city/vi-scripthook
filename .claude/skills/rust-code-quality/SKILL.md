@@ -24,6 +24,8 @@ hard rules; this skill is how to meet them.
      modules — goes in `vi-process`.
    - What knows the game *and* runs inside it — finding its image, the tick, calling its
      commands — goes in `vi-scripthook`.
+   - How a kind of value is passed to a command goes in `vi-natives-gen` (and its run-time
+     half in `vi-natives`), never in a hand-written wrapper for one command.
    - `vi-loader` gets nothing new: it forwards and loads.
    - If code in `vi-scripthook` needs an `if` that could be decided from bytes alone, the
      rule belongs in `vi-core`, and the scripthook asks for the answer.
@@ -76,14 +78,20 @@ hard rules; this skill is how to meet them.
 - Never hide failure: no `let _ = fallible()`, no `.ok()` / `.unwrap_or_default()` that turns
   an error into a plausible-looking value, unless a comment explains why that is correct.
 
-### Comments and docs
+### Comments
 
-- Comment *why*: a constraint, a non-obvious contract, where a fact about the game was
-  checked and for which build. Never restate what the next line does.
-- A module that relies on something about the game's insides describes it in its own
-  documentation, so the knowledge sits beside the code that breaks when it changes.
-- No banner/section comments, no changelog-in-comments, no commented-out code, no `TODO`
-  without a concrete follow-up the user agreed to.
+Comments are rare (`AGENTS.md`, rule 17). Before writing one, ask whether a better name
+or a smaller function would say it; if so, do that instead.
+
+- Write a comment for something unclear or surprising: a fact about the game with where it
+  was checked and for which build, a constraint the code depends on but cannot show, a
+  quirk of a tool.
+- Write the safety comments: `// SAFETY:` before each `unsafe` block, a `# Safety` section
+  on each `unsafe fn`, one line at the top of a module saying why it needs `unsafe`.
+- Write down a known issue where it bites.
+- Nothing else. No doc comment that restates a name, a type or a signature. No module
+  essay. No comment that narrates the next line or describes the change you just made. No
+  banner comments, no commented-out code, no `TODO` without a follow-up the user agreed to.
 
 ## Splitting a file
 
@@ -120,7 +128,7 @@ Read your own diff as a reviewer and delete any of these:
 - Test the rule, not the implementation: inputs and observable outputs, including the error
   paths the task touched.
 - Tests build the machine code they need, byte by byte, with a comment giving the
-  instructions. No bytes of the game are copied in.
+  instructions (bytes are unclear on their own). No bytes of the game are copied in.
 - Run only the affected tests, by name: `cargo test -p vi-core --test natives
   scan_finds`.
 - What only happens inside the game is verified there, in `vi_scripthook.log`, after the

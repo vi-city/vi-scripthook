@@ -1,5 +1,3 @@
-//! Telling the game's image from the others in a process.
-
 use vi_core::builds::is_game_pdb;
 
 #[test]

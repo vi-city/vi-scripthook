@@ -1,6 +1,4 @@
-//! The modules loaded in this process. A module is named by its base address, which is also its Windows handle.
-//!
-//! `unsafe` because the Windows loader is reached through FFI.
+//! `unsafe`: the Windows loader through FFI. A module is named by its base address, which is its handle.
 
 #![allow(unsafe_code)]
 
@@ -17,7 +15,7 @@ use windows_sys::Win32::{
   System::LibraryLoader::{DONT_RESOLVE_DLL_REFERENCES, GetModuleFileNameW, GetProcAddress, LoadLibraryExW},
 };
 
-/// The file a module was loaded from. `0` is the process's program.
+/// `0` is the process's program.
 pub fn path(module: usize) -> Option<PathBuf> {
   let mut buffer = vec![0u16; 1024];
   // SAFETY: the buffer is writable for the length passed.
@@ -28,7 +26,6 @@ pub fn path(module: usize) -> Option<PathBuf> {
 #[derive(Debug, PartialEq, Eq)]
 pub struct LoadError {
   path: PathBuf,
-  /// The Windows error code.
   code: u32,
 }
 
@@ -40,13 +37,11 @@ impl fmt::Display for LoadError {
 
 impl std::error::Error for LoadError {}
 
-/// Loads a DLL as a program would: its imports resolved and its entry point run.
 pub fn load(path: &Path) -> Result<usize, LoadError> {
   load_with(path, 0)
 }
 
-/// Maps an image the way the loader lays one out, at a base Windows picks and relocated to it, but resolves none of
-/// its imports and runs none of its code.
+/// Mapped and relocated as the loader lays an image out, but with no import resolved and none of its code run.
 pub fn map_image(path: &Path) -> Result<usize, LoadError> {
   load_with(path, DONT_RESOLVE_DLL_REFERENCES)
 }
@@ -66,13 +61,11 @@ fn load_with(path: &Path, flags: u32) -> Result<usize, LoadError> {
   }
 }
 
-/// The address `module` exports under `name`, forwarders followed.
 pub fn export_by_name(module: usize, name: &CStr) -> Option<usize> {
   // SAFETY: `name` is NUL-terminated and outlives the call; a wrong handle only makes the lookup fail.
   unsafe { GetProcAddress(module as HMODULE, name.as_ptr().cast()) }.map(|function| function as usize)
 }
 
-/// The address `module` exports under `ordinal`, forwarders followed.
 pub fn export_by_ordinal(module: usize, ordinal: u16) -> Option<usize> {
   // SAFETY: a pointer whose value fits 16 bits is how GetProcAddress takes an ordinal; it is never read.
   unsafe { GetProcAddress(module as HMODULE, usize::from(ordinal) as *const u8) }.map(|function| function as usize)

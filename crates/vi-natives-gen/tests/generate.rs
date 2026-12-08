@@ -1,0 +1,208 @@
+use vi_natives_gen::{
+  GenerateError,
+  catalog::{CatalogError, Patch, Pointee, Value},
+  generate,
+  kind::{self, KindError, Param, Plain, Ret},
+  names,
+};
+
+fn native(name: &str, params: &[(&str, &str, u32, &str)], ret: (&str, u32)) -> String {
+  let list = |items: Vec<String>| items.join(", ");
+  format!(
+    r#"{{ "name": "{name}", "params": [{}], "return_type": "{}",
+         "vi": {{ "cells": [{}], "retc": {}, "confidence": "guide", "param_evidence": [{}] }} }}"#,
+    list(
+      params
+        .iter()
+        .map(|(name, ty, ..)| format!(r#"{{ "type": "{ty}", "name": "{name}" }}"#))
+        .collect()
+    ),
+    ret.0,
+    list(params.iter().map(|(.., cells, _)| cells.to_string()).collect()),
+    ret.1,
+    list(params.iter().map(|(.., evidence)| format!(r#""{evidence}""#)).collect()),
+  )
+}
+
+fn catalog(namespace: &str, natives: &[(&str, String)]) -> String {
+  let natives: Vec<String> = natives
+    .iter()
+    .map(|(hash, native)| format!(r#""{hash}": {native}"#))
+    .collect();
+  format!(r#"{{ "{namespace}": {{ {} }} }}"#, natives.join(", "))
+}
+
+fn value(ty: &str, cells: u32, evidence: &str) -> Value {
+  Value {
+    name: "value".to_owned(),
+    ty: ty.to_owned(),
+    cells,
+    evidence: evidence.to_owned(),
+  }
+}
+
+#[test]
+fn a_command_becomes_an_unsafe_function_in_its_namespace_module() {
+  let coords = native(
+    "GET_ENTITY_COORDS",
+    &[("entity", "Entity", 2, ""), ("alive", "BOOL", 1, "")],
+    ("Vector3", 2),
+  );
+  let source = generate(&catalog("ENTITY", &[("0x6C660BB25792A0F9", coords)]), None).expect("the catalog is valid");
+
+  assert!(source.contains("pub mod entity {"));
+  assert!(source.contains("pub unsafe fn get_entity_coords(entity: crate::Entity, alive: bool) -> crate::Vector3 {"));
+  assert!(source.contains("let mut __args = [__p0[0], __p0[1], u64::from(alive)];"));
+  assert!(source.contains("unsafe { crate::invoke(0x6C660BB25792A0F9, &mut __args, &mut __ret) };"));
+  assert!(
+    source.contains(r#"NativeInfo { namespace: "ENTITY", name: "GET_ENTITY_COORDS", hash: 0x6C660BB25792A0F9 }"#)
+  );
+}
+
+#[test]
+fn a_command_known_only_by_its_hash_gets_no_wrapper() {
+  let unnamed = native("_0x18C6D4AAB7600333", &[], ("void", 0));
+  let named = native("_NAMED_BY_THE_COMMUNITY", &[], ("void", 0));
+  let both = catalog(
+    "MISC",
+    &[("0x18C6D4AAB7600333", unnamed), ("0x0000000000000001", named)],
+  );
+  let source = generate(&both, None).expect("the catalog is valid");
+  assert!(!source.contains("18C6D4AAB7600333"));
+  assert!(source.contains("pub unsafe fn named_by_the_community() {"));
+  assert!(source.contains("crate::invoke(0x0000000000000001, &mut [], &mut [])"));
+}
+
+#[test]
+fn a_patched_pointer_is_a_mutable_reference_written_back_after_the_call() {
+  let dimensions = native(
+    "GET_MODEL_DIMENSIONS",
+    &[("model", "Hash", 1, "wrapper:i64"), ("minimum", "Vector3*", 1, "")],
+    ("void", 0),
+  );
+  let patches = r#"{ "natives": { "0x2FAB58182347222A": { "parameters": {
+    "minimum": { "ref": "Vector3Ref", "direction": "out" } } } } }"#;
+  let source = generate(&catalog("MISC", &[("0x2FAB58182347222A", dimensions)]), Some(patches)).expect("valid");
+  assert!(source.contains("pub unsafe fn get_model_dimensions(model: u64, minimum: &mut crate::Vector3) {"));
+  assert!(source.contains("let mut __p1: [f32; 4] = Default::default();"));
+  assert!(source.contains("*minimum = crate::Vector3::from_lanes(__p1);"));
+}
+
+#[test]
+fn a_type_the_generator_does_not_know_stops_the_generation() {
+  let odd = native("ODD", &[("matrix", "Matrix", 4, "")], ("void", 0));
+  assert_eq!(
+    generate(&catalog("MISC", &[("0x0000000000000002", odd)]), None),
+    Err(GenerateError::Kind {
+      command: "ODD".to_owned(),
+      error: KindError {
+        ty: "Matrix".to_owned(),
+        cells: 4
+      }
+    })
+  );
+  // A known type in the wrong number of cells is unknown too.
+  assert_eq!(
+    kind::param(&value("Ped", 1, ""), None),
+    Err(KindError {
+      ty: "Ped".to_owned(),
+      cells: 1
+    })
+  );
+  assert_eq!(
+    kind::ret(&value("void", 1, "")),
+    Err(KindError {
+      ty: "void".to_owned(),
+      cells: 1
+    })
+  );
+}
+
+#[test]
+fn two_commands_under_one_function_name_stop_the_generation() {
+  let twins = catalog(
+    "PED",
+    &[
+      ("0x0000000000000003", native("_IS_PED", &[], ("void", 0))),
+      ("0x0000000000000004", native("IS_PED", &[], ("void", 0))),
+    ],
+  );
+  assert_eq!(
+    generate(&twins, None),
+    Err(GenerateError::SameName {
+      namespace: "PED".to_owned(),
+      function: "is_ped".to_owned()
+    })
+  );
+}
+
+#[test]
+fn a_catalog_that_is_not_shaped_as_expected_is_refused() {
+  assert!(matches!(
+    generate("[", None),
+    Err(GenerateError::Catalog(CatalogError::Json(_)))
+  ));
+  let no_cells =
+    r#"{ "MISC": { "0x0000000000000005": { "name": "X", "params": [], "return_type": "void", "vi": {} } } }"#;
+  assert!(matches!(
+    generate(no_cells, None),
+    Err(GenerateError::Catalog(CatalogError::Shape { .. }))
+  ));
+}
+
+#[test]
+fn widths_and_strings_follow_the_catalogs_evidence() {
+  assert_eq!(
+    kind::param(&value("int", 1, "wrapper:i32"), None),
+    Ok(Param::Plain(Plain::Int { wide: false }))
+  );
+  assert_eq!(
+    kind::param(&value("int", 1, "x | wrapper:i64"), None),
+    Ok(Param::Plain(Plain::Int { wide: true }))
+  );
+  assert_eq!(
+    kind::ret(&value("Hash", 1, "wrapper:i64")),
+    Ok(Ret::Plain(Plain::Hash { wide: true }))
+  );
+  assert_eq!(kind::ret(&value("Ped", 2, "")), Ok(Ret::Plain(Plain::Handle("Ped"))));
+  assert_eq!(kind::ret(&value("void", 0, "")), Ok(Ret::Void));
+
+  let unpacked = value("const char*", 1, "wrapper:string-unpack");
+  assert_eq!(kind::param(&unpacked, None), Ok(Param::Text));
+  let passed_on = value("const char*", 1, "wrapper:i64");
+  assert_eq!(kind::param(&passed_on, None), Ok(Param::Pointer { constant: true }));
+  assert_eq!(kind::param(&passed_on, Some(Patch::Text)), Ok(Param::Text));
+  assert_eq!(
+    kind::param(&value("float*", 1, ""), None),
+    Ok(Param::Pointer { constant: false })
+  );
+
+  let out = Patch::Out {
+    pointee: Pointee::Float,
+    inout: false,
+  };
+  assert_eq!(
+    kind::param(&value("float*", 1, ""), Some(out)),
+    Ok(Param::Out {
+      pointee: Pointee::Float,
+      inout: false
+    })
+  );
+  // A patch that does not fit its parameter is a mistake, not something to pass over.
+  assert!(kind::param(&value("float", 1, ""), Some(out)).is_err());
+}
+
+#[test]
+fn names_are_rust_identifiers() {
+  assert_eq!(
+    names::function("_GET_PED_IN_TRANSPORT_SEAT"),
+    "get_ped_in_transport_seat"
+  );
+  assert_eq!(names::function("VI_CREATE_PED_ASYNC_V2"), "vi_create_ped_async_v2");
+  assert_eq!(names::module("_UNNAMED"), "unnamed");
+  assert_eq!(names::module("PED"), "ped");
+  assert_eq!(
+    names::parameters(["modelHash", "type", "", "p0", "type", "outX"]),
+    ["model_hash", "type_", "p2", "p0", "type__4", "out_x"]
+  );
+}

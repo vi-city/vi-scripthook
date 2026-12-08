@@ -1,5 +1,3 @@
-//! Finding native handlers and reading the hash each reports.
-
 use vi_core::{
   natives::{NativeEntry, handler_hash, scan},
   pe::{DIR_EXCEPTION, DataDirectory, ImageView, PeHeaders, SECTION_EXECUTE, Section},
@@ -7,7 +5,6 @@ use vi_core::{
 
 const HASH: u64 = 0x1122_3344_5566_7788;
 
-/// A handler laid out the way the compiler lays out the common case.
 fn handler(report: &[u8]) -> Vec<u8> {
   let mut code = vec![
     0x56, // push rsi

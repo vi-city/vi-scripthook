@@ -1,7 +1,4 @@
-//! What Windows and the linker see of this DLL: its entry point and its exports.
-//!
-//! `unsafe` because both are unmangled, link-level items: the name `DllMain`, and the `.drectve` section the linker
-//! reads its directives from.
+//! `unsafe`: `DllMain` and the `.drectve` section are link-level items.
 
 #![allow(unsafe_code)]
 

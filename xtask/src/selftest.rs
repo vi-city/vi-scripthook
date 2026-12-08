@@ -1,16 +1,3 @@
-//! `cargo xtask selftest`: runs the loader and the scripthook in this process, against the game image, without
-//! starting the game.
-//!
-//! The DLLs are installed into a stand-in for larp's folder. The game executable is mapped the way larp's copy of it
-//! is mapped in `larp.exe`: by the Windows loader, at a base Windows picks. Then the proxy is loaded, and the test
-//! checks that
-//!
-//! - every export of the system DLL resolves through the proxy to the system DLL's own function,
-//! - the scripthook finds the image and the same handlers as a scan of the file, and
-//! - it hooks the handler its tick rides on.
-//!
-//! Nothing calls that handler here, so the tick itself runs only in the game.
-
 use std::{
   ffi::CString,
   fs,
@@ -28,9 +15,7 @@ use vi_process::module;
 use crate::{Options, install, workspace_root};
 
 const LOG_TIMEOUT: Duration = Duration::from_secs(30);
-/// The command whose handler the scripthook hooks for its tick.
 const PLAYER_PED_ID: u64 = 0x6471_F11F_F69D_8A77;
-/// The events the scripthook's start ends with, one way or another.
 const FINAL_EVENTS: [&str; 5] = [
   "tick hook installed",
   "tick hook not installed",
@@ -39,6 +24,7 @@ const FINAL_EVENTS: [&str; 5] = [
   "panic",
 ];
 
+/// Known limit: nothing calls the hooked handler outside the game, so the tick itself is not exercised here.
 pub fn run(options: &Options<'_>) -> Result<(), String> {
   let exe = options.path("--exe", "game_scarlett_master.exe");
   let proxy = install::proxy(options)?;
@@ -72,8 +58,6 @@ fn scan_file(exe: &Path) -> Result<NativeScan, String> {
   natives::scan(&image).map_err(|error| error.to_string())
 }
 
-/// The scripthook must report the image where it was mapped, the handlers a scan of the file finds, and a hook on
-/// the handler of `PLAYER_PED_ID` at its address in the mapped image.
 fn check_log(log: &str, game: usize, expected: &NativeScan) -> Result<(), String> {
   let tick_rva = expected
     .entries
@@ -130,7 +114,6 @@ fn check_forwarders(loader: usize, proxy: &str) -> Result<(), String> {
   Ok(())
 }
 
-/// The scripthook's log, once its start has run to an end.
 fn wait_for_log(path: &Path) -> Result<String, String> {
   let deadline = Instant::now() + LOG_TIMEOUT;
   loop {

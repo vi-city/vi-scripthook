@@ -1,5 +1,3 @@
-//! What the process can tell about its own memory and modules.
-
 use std::ffi::CString;
 
 use vi_process::{

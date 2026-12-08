@@ -1,12 +1,9 @@
-//! `cargo xtask scan`: the native scan, run on the executable file.
-
 use std::{collections::HashMap, fs, path::Path};
 
 use vi_core::{builds, natives, pe::ImageView};
 
 use crate::Options;
 
-/// How many entries of each kind of disagreement to print.
 const SHOWN: usize = 15;
 
 pub fn run(options: &Options<'_>) -> Result<(), String> {

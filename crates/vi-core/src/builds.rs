@@ -1,10 +1,7 @@
-//! Game builds the scripthook has been checked against.
-
 use crate::pe::PeHeaders;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KnownBuild {
-  /// The version the native catalog gives this executable.
   pub version: &'static str,
   pub time_date_stamp: u32,
   pub size_of_image: u32,
@@ -22,9 +19,6 @@ pub fn identify(headers: &PeHeaders) -> Option<&'static KnownBuild> {
     .find(|build| build.time_date_stamp == headers.time_date_stamp && build.size_of_image == headers.size_of_image)
 }
 
-/// Whether a CodeView record's PDB path is the game's. This is how a build
-/// missing from [`KNOWN_BUILDS`] is still told apart from the other images in
-/// the process.
 pub fn is_game_pdb(path: &str) -> bool {
   const GAME_PDB: &str = "game_scarlett_master.pdb";
   path

@@ -1,5 +1,3 @@
-//! Project tasks: `cargo xtask <command>`.
-
 #![allow(
   clippy::print_stdout,
   clippy::print_stderr,
@@ -56,7 +54,6 @@ fn main() -> ExitCode {
   }
 }
 
-/// `--name value` pairs after the command.
 pub struct Options<'a> {
   args: &'a [String],
 }
@@ -71,8 +68,6 @@ impl<'a> Options<'a> {
     self.args.get(at + 1).map(String::as_str)
   }
 
-  /// The path given for `name`, or `default` under the folder that holds
-  /// the game files: two levels above the workspace.
   pub fn path(&self, name: &str, default: &str) -> PathBuf {
     match self.value(name) {
       Some(path) => PathBuf::from(path),

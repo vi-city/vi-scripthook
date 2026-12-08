@@ -1,6 +1,4 @@
-//! Questions about this process's own address space.
-//!
-//! `unsafe` because Windows answers them through FFI, and because [`bytes`] hands out memory no Rust code owns.
+//! `unsafe`: `VirtualQuery` through FFI, and `bytes` hands out memory no Rust code owns.
 
 #![allow(unsafe_code)]
 
@@ -16,7 +14,6 @@ use windows_sys::Win32::System::{
 
 pub const PAGE: usize = 0x1000;
 
-/// A run of pages with one state and protection.
 pub struct Region {
   base: usize,
   allocation_base: usize,
@@ -27,7 +24,6 @@ pub struct Region {
 }
 
 impl Region {
-  /// The region that holds `address`.
   pub fn at(address: usize) -> Option<Region> {
     // SAFETY: all-zero is a valid MEMORY_BASIC_INFORMATION, and VirtualQuery writes at most the size it is given.
     let info = unsafe {
@@ -49,7 +45,6 @@ impl Region {
     self.base
   }
 
-  /// Where the allocation this region belongs to starts: for a loaded image, its base address.
   pub fn allocation_base(&self) -> usize {
     self.allocation_base
   }
@@ -68,13 +63,11 @@ impl Region {
     self.state == MEM_COMMIT && self.protect & READABLE != 0 && self.protect & PAGE_GUARD == 0
   }
 
-  /// Whether the region is part of a module mapped by the Windows loader.
   pub fn is_image(&self) -> bool {
     self.kind == MEM_IMAGE
   }
 }
 
-/// Whether every byte of `start..start + len` can be read right now.
 pub fn is_readable(start: usize, len: usize) -> bool {
   let Some(end) = start.checked_add(len) else {
     return false;
@@ -89,8 +82,6 @@ pub fn is_readable(start: usize, len: usize) -> bool {
   true
 }
 
-/// `len` bytes at `address`, if they can be read right now.
-///
 /// # Safety
 ///
 /// The memory must stay mapped and unchanged for as long as the slice is used: the read-only part of an image that is
@@ -100,7 +91,6 @@ pub unsafe fn bytes(address: usize, len: usize) -> Option<&'static [u8]> {
   is_readable(address, len).then(|| unsafe { slice::from_raw_parts(address as *const u8, len) })
 }
 
-/// The addresses user-mode memory can have.
 pub fn address_space() -> Range<usize> {
   // SAFETY: all-zero is a valid SYSTEM_INFO, and GetSystemInfo fills it.
   let info = unsafe {

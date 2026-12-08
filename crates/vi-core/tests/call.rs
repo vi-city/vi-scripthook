@@ -1,11 +1,8 @@
-//! The call of a native handler, against handlers written for the test.
-
 // The handlers stand in for the game's, which are reached through raw pointers.
 #![allow(unsafe_code)]
 
 use vi_core::call::{CallContext, EntityRef, Vector3, call};
 
-/// Returns the sum of its arguments and the counts it was given.
 unsafe extern "win64" fn sum(context: *mut CallContext) {
   // SAFETY: `call` passes a context whose buffers hold `argc` and
   // `retc` cells.
@@ -18,7 +15,6 @@ unsafe extern "win64" fn sum(context: *mut CallContext) {
   }
 }
 
-/// Writes to its argument cells, as commands with reference arguments do.
 unsafe extern "win64" fn clear_args(context: *mut CallContext) {
   // SAFETY: as in `sum`.
   unsafe {
@@ -57,6 +53,20 @@ fn a_vector_is_three_floats_over_two_cells() {
       z: 1024.25
     }
   );
+}
+
+#[test]
+fn a_vector_round_trips_through_cells_and_lanes_with_a_zero_fourth_lane() {
+  let vector = Vector3 {
+    x: -0.5,
+    y: 3.25,
+    z: 1e9,
+  };
+  let cells = vector.to_cells();
+  assert_eq!(cells[1] >> 32, 0);
+  assert_eq!(Vector3::from_cells(cells), vector);
+  assert_eq!(vector.to_lanes(), [-0.5, 3.25, 1e9, 0.0]);
+  assert_eq!(Vector3::from_lanes([-0.5, 3.25, 1e9, 7.0]), vector);
 }
 
 #[test]

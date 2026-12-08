@@ -1,20 +1,14 @@
-//! The scripthook's tick: its turn to run on a script thread of the game, once a frame.
-//!
 //! The game has no command a script must call to yield, so the tick rides on one the game's own scripts call every
-//! frame: `PLAYER_PED_ID`. A hook on its handler (MinHook's) runs the original and then, the first time in each
-//! frame, the tick. That puts the tick where native commands may be called: on a thread of the game, inside a
-//! script's own call.
+//! frame: a hook on the handler of `PLAYER_PED_ID` runs the original, then the tick, once a frame.
 //!
-//! For now the tick reports what it reads through native commands, once a second.
-//!
-//! `unsafe` because the hook's detour is called by the game, and the tick calls the game's handlers.
+//! `unsafe`: the game calls the detour, and the tick calls the game's commands.
 
 #![allow(unsafe_code)]
 
 use std::{
   collections::HashMap,
   ffi::c_void,
-  fmt,
+  fmt, mem,
   panic::{self, AssertUnwindSafe},
   sync::OnceLock,
   thread,
@@ -25,24 +19,28 @@ use minhook::{MH_STATUS, MinHook};
 use parking_lot::Mutex;
 use tracing::{error, info};
 use vi_core::call::{CallContext, Handler};
+use vi_natives::{Ped, clock, entity, misc, player};
 
-use crate::commands::{Commands, MissingCommand, PLAYER_PED_ID};
+use crate::handlers::{self, RegisterError};
 
+const TICK_COMMAND: &str = "PLAYER_PED_ID";
 const REPORT_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Debug)]
 pub enum InstallError {
-  Missing(MissingCommand),
-  /// MinHook refused the hook; what it answered.
+  /// The game image has no handler for the command the tick rides on.
+  NoTickCommand,
   Hook(MH_STATUS),
+  Natives(RegisterError),
   AlreadyInstalled,
 }
 
 impl fmt::Display for InstallError {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
-      InstallError::Missing(error) => error.fmt(f),
-      InstallError::Hook(status) => write!(f, "PLAYER_PED_ID cannot be hooked: {status:?}"),
+      InstallError::NoTickCommand => write!(f, "the game has no handler for {TICK_COMMAND}"),
+      InstallError::Hook(status) => write!(f, "{TICK_COMMAND} cannot be hooked: {status:?}"),
+      InstallError::Natives(error) => error.fmt(f),
       InstallError::AlreadyInstalled => f.write_str("the tick is installed already"),
     }
   }
@@ -50,47 +48,43 @@ impl fmt::Display for InstallError {
 
 impl std::error::Error for InstallError {}
 
-impl From<MissingCommand> for InstallError {
-  fn from(error: MissingCommand) -> Self {
-    InstallError::Missing(error)
-  }
-}
-
 struct Ticker {
-  commands: Commands,
+  original: Handler,
   state: Mutex<State>,
 }
 
 static TICKER: OnceLock<Ticker> = OnceLock::new();
 
-/// Starts the tick in the game image at `base`, whose native handlers are `natives` (RVA by hash). Returns the
+/// Starts the tick in the game image at `base`, whose native handlers are `handlers` (RVA by hash). Returns the
 /// address of the handler it hooked.
-pub fn install(base: usize, natives: &HashMap<u64, u32>) -> Result<usize, InstallError> {
+pub fn install(base: usize, handlers: &HashMap<u64, u32>) -> Result<usize, InstallError> {
   if TICKER.get().is_some() {
     return Err(InstallError::AlreadyInstalled);
   }
-  let address = |hash: u64| natives.get(&hash).map(|&rva| base + rva as usize);
-  // SAFETY: these are the addresses of the handlers the scan found in the image loaded at `base`.
-  let unhooked = unsafe { Commands::resolve(address) }?;
-  let target = unhooked.player_ped_id_handler() as *mut c_void;
-  let detour = on_player_ped_id as Handler as *mut c_void;
+  let command = vi_natives::NATIVES.iter().find(|native| native.name == TICK_COMMAND);
+  let rva = command.and_then(|command| handlers.get(&command.hash).map(|&rva| (command.hash, rva)));
+  let (hash, rva) = rva.ok_or(InstallError::NoTickCommand)?;
+  let target = (base + rva as usize) as *mut c_void;
+  let detour = on_tick_command as Handler as *mut c_void;
 
   // The hook is created first and enabled last: what the detour needs is in place before a call can reach it.
   // SAFETY: the target is a function of the game with a handler's signature, which the detour has too.
   let trampoline = unsafe { MinHook::create_hook(target, detour) }.map_err(InstallError::Hook)? as usize;
-  // The detour's call of PLAYER_PED_ID, and the tick's own, go to the original, not back into the hook.
-  let original = |hash| {
-    if hash == PLAYER_PED_ID {
-      Some(trampoline)
-    } else {
-      address(hash)
-    }
-  };
-  // SAFETY: as above, and the trampoline runs the handler it was made from.
-  let commands = unsafe { Commands::resolve(original) }?;
 
+  let mut addresses: HashMap<u64, usize> = handlers
+    .iter()
+    .map(|(&hash, &rva)| (hash, base + rva as usize))
+    .collect();
+  // The scripthook's own calls of the command go to the original, not back into the hook.
+  addresses.insert(hash, trampoline);
+  // SAFETY: these are the handlers the scan found in the image at `base`, and the trampoline runs the one it was
+  // made from.
+  unsafe { handlers::register(addresses) }.map_err(InstallError::Natives)?;
+
+  // SAFETY: the trampoline has the signature of the handler it continues.
+  let original = unsafe { mem::transmute::<usize, Handler>(trampoline) };
   let ticker = Ticker {
-    commands,
+    original,
     state: Mutex::new(State::default()),
   };
   TICKER.set(ticker).map_err(|_| InstallError::AlreadyInstalled)?;
@@ -99,17 +93,15 @@ pub fn install(base: usize, natives: &HashMap<u64, u32>) -> Result<usize, Instal
   Ok(target as usize)
 }
 
-/// What the game calls in place of `PLAYER_PED_ID`'s handler.
-unsafe extern "win64" fn on_player_ped_id(context: *mut CallContext) {
-  // Set before the hook was activated, so it is there for every call that arrives.
+unsafe extern "win64" fn on_tick_command(context: *mut CallContext) {
+  // Set before the hook was enabled, so it is there for every call that arrives.
   let Some(ticker) = TICKER.get() else { return };
   // SAFETY: the context is the game's own, for this very command, passed on untouched.
-  unsafe { (ticker.commands.player_ped_id_handler())(context) };
+  unsafe { (ticker.original)(context) };
   ticker.on_script_thread();
 }
 
 impl Ticker {
-  /// Called on a thread of the game, inside a script's call of a native command.
   fn on_script_thread(&self) {
     // Taken already when two of the game's threads arrive at once: one tick at a time is enough.
     let Some(mut state) = self.state.try_lock() else { return };
@@ -117,7 +109,7 @@ impl Ticker {
       return;
     }
     // A panic must not unwind into the game, which called this through the hook.
-    if panic::catch_unwind(AssertUnwindSafe(|| state.advance(&self.commands))).is_err() {
+    if panic::catch_unwind(AssertUnwindSafe(|| state.advance())).is_err() {
       state.failed = true;
       error!("the tick panicked: it will not run again");
     }
@@ -126,21 +118,19 @@ impl Ticker {
 
 #[derive(Default)]
 struct State {
-  /// A tick panicked. Its state may be half-changed, so there are no more.
+  /// A tick panicked and may have left this half-changed.
   failed: bool,
-  /// The last frame a tick ran in.
   frame: Option<i32>,
-  /// Calls of `PLAYER_PED_ID` and ticks since the last report.
   calls: u32,
   ticks: u32,
   reported: Option<Instant>,
 }
 
 impl State {
-  fn advance(&mut self, commands: &Commands) {
+  fn advance(&mut self) {
     self.calls += 1;
-    // SAFETY: this is a thread of the game running a script: it has just called PLAYER_PED_ID.
-    let frame = unsafe { commands.frame_count() };
+    // SAFETY: this is a thread of the game running a script: it has just called the tick command.
+    let frame = unsafe { misc::get_frame_count() };
     if self.frame == Some(frame) {
       return;
     }
@@ -150,17 +140,26 @@ impl State {
     self.frame = Some(frame);
     self.ticks += 1;
     if self.reported.is_none_or(|at| at.elapsed() >= REPORT_INTERVAL) {
-      self.report(commands, frame);
+      self.report(frame);
     }
   }
 
-  fn report(&mut self, commands: &Commands, frame: i32) {
-    // SAFETY: as in `advance`. A reference `PLAYER_PED_ID` has just returned names a live entity.
-    let (clock, player, position) = unsafe {
-      let player = commands.player_ped();
-      let position = (!player.is_null()).then(|| commands.entity_coords(player));
-      (commands.clock(), player, position)
+  fn report(&mut self, frame: i32) {
+    // SAFETY: as in `advance`, and the ped is the one the game has just named as the player's.
+    let (hours, minutes, seconds, player, position) = unsafe {
+      let player = player::player_ped_id();
+      let position = player.map(|ped| entity::get_entity_coords(ped.into(), true));
+      (
+        clock::get_clock_hours(),
+        clock::get_clock_minutes(),
+        clock::get_clock_seconds(),
+        player,
+        position,
+      )
     };
+    let player = player
+      .map(Ped::to_cells)
+      .map_or_else(|| "none".to_owned(), |[a, b]| format!("{a:016X}:{b:016X}"));
     let position = position.map_or_else(
       || "none".to_owned(),
       |at| format!("{:.2} {:.2} {:.2}", at.x, at.y, at.z),
@@ -169,8 +168,8 @@ impl State {
       frame,
       ticks = self.ticks,
       calls = self.calls,
-      clock = format_args!("{:02}:{:02}:{:02}", clock.hours, clock.minutes, clock.seconds),
-      player = format_args!("{:016X}:{:016X}", player.0[0], player.0[1]),
+      clock = format_args!("{hours:02}:{minutes:02}:{seconds:02}"),
+      %player,
       %position,
       "tick"
     );

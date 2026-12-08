@@ -1,32 +1,19 @@
-#![allow(unsafe_code)]
-//! Calling a native command handler, and the values that cross the call.
-//!
-//! `unsafe` because a handler is a function of the game, reached through a pointer: nothing here can check what it
-//! does with the cells it is given.
-//!
-//! The script VM passes everything in 8-byte cells. A handler receives one
-//! pointer to a [`CallContext`], reads its arguments from `args` and writes
-//! its result to `ret`. Wide values take two cells: an entity reference, and a
-//! vector (three floats and padding).
+//! `unsafe`: a handler is a function of the game, called through a pointer.
 
-/// What a handler is called with. The layout is the game's.
+#![allow(unsafe_code)]
+
+/// The game's layout (build 1.0.2.1). Cells are 8 bytes; an entity reference and a vector take two.
 #[repr(C)]
 pub struct CallContext {
-  /// The argument cells.
   pub args: *mut u64,
-  /// Where the result cells go.
   pub ret: *mut u64,
-  /// How many argument cells. A handler stores its own hash through `args` when this is negative, so [`call`]
-  /// never passes that.
+  /// A handler stores its own hash through `args` when this is negative, so `call` never passes that.
   pub argc: i32,
-  /// How many result cells.
   pub retc: u32,
 }
 
 pub type Handler = unsafe extern "win64" fn(*mut CallContext);
 
-/// Calls `handler` with `args`, and has it write its result to `ret`.
-///
 /// # Safety
 ///
 /// `handler` must be a native command handler of the running game, and the
@@ -46,8 +33,6 @@ pub unsafe fn call(handler: Handler, args: &mut [u64], ret: &mut [u64]) {
   unsafe { handler(&mut context) }
 }
 
-/// The script VM's reference to an entity: two opaque cells. All zero means
-/// no entity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct EntityRef(pub [u64; 2]);
 
@@ -65,14 +50,21 @@ pub struct Vector3 {
 }
 
 impl Vector3 {
-  /// A vector as a handler returns it: `x`, `y`, `z` and a fourth lane, four
-  /// bytes each, over two cells.
+  /// `x` and `y` are the halves of the first cell, `z` the low half of the second.
   pub fn from_cells(cells: [u64; 2]) -> Self {
-    let lane = |cell: u64, high: bool| f32::from_bits((cell >> if high { 32 } else { 0 }) as u32);
-    Self {
-      x: lane(cells[0], false),
-      y: lane(cells[0], true),
-      z: lane(cells[1], false),
-    }
+    Self::from_lanes([cells[0] as u32, (cells[0] >> 32) as u32, cells[1] as u32, 0].map(f32::from_bits))
+  }
+
+  pub fn to_cells(self) -> [u64; 2] {
+    let [x, y, z, _] = self.to_lanes().map(f32::to_bits);
+    [u64::from(x) | u64::from(y) << 32, u64::from(z)]
+  }
+
+  pub fn from_lanes([x, y, z, _]: [f32; 4]) -> Self {
+    Self { x, y, z }
+  }
+
+  pub fn to_lanes(self) -> [f32; 4] {
+    [self.x, self.y, self.z, 0.0]
   }
 }

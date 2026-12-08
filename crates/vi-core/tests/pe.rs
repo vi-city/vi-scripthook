@@ -1,5 +1,3 @@
-//! Reading PE headers and addressing an image by RVA.
-
 use vi_core::pe::{ImageView, PeError, PeHeaders};
 
 #[test]

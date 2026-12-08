@@ -1,5 +1,3 @@
-//! `cargo xtask deploy`: build and install into larp's folder.
-
 use crate::{Options, install};
 
 pub fn run(options: &Options<'_>) -> Result<(), String> {

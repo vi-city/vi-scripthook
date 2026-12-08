@@ -1,9 +1,3 @@
-//! Makes this DLL a drop-in for a system DLL: every export of the system's
-//! copy becomes a forwarder to it, under the same name and ordinal. Writes
-//! `forwarders.rs`, which `src/lib.rs` includes.
-//!
-//! `VI_PROXY_DLL` names the DLL to stand in for, without its extension.
-
 use std::{env, fs, path::PathBuf};
 
 use vi_core::pe::ImageView;

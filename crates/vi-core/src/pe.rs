@@ -1,12 +1,9 @@
-//! Minimal PE32+ reader: headers, sections, and RVA-addressed views.
-
 use std::fmt;
 
 pub const DIR_EXPORT: usize = 0;
 pub const DIR_EXCEPTION: usize = 3;
 pub const DIR_DEBUG: usize = 6;
 
-/// Section characteristics: the section's memory can be executed, or written.
 pub const SECTION_EXECUTE: u32 = 0x2000_0000;
 pub const SECTION_WRITE: u32 = 0x8000_0000;
 
@@ -50,7 +47,6 @@ pub struct Section {
   pub characteristics: u32,
 }
 
-/// What the headers of an image say, as read: a record with no rules of its own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeHeaders {
   pub time_date_stamp: u32,
@@ -80,8 +76,6 @@ fn u64_at(data: &[u8], offset: usize) -> Result<u64, PeError> {
 }
 
 impl PeHeaders {
-  /// Parses the headers at the start of `data`: a file, or the first page of a mapped image. One page is enough for
-  /// any image seen so far.
   pub fn parse(data: &[u8]) -> Result<Self, PeError> {
     if array_at(data, 0)? != *b"MZ" {
       return Err(PeError::NotMz);
@@ -151,18 +145,13 @@ fn section_at(data: &[u8], entry: usize) -> Result<Section, PeError> {
   })
 }
 
-/// An image addressed by RVA, backed by whichever byte ranges are available: a file's raw section data, or the
-/// readable parts of a mapped image.
 #[derive(Debug, Clone)]
 pub struct ImageView<'a> {
   headers: PeHeaders,
-  /// Sorted by RVA, non-overlapping.
   ranges: Vec<(u32, &'a [u8])>,
 }
 
 impl<'a> ImageView<'a> {
-  /// A view over an executable file. Bytes a section has only in memory (virtual size past its raw size) are absent
-  /// from the view.
   pub fn from_file(data: &'a [u8]) -> Result<Self, PeError> {
     let headers = PeHeaders::parse(data)?;
     let range = |offset: u32, len: u32| {
@@ -180,7 +169,6 @@ impl<'a> ImageView<'a> {
     Ok(Self::from_ranges(headers, ranges))
   }
 
-  /// A view over arbitrary `(rva, bytes)` ranges, as collected from a mapped image.
   pub fn from_ranges(headers: PeHeaders, mut ranges: Vec<(u32, &'a [u8])>) -> Self {
     ranges.sort_by_key(|&(rva, _)| rva);
     Self { headers, ranges }
@@ -190,7 +178,6 @@ impl<'a> ImageView<'a> {
     &self.headers
   }
 
-  /// The bytes from `rva` to the end of the range that holds it.
   pub fn slice_from(&self, rva: u32) -> Option<&'a [u8]> {
     let index = self.ranges.partition_point(|&(start, _)| start <= rva).checked_sub(1)?;
     let (start, bytes) = self.ranges[index];
@@ -216,7 +203,6 @@ impl<'a> ImageView<'a> {
     std::str::from_utf8(&bytes[..len]).ok()
   }
 
-  /// Everything the image exports, by ordinal. Empty when the image has no export directory or it cannot be read.
   pub fn exports(&self) -> Vec<Export<'a>> {
     self.read_exports().unwrap_or_default()
   }
@@ -250,7 +236,6 @@ impl<'a> ImageView<'a> {
     Some(exports)
   }
 
-  /// The CodeView record the linker left: the identity of the build's PDB.
   pub fn pdb_info(&self) -> Option<PdbInfo<'a>> {
     const DEBUG_ENTRY_LEN: u32 = 28;
     const CODEVIEW: u32 = 2;
@@ -276,7 +261,6 @@ impl<'a> ImageView<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Export<'a> {
   pub ordinal: u32,
-  /// `None` for an export reachable by ordinal only.
   pub name: Option<&'a str>,
 }
 
@@ -288,7 +272,6 @@ pub struct PdbInfo<'a> {
 }
 
 impl PdbInfo<'_> {
-  /// The GUID and age as symbol servers write them.
   pub fn signature(&self) -> String {
     let g = &self.guid;
     let mut text = format!(

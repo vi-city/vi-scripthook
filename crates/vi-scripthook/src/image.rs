@@ -1,10 +1,7 @@
-//! Finds the game's image among the modules loaded in this process.
+//! larp patches the game into `cache\images\larp-image-<hash>.dll` and loads that through the Windows loader. The
+//! file name says nothing of the build, so the image is recognised by its headers.
 //!
-//! larp patches the game executable into `cache\images\larp-image-<hash>.dll` and loads that through the Windows
-//! loader, at whatever base Windows picks. The file name says nothing about the build, so the image is recognised by
-//! its headers: a known build's stamp and size, or the game's PDB name.
-//!
-//! `unsafe` because the image's bytes are read where the loader put them, as memory no Rust code owns.
+//! `unsafe`: the image's bytes are read in place, as memory no Rust code owns.
 
 #![allow(unsafe_code)]
 
@@ -16,17 +13,12 @@ use vi_process::memory::{self, PAGE, Region};
 
 pub struct GameImage {
   pub base: usize,
-  /// The image's read-only sections, addressed by RVA.
   pub view: ImageView<'static>,
-  /// `None` for a build the scripthook has not been checked against.
   pub build: Option<&'static KnownBuild>,
 }
 
-/// Images smaller than this are not looked at any closer when their headers match no known build: the game is well
-/// over 100 MB.
 const SMALLEST_GAME_IMAGE: u32 = 64 << 20;
 
-/// The game's image, if it is loaded.
 pub fn find() -> Option<GameImage> {
   let space = memory::address_space();
   let mut address = space.start;
@@ -55,8 +47,6 @@ fn inspect(base: usize) -> Option<GameImage> {
   is_game.then_some(GameImage { base, view, build })
 }
 
-/// The headers and every section that is mapped, readable and not writable. Writable sections are left out: the game
-/// changes them under any reader.
 fn view(base: usize, headers: PeHeaders) -> ImageView<'static> {
   let mut ranges = Vec::with_capacity(headers.sections.len() + 1);
   ranges.extend(read(base, PAGE).map(|bytes| (0, bytes)));
@@ -69,7 +59,6 @@ fn view(base: usize, headers: PeHeaders) -> ImageView<'static> {
   ImageView::from_ranges(headers, ranges)
 }
 
-/// `len` bytes of a loaded image at `address`, if they can be read.
 fn read(address: usize, len: usize) -> Option<&'static [u8]> {
   // SAFETY: callers pass only the headers and read-only sections of an image the Windows loader mapped. The
   // scripthook treats that image as loaded for the rest of the process, which is how larp uses the title: it is

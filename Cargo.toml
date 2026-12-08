@@ -28,6 +28,8 @@ redundant_clone = "warn"
 
 [workspace.dependencies]
 vi-core = { path = "crates/vi-core" }
+vi-natives = { path = "crates/vi-natives" }
+vi-natives-gen = { path = "crates/vi-natives-gen" }
 vi-process = { path = "crates/vi-process" }
 
 # Inline hooks on the game's functions: MinHook, the C library, built from the source the crate carries.
