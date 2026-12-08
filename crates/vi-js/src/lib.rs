@@ -6,29 +6,25 @@ mod marshal;
 mod timers;
 
 use std::{
-  cell::{Cell, RefCell},
   fmt, fs, io,
   path::Path,
-  rc::Rc,
+  sync::Arc,
   time::{Duration, Instant},
 };
 
-use rquickjs::{CatchResultExt, Context, Ctx, Exception, Persistent, Promise, Runtime, Value, context::EvalOptions};
+use parking_lot::Mutex;
+use rquickjs::{CatchResultExt, Context, Ctx, Exception, Promise, Runtime, Value, context::EvalOptions};
 use tracing::{error, info};
 
-/// What the engine's own functions share with it.
-struct Shared {
-  /// The time of the tick that is running, which `wait` counts from.
-  now: Cell<Instant>,
-  /// When the script code that is running must stop.
-  deadline: Cell<Option<Instant>>,
-  timers: RefCell<Vec<(Instant, Persistent<rquickjs::Function<'static>>)>>,
-}
-
+/// The engine may be used from any thread, by one at a time: the game runs its scripts on several, and the tick
+/// comes on whichever of them is first in a frame.
 pub struct Engine {
   context: Context,
-  shared: Rc<Shared>,
+  /// When the script code that is running must stop, for the interrupt handler to read.
+  deadline: Arc<Mutex<Option<Instant>>>,
   budget: Duration,
+  /// The scripts count time from here.
+  started: Instant,
 }
 
 /// The engine could not be set up.
@@ -61,18 +57,11 @@ impl Engine {
   pub fn new(budget: Duration) -> Result<Self, EngineError> {
     let start = |error: rquickjs::Error| EngineError(error.to_string());
     let runtime = Runtime::new().map_err(start)?;
-    let shared = Rc::new(Shared {
-      now: Cell::new(Instant::now()),
-      deadline: Cell::new(None),
-      timers: RefCell::new(Vec::new()),
-    });
+    let deadline = Arc::new(Mutex::new(None::<Instant>));
 
-    let watched = shared.clone();
+    let watched = deadline.clone();
     runtime.set_interrupt_handler(Some(Box::new(move || {
-      watched
-        .deadline
-        .get()
-        .is_some_and(|deadline| Instant::now() >= deadline)
+      watched.lock().is_some_and(|deadline| Instant::now() >= deadline)
     })));
     runtime.set_host_promise_rejection_tracker(Some(Box::new(|ctx, _promise, reason, is_handled| {
       if !is_handled {
@@ -84,20 +73,21 @@ impl Engine {
     context
       .with(|ctx| {
         console::install(&ctx)?;
-        timers::install(&ctx, shared.clone())?;
+        timers::install(&ctx)?;
         bridge::install(&ctx)
       })
       .map_err(start)?;
     Ok(Self {
       context,
-      shared,
+      deadline,
       budget,
+      started: Instant::now(),
     })
   }
 
   /// Loads the script `source` under `name` and runs it to its first `await`.
   pub fn run(&self, name: &str, source: &str, now: Instant) -> Result<(), ScriptError> {
-    self.enter(now, |ctx| {
+    self.enter(now, false, |ctx| {
       let mut options = EvalOptions::default();
       options.global = false;
       options.promise = true;
@@ -136,25 +126,21 @@ impl Engine {
 
   /// Gives the scripts their turn: resolves the waits that are due at `now`, and runs what that wakes.
   pub fn tick(&self, now: Instant) {
-    self.enter(now, |ctx| {
-      timers::fire(ctx, &self.shared, now);
-      drain(ctx);
+    self.enter(now, true, drain);
+  }
+
+  /// Runs `run` in the engine, with the scripts told the time. `wake` also resolves the waits that are due.
+  fn enter<R>(&self, now: Instant, wake: bool, run: impl FnOnce(&Ctx<'_>) -> R) -> R {
+    *self.deadline.lock() = Some(Instant::now() + self.budget);
+    let time = now.saturating_duration_since(self.started).as_micros() as u64;
+    let result = self.context.with(|ctx| {
+      if let Err(error) = timers::advance(&ctx, time, wake) {
+        error!(target: "script", %error, "the waits could not be resolved");
+      }
+      run(&ctx)
     });
-  }
-
-  fn enter<R>(&self, now: Instant, run: impl FnOnce(&Ctx<'_>) -> R) -> R {
-    self.shared.now.set(now);
-    self.shared.deadline.set(Some(Instant::now() + self.budget));
-    let result = self.context.with(|ctx| run(&ctx));
-    self.shared.deadline.set(None);
+    *self.deadline.lock() = None;
     result
-  }
-}
-
-impl Drop for Engine {
-  fn drop(&mut self) {
-    // The saved functions belong to the runtime and must go before it does.
-    self.shared.timers.borrow_mut().clear();
   }
 }
 

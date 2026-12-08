@@ -1,40 +1,35 @@
-use std::{
-  rc::Rc,
-  time::{Duration, Instant},
-};
-
-use rquickjs::{Ctx, Function, Persistent, Promise, function::Opt};
-use tracing::error;
-
-use crate::Shared;
+use rquickjs::{Ctx, Function};
 
 /// `wait(ms)`: a promise that resolves in the first tick at least `ms` after this one, and never in this one.
-pub fn install<'js>(ctx: &Ctx<'js>, shared: Rc<Shared>) -> rquickjs::Result<()> {
-  let wait = Function::new(
-    ctx.clone(),
-    move |ctx: Ctx<'js>, ms: Opt<f64>| -> rquickjs::Result<Promise<'js>> {
-      let (promise, resolve, _reject) = ctx.promise()?;
-      let ms = ms.0.filter(|ms| ms.is_finite() && *ms > 0.0).unwrap_or(0.0);
-      let due = shared.now.get() + Duration::from_secs_f64(ms / 1000.0);
-      shared.timers.borrow_mut().push((due, Persistent::save(&ctx, resolve)));
-      Ok(promise)
+///
+/// The waits are kept on the scripts' side. A script value that Rust holds on to stays with the thread it was saved
+/// on, and the engine does not.
+const SOURCE: &str = r#"
+(() => {
+  let now = 0;
+  let waiting = [];
+  globalThis.wait = (ms) => new Promise((resolve) => waiting.push({ due: now + Math.round((ms > 0 ? ms : 0) * 1000), resolve }));
+  Object.defineProperty(globalThis, "__viAdvance", {
+    value: (time, wake) => {
+      now = time;
+      if (!wake) return;
+      const due = waiting.filter((wait) => wait.due <= time);
+      waiting = waiting.filter((wait) => wait.due > time);
+      for (const wait of due) wait.resolve();
     },
-  )?;
-  ctx.globals().set("wait", wait)
+  });
+})();
+"#;
+
+pub fn install(ctx: &Ctx<'_>) -> rquickjs::Result<()> {
+  ctx.eval(SOURCE)
 }
 
-/// Resolves the waits that are due at `now`.
-pub fn fire(ctx: &Ctx<'_>, shared: &Shared, now: Instant) {
-  // Taken out before any is resolved: resolving runs no script yet, but nothing here should rely on that.
-  let due: Vec<_> = {
-    let mut timers = shared.timers.borrow_mut();
-    let (due, waiting) = timers.drain(..).partition(|(at, _)| *at <= now);
-    *timers = waiting;
-    due
-  };
-  for (_, resolve) in due {
-    if let Err(error) = resolve.restore(ctx).and_then(|resolve| resolve.call::<_, ()>(())) {
-      error!(target: "script", %error, "a wait could not be resolved");
-    }
-  }
+/// Tells the scripts the time, in whole microseconds since the engine started: whole numbers compare exactly, which
+/// fractions of a millisecond do not. With `wake`, resolves the waits that are due at it.
+pub fn advance(ctx: &Ctx<'_>, micros: u64, wake: bool) -> rquickjs::Result<()> {
+  ctx
+    .globals()
+    .get::<_, Function<'_>>("__viAdvance")?
+    .call((micros as f64, wake))
 }

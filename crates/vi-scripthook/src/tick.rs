@@ -7,7 +7,6 @@
 #![allow(unsafe_code)]
 
 use std::{
-  cell::RefCell,
   collections::HashMap,
   ffi::c_void,
   fmt, mem,
@@ -60,11 +59,6 @@ struct Ticker {
 }
 
 static TICKER: OnceLock<Ticker> = OnceLock::new();
-
-thread_local! {
-  /// The engine belongs to the thread that made it: QuickJS is not to be entered from another.
-  static ENGINE: RefCell<Option<Engine>> = const { RefCell::new(None) };
-}
 
 /// Starts the tick in the game image at `base`, whose native handlers are `handlers` (RVA by hash). The scripts of
 /// `scripts_dir` are loaded in the first tick. Returns the address of the handler it hooked.
@@ -133,11 +127,16 @@ struct State {
   /// A tick panicked and may have left this half-changed.
   failed: bool,
   frame: Option<i32>,
-  /// The thread the engine was made on, once the first tick has tried to make it.
-  scripts: Option<ThreadId>,
+  /// Whether the first tick has tried to start the scripts.
+  started: bool,
+  engine: Option<Engine>,
+  /// The game's threads that have ticked so far.
+  threads: Vec<ThreadId>,
 }
 
 impl State {
+  /// The game runs its scripts on several threads, and the first call of the tick command in a frame comes from
+  /// any of them. The tick is whichever comes first.
   fn advance(&mut self, scripts_dir: &Path) {
     // SAFETY: this is a thread of the game running a script: it has just called the tick command.
     let frame = unsafe { misc::get_frame_count() };
@@ -145,20 +144,25 @@ impl State {
       return;
     }
     self.frame = Some(frame);
+    self.note_thread(frame);
+    if !self.started {
+      self.started = true;
+      self.engine = start_scripts(scripts_dir);
+    } else if let Some(engine) = &self.engine {
+      engine.tick(Instant::now());
+    }
+  }
+
+  fn note_thread(&mut self, frame: i32) {
     let thread = thread::current().id();
-    match self.scripts {
-      None => {
-        info!(?thread, frame, "first tick on a script thread");
-        self.scripts = Some(thread);
-        ENGINE.set(start_scripts(scripts_dir));
-      }
-      Some(owner) if owner == thread => ENGINE.with_borrow(|engine| {
-        if let Some(engine) = engine {
-          engine.tick(Instant::now());
-        }
-      }),
-      // A tick on another of the game's threads: the engine stays with the one that made it.
-      Some(_) => {}
+    if !self.threads.contains(&thread) {
+      self.threads.push(thread);
+      info!(
+        ?thread,
+        frame,
+        threads = self.threads.len(),
+        "first tick on this script thread"
+      );
     }
   }
 }

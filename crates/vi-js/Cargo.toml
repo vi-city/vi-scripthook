@@ -7,6 +7,7 @@ publish.workspace = true
 description = "Runs JavaScript on the scripthook's tick: QuickJS, with the game's native commands as functions"
 
 [dependencies]
+parking_lot.workspace = true
 rquickjs.workspace = true
 tracing.workspace = true
 vi-core.workspace = true
