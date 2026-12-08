@@ -8,7 +8,8 @@ use vi_link::PIPE;
 
 use crate::{
   desk::{Desk, Folder, Installed, Place},
-  game::{GameState, Log, Run},
+  game::{GameState, Lasting, Log, Run},
+  resources::Monitor,
   typings,
 };
 
@@ -38,8 +39,25 @@ async fn log(app: AppHandle, after: u64) -> Result<Option<Log>, String> {
 }
 
 #[tauri::command]
-async fn run(app: AppHandle, source: String, timeout_ms: u64) -> Result<Run, String> {
-  off_the_window(app, move |desk| desk.run(&source, Duration::from_millis(timeout_ms))).await
+async fn monitor(app: AppHandle, seconds: u64, detail: Option<String>, ask: bool) -> Result<Option<Monitor>, String> {
+  let stretch = Duration::from_secs(seconds);
+  text(off_the_window(app, move |desk| desk.monitor(stretch, detail.as_deref(), ask)).await)
+}
+
+#[tauri::command]
+async fn run(app: AppHandle, source: String, name: Option<String>, timeout_ms: u64) -> Result<Run, String> {
+  let timeout = Duration::from_millis(timeout_ms);
+  off_the_window(app, move |desk| desk.run(&source, name.as_deref(), timeout)).await
+}
+
+#[tauri::command]
+async fn runs(app: AppHandle) -> Result<Vec<Lasting>, String> {
+  text(off_the_window(app, Desk::runs).await)
+}
+
+#[tauri::command]
+async fn run_stop(app: AppHandle, run: u32) -> Result<bool, String> {
+  text(off_the_window(app, move |desk| desk.stop_run(run)).await)
 }
 
 #[tauri::command]
@@ -124,7 +142,10 @@ pub fn run_app() -> tauri::Result<()> {
     .invoke_handler(tauri::generate_handler![
       game_state,
       log,
+      monitor,
       run,
+      runs,
+      run_stop,
       reload,
       folder,
       file_read,

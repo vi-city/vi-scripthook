@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use vi_link::{Client, Evaluation, LinkError, LogLine, Status};
+use vi_link::{Client, Costs, Evaluation, LinkError, LogLine, Status};
 
 /// A tick older than this means the game is not running scripts now: it is loading or paused.
 const TICK_IS_STALE: Duration = Duration::from_secs(2);
@@ -44,7 +44,7 @@ pub enum Outcome {
   Rejected,
   /// Not finished in the time given: it goes on in the game.
   Running,
-  /// A reload stopped it.
+  /// A reload stopped it, or the person did.
   Stopped,
   /// Not started: the game is not running scripts now, or is not there.
   NotTicking,
@@ -60,6 +60,15 @@ pub struct Run {
   /// The line of the code the error is on, counted from one, where it has one.
   pub line: Option<u32>,
   pub ms: u64,
+}
+
+/// Code run on request that is not over: its code has not finished, or a timer of it is still to come.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Lasting {
+  /// The number it is stopped by.
+  pub id: u32,
+  /// What it was run as: the snippet's file, when this app ran it.
+  pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -86,9 +95,10 @@ impl Game {
     }
   }
 
-  pub fn run(&self, source: &str, timeout: Duration) -> Run {
+  /// Runs `source` in the game. `name` is what the run is called while it lasts: the snippet's file.
+  pub fn run(&self, source: &str, name: Option<&str>, timeout: Duration) -> Run {
     let started = Instant::now();
-    let (outcome, text, line) = match self.client.eval(source, None, timeout) {
+    let (outcome, text, line) = match self.client.eval(source, name, timeout) {
       Ok(Evaluation::Returned { value }) => (Outcome::Returned, value, None),
       Ok(Evaluation::Threw { error }) => {
         let (text, line) = in_the_codes_own_lines(&error);
@@ -125,6 +135,29 @@ impl Game {
   /// Takes one script out. The scripts loaded after it.
   pub fn unload(&self, name: &str) -> Result<Vec<String>, LinkError> {
     self.client.unload(name)
+  }
+
+  /// What the scripts cost since the tick `after` of the measuring `series`, and `detail` in particular. Asking
+  /// keeps the game measuring.
+  pub fn costs(&self, series: u64, after: u64, detail: Option<&str>) -> Result<Costs, LinkError> {
+    self.client.costs(series, after, detail)
+  }
+
+  pub fn runs(&self) -> Result<Vec<Lasting>, LinkError> {
+    let runs = self.client.runs()?.into_iter();
+    Ok(
+      runs
+        .map(|run| Lasting {
+          id: run.id,
+          name: run.name,
+        })
+        .collect(),
+    )
+  }
+
+  /// Stops the code run on request under the number `run`. Whether there was such a run, not over yet.
+  pub fn stop(&self, run: u32) -> Result<bool, LinkError> {
+    self.client.stop(run)
   }
 
   pub fn log(&self, after: u64) -> Result<Log, LinkError> {

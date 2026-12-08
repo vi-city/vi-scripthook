@@ -12,6 +12,10 @@ export type SidebarView = {
   active: FileRef | null;
   game: GameState;
   reloading: boolean;
+  /** Whether the Resources tab is open. */
+  monitorOpen: boolean;
+  /** The snippets that left something running in the game. */
+  running: string[];
 };
 
 /** Each rejects with the reason for the person. */
@@ -28,6 +32,8 @@ export interface SidebarEvents {
   turn(script: string, on: boolean): Promise<void>;
   reloadScript(script: string): Promise<void>;
   reload(): void;
+  /** Opens the Resources tab. */
+  monitor(): void;
   copyPath(place: Place, path: string): void;
 }
 
@@ -95,6 +101,8 @@ export interface Sidebar {
   render(view: SidebarView): void;
   /** Starts a new file (a snippet) or a new script, as Ctrl+N and Ctrl+Shift+N do. */
   start(what: "snippet" | "script"): void;
+  /** Shows what a frame costs, in milliseconds: a script by its name, a snippet as `snippet:` and its file. */
+  showCosts(costs: Map<string, number> | null): void;
 }
 
 export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar {
@@ -103,6 +111,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
   let editing: Editing = null;
   let problem: { place: Place; text: string } | null = null;
   let view: SidebarView;
+  let costs: Map<string, number> | null = null;
 
   const edit = (next: Editing) => {
     editing = next;
@@ -197,6 +206,23 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
   }
 
   /** The state a script is in, as a mark at the end of its row. */
+  /** Where `paintCosts` writes what a frame costs the script. */
+  function scriptCost(script: string): HTMLElement {
+    const cost = h("span", { class: "cost", title: "Milliseconds a frame" });
+    cost.dataset.script = script;
+    return cost;
+  }
+
+  /** Written into the rows as they are: the costs change twice a second, and a name being typed is left alone. */
+  function paintCosts(): void {
+    const most = costs && costs.size > 0 ? Math.max(...costs.values()) : 0;
+    for (const place of host.querySelectorAll<HTMLElement>(".cost")) {
+      const cost = costs?.get(place.dataset.script ?? "");
+      place.textContent = cost === undefined ? "" : cost.toFixed(2);
+      place.classList.toggle("most", cost !== undefined && cost > 0 && cost === most);
+    }
+  }
+
   function scriptMark(script: string, folder: Folder): HTMLElement | false {
     if (folder.off.includes(script)) return h("span", { class: "badge" }, icon("powerOff", 11), "off");
     if (view.game.state !== "present") return false;
@@ -286,6 +312,9 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       noChevron(),
       icon("file"),
       h("span", { class: "name" }, baseName(name)),
+      isScript && scriptCost(name),
+      place === "snippets" && scriptCost(`snippet:${name}`),
+      place === "snippets" && view.running.includes(name) && h("span", { class: "dot", title: "Still running in the game" }),
       isScript && scriptMark(name, folder),
     );
     row.setAttribute("role", "button");
@@ -329,6 +358,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       icon(isScript ? "script" : open ? "folderOpen" : "folder", 14),
       h("span", { class: "name" }, name),
       note !== null && h("span", { class: "note" }, note),
+      isScript && scriptCost(name),
       isScript && scriptMark(name, folder),
     );
     row.setAttribute("role", "button");
@@ -394,6 +424,20 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       const box = plus.getBoundingClientRect();
       showMenu(box.left, box.bottom + 4, creating(place, ""));
     });
+    const monitor =
+      place === "scripts" &&
+      h(
+        "button",
+        {
+          class: view.monitorOpen ? "icon-button on" : "icon-button",
+          title: "Resources: what each script costs the game",
+          onclick: (event) => {
+            event.stopPropagation();
+            events.monitor();
+          },
+        },
+        icon("activity", 13),
+      );
     const reload =
       place === "scripts" &&
       h(
@@ -420,7 +464,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       icon(open ? "chevronDown" : "chevronRight", 14),
       icon(open ? "folderOpen" : "folder", 14),
       h("span", { class: "name" }, place),
-      h("span", { class: "folder-actions" }, reload, plus),
+      h("span", { class: "folder-actions" }, monitor, reload, plus),
     );
     head.setAttribute("role", "button");
     head.dataset.place = place;
@@ -446,6 +490,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
 
   function render() {
     fill(tree, ...PLACES.flatMap(placeRows));
+    paintCosts();
     dragging.paint();
   }
 
@@ -474,6 +519,10 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       }
       view = next;
       render();
+    },
+    showCosts(next) {
+      costs = next;
+      paintCosts();
     },
     start(what) {
       if (what === "snippet") {

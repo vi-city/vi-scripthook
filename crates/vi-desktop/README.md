@@ -30,7 +30,8 @@ page in its place that says the front end is missing. An exe built that way show
 
 To work on the front end with reloading, run `pnpm --dir crates/vi-desktop/ui dev` and open
 `http://localhost:5173` in a browser. Outside the app the page uses stand-in data (`ui/src/dev/fixture.ts`) and says
-so in the status bar; `?game=off` shows it without the game and `?run=threw` makes Run throw.
+so in the status bar; `?game=off` shows it without the game, `?run=threw` makes Run throw, and `?resources` opens
+the Resources tab (`?resources=racing` with that script picked).
 
 ## What it does
 
@@ -61,6 +62,9 @@ so in the status bar; `?game=off` shows it without the game and `?run=threw` mak
   the loaded scripts, and calls what one exports with `(await import("script:racing")).getLap()`
   (`crates/vi-js/README.md`). It is given ten seconds; one that takes longer
   goes on in the game and its result is written to the log.
+- **Stop** shows beside Run while the open snippet has something left in the game: code that has not finished, or
+  a timer (`setInterval`, `setTick`, a `wait`). It ends every run of that snippet: their timers go, and nothing of
+  them runs again. Such a snippet has a dot in the tree. The game is asked for the runs that last once a second.
 - **Result** shows the value as the engine prints it, or the error. An error's place is given in the snippet's own
   lines, the line is marked in the editor, and the line in the result leads to it.
 - **Console** is the scripthook's log, asked for four times a second: what scripts print, or everything. The app
@@ -74,6 +78,15 @@ so in the status bar; `?game=off` shows it without the game and `?run=threw` mak
 - **The editor** is Monaco. It completes and checks against a declaration file made from the commands' signatures
   (`typings`): every command on `natives` with its parameters, the catalog's name and hash, and the catalog's
   confidence. A command that takes a raw pointer is declared deprecated, with that as the reason.
+- **Resources** (the pulse on the `scripts` folder) opens a tab that says what each script costs the game: the
+  milliseconds its turn takes of a frame, on average and in its slowest frame, the commands it calls and the timers
+  it holds, over the last second, ten seconds or minute. Above the table, what all the scripts take together, drawn
+  against the length of a frame. A script picked in the table shows how much of its time goes in the game's
+  commands, which of them cost the most, and what its engine holds in memory. The game measures only while the tab
+  is open and not paused, and the tree and the status bar show the costs meanwhile. A script the engine stopped for
+  running 200 ms without waiting is marked, with buttons to reload it or turn it off. A snippet that still has a
+  timer after its run has a row too, under its file's name and the run's number, with a button that stops it; its
+  cost shows beside the snippet in the tree.
 - **The status bar** says whether the game is there and running scripts, its build, the frame and the scripts
   loaded. Without the game, Run, Install and Reload are off and the rest works.
 
@@ -89,6 +102,9 @@ The app never starts or closes the game and sends it no input.
   pipe of the test's own. `app` is the Tauri window and a thin command for each thing the window asks.
 - The front end (`ui/`) calls those commands and draws what they return. The game is asked for its state once a
   second and for new log lines four times a second, from the page.
+- `resources` keeps what the game tells of the scripts' costs for a minute, and works out what the Resources tab
+  shows for the stretch of time asked for: the page asks twice a second while the tab is open, and each asking
+  brings only the frames since the last. `ui/src/monitor.ts` draws it.
 - The window may call the app's own commands, listen to Tauri's events, set its own title and do what its title
   bar's buttons do (`capabilities/default.json`): no file system, no shell, no network. The page loads nothing from outside the exe
   (`csp` in `tauri.conf.json`); Monaco and the fonts are in it.
@@ -102,7 +118,8 @@ The app never starts or closes the game and sends it no input.
 ## Known limits
 
 - The folders cannot be chosen: they are where the scripthook says, and the snippets beside the scripts.
-- A run cannot be stopped short of a reload, which stops every script.
+- Stopping a run takes its timers, and what it is waiting for never comes. Code that never waits cannot be
+  stopped by hand: the engine stops it alone, after 200 ms.
 - Open files are read by the checker as one program: a name declared in one is offered in the others. A script
   is checked like a snippet, so a `return` at the top of one is not marked, though the game will not load it.
 - A position in an error is a line. The column the engine gives is not shown: for a snippet that is one

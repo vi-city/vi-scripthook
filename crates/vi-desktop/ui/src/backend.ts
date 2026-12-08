@@ -41,11 +41,65 @@ export type Folder = { dir: string | null; names: string[]; folders: string[]; o
 
 export type Installed = { installed: "exists" } | { installed: "done"; loaded: boolean; scripts: string[] };
 
+/** Code run on request that is not over: its code has not finished, or a timer of it is still to come. */
+export type Lasting = { id: number; name: string | null };
+
+/** What a script is waiting for, by what it asked with. */
+export type Timers = { waits: number; timeouts: number; intervals: number; ticks: number };
+
+/** One script's cost over the stretch asked for. `history` is the stretch in equal parts, oldest first. */
+export type CostRow = {
+  /** What the game knows it by, and what it is asked about by. */
+  name: string;
+  /** What to show it as: a script's name, or the snippet that code run on request is of. */
+  title: string;
+  /** For code run on request, the number it is stopped by. */
+  run: number | null;
+  per_frame_ms: number;
+  slowest_ms: number;
+  slowest_ago_s: number;
+  commands: number;
+  timers: Timers;
+  history: number[];
+  /** How long ago the engine stopped a turn of it at the budget. */
+  stopped_ago_s: number | null;
+};
+
+export type CostDetail = {
+  name: string;
+  in_commands_ms: number;
+  commands: { name: string; calls: number; ms: number }[];
+  memory: number | null;
+};
+
+/** What the scripts cost (`resources.rs`). `frames` is none until the game has told of some. */
+export type Monitor = {
+  frames: number;
+  frame_ms: number;
+  per_frame_ms: number;
+  slowest_ms: number;
+  commands: number;
+  budget_ms: number;
+  chart: number[];
+  scripts: CostRow[];
+  detail: CostDetail | null;
+};
+
 export interface Backend {
   gameState(): Promise<GameState>;
+  /**
+   * What the scripts cost over the last `seconds`, and `detail` in particular. With `ask`, the game is asked for
+   * what is new, which keeps it measuring. `null` while the game is not there, or not running scripts.
+   */
+  monitor(seconds: number, detail: string | null, ask: boolean): Promise<Monitor | null>;
   /** `null` while the game is not there. */
   log(after: number): Promise<Log | null>;
-  run(source: string, timeoutMs: number): Promise<Run>;
+  /** `name` is what the run is called while it lasts, where the costs are shown: the snippet's file. */
+  run(source: string, name: string | null, timeoutMs: number): Promise<Run>;
+  /** Stops code run on request by its number. Whether there was such a run, not over yet. */
+  stopRun(run: number): Promise<boolean>;
+  /** The code run on request that is not over. None while the game is not there, or not running scripts. */
+  runs(): Promise<Lasting[]>;
   reload(): Promise<string[]>;
   folder(place: Place): Promise<Folder>;
   read(place: Place, name: string): Promise<string>;
@@ -76,8 +130,11 @@ export interface Backend {
 
 const tauri: Backend = {
   gameState: () => invoke("game_state"),
+  monitor: (seconds, detail, ask) => invoke("monitor", { seconds, detail, ask }),
   log: (after) => invoke("log", { after }),
-  run: (source, timeoutMs) => invoke("run", { source, timeoutMs }),
+  run: (source, name, timeoutMs) => invoke("run", { source, name, timeoutMs }),
+  stopRun: (run) => invoke("run_stop", { run }),
+  runs: () => invoke("runs"),
   reload: () => invoke("reload"),
   folder: (place) => invoke("folder", { place }),
   read: (place, name) => invoke("file_read", { place, name }),

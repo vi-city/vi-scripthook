@@ -15,7 +15,7 @@ use vi_desktop::{
   typings,
 };
 use vi_js::Engine;
-use vi_link::{Answer, Evaluation, Level, LogLine, Output, Request, Server, Status, Tick};
+use vi_link::{Answer, Costs, Evaluation, Level, LogLine, Output, Request, ScriptCost, Server, Status, Tick, Timers};
 
 fn pipe(test: &str) -> String {
   format!(r"\\.\pipe\vi-desktop-test-{}-{test}", std::process::id())
@@ -53,7 +53,12 @@ fn without_the_game_the_state_says_so_and_nothing_runs() {
   let desk = Desk::new(&pipe("nobody"), folder("nobody").join("settings.json"));
   assert_eq!(desk.state(), GameState::Absent);
   assert_eq!(desk.log(0).expect("no game is not a failure"), None);
-  assert_eq!(desk.run("1", Duration::from_secs(1)).outcome, Outcome::NoGame);
+  assert_eq!(desk.run("1", None, Duration::from_secs(1)).outcome, Outcome::NoGame);
+  let minute = Duration::from_secs(60);
+  assert_eq!(
+    desk.monitor(minute, None, true).expect("no game is not a failure"),
+    None
+  );
   assert!(desk.reload().is_err());
   assert_eq!(
     desk.folder(Place::Snippets).expect("no folder is not a failure").dir,
@@ -115,8 +120,18 @@ fn the_snippets_folder_is_beside_the_scripts_and_remembered_without_the_game() {
 #[test]
 fn a_run_gives_the_value_or_the_error_in_the_codes_own_lines() {
   let pipe = scripthook("run", |request| match request {
-    Request::Eval { source, .. } if source == "1 + 1" => Answer::Eval(Evaluation::Returned { value: "2".to_owned() }),
+    // Run as the snippet it is of, which the game calls the run by.
+    Request::Eval { source, name, .. } if source == "1 + 1" && name.as_deref() == Some("sum.js") => {
+      Answer::Eval(Evaluation::Returned { value: "2".to_owned() })
+    }
     Request::Eval { source, .. } if source == "wait" => Answer::NotTicking,
+    Request::Stop { run } => Answer::Stop { stopped: run == 7 },
+    Request::Runs => Answer::Runs {
+      runs: vec![vi_link::Run {
+        id: 7,
+        name: Some("sum.js".to_owned()),
+      }],
+    },
     Request::Eval { .. } => Answer::Eval(Evaluation::Threw {
       error: "TypeError: cannot read property 'x' of null\n    at anonymous (<input>:5:1)\n    at value \
               (eval_script:22:7)"
@@ -127,13 +142,13 @@ fn a_run_gives_the_value_or_the_error_in_the_codes_own_lines() {
     },
   });
   let desk = Desk::new(&pipe, folder("run").join("settings.json"));
-  let returned = desk.run("1 + 1", Duration::from_secs(1));
+  let returned = desk.run("1 + 1", Some("sum.js"), Duration::from_secs(1));
   assert_eq!(
     (returned.outcome, returned.text.as_str(), returned.line),
     (Outcome::Returned, "2", None)
   );
 
-  let threw = desk.run("null.x", Duration::from_secs(1));
+  let threw = desk.run("null.x", None, Duration::from_secs(1));
   assert_eq!(threw.outcome, Outcome::Threw);
   assert_eq!(
     threw.text,
@@ -141,7 +156,15 @@ fn a_run_gives_the_value_or_the_error_in_the_codes_own_lines() {
   );
   assert_eq!(threw.line, Some(3));
 
-  assert_eq!(desk.run("wait", Duration::from_secs(1)).outcome, Outcome::NotTicking);
+  assert_eq!(
+    desk.run("wait", None, Duration::from_secs(1)).outcome,
+    Outcome::NotTicking
+  );
+
+  let lasting = desk.runs().expect("the link holds");
+  assert_eq!((lasting[0].id, lasting[0].name.as_deref()), (7, Some("sum.js")));
+  assert!(desk.stop_run(7).expect("the link holds"));
+  assert!(!desk.stop_run(8).expect("the link holds"), "no such run");
 }
 
 #[test]
@@ -186,6 +209,61 @@ fn the_log_comes_in_lines_after_the_one_asked_from() {
   let log = desk.log(1).expect("the link works").expect("the game is there");
   let texts: Vec<&str> = log.lines.iter().map(|line| line.text.as_str()).collect();
   assert_eq!((texts, log.last), (vec!["line 2", "line 3"], 3));
+}
+
+#[test]
+fn the_costs_are_asked_for_from_where_the_last_answer_ended_and_kept_between() {
+  let asked = Arc::new(Mutex::new(Vec::new()));
+  let seen = asked.clone();
+  // A game that tells of four more frames each time it is asked, in the measuring 7.
+  let pipe = scripthook("costs", move |request| {
+    let Request::Costs { series, after, detail } = request else {
+      return Answer::NotTicking;
+    };
+    seen.lock().push((series, after, detail));
+    let script = |name: &str, micros: u32| ScriptCost {
+      name: name.to_owned(),
+      run: None,
+      first_tick: after + 1,
+      turns: vec![micros; 4],
+      commands: 0,
+      command_micros: 0,
+      by_command: Vec::new(),
+      timers: Timers::default(),
+      memory: None,
+    };
+    Answer::Costs(Costs {
+      series: 7,
+      budget_ms: 200,
+      first_tick: after + 1,
+      frames: vec![10_000; 4],
+      totals: vec![2000; 4],
+      scripts: vec![script("racing", 2000)],
+      runs: Vec::new(),
+    })
+  });
+  let desk = Desk::new(&pipe, folder("costs").join("settings.json"));
+  let minute = Duration::from_secs(60);
+  let ask = |stretch: Duration, detail: Option<&str>, ask: bool| {
+    let monitor = desk.monitor(stretch, detail, ask).expect("the link holds");
+    monitor.expect("the game is there")
+  };
+
+  let first = ask(minute, None, true);
+  assert_eq!((first.frames, first.per_frame_ms, first.frame_ms), (4, 2.0, 10.0));
+  assert_eq!(ask(minute, Some("racing"), true).frames, 8);
+  // Not asked, the game is left alone, and what is known is worked out for the stretch.
+  assert_eq!(ask(Duration::from_millis(15), None, false).frames, 2);
+  assert_eq!(*asked.lock(), [(0, 0, None), (7, 4, Some("racing".to_owned()))]);
+
+  let paused = scripthook("costs-paused", |_| Answer::NotTicking);
+  let desk = Desk::new(&paused, folder("costs-paused").join("settings.json"));
+  assert_eq!(
+    desk
+      .monitor(minute, None, true)
+      .expect("a paused game is not a failure"),
+    None
+  );
 }
 
 #[test]

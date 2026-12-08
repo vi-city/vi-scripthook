@@ -3,6 +3,7 @@
 mod app;
 pub mod desk;
 pub mod game;
+pub mod resources;
 pub mod snippets;
 pub mod typings;
 

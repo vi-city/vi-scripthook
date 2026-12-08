@@ -1,4 +1,6 @@
 import {
+  Activity,
+  ArrowDown,
   ArrowDownToLine,
   Check,
   ChevronDown,
@@ -10,11 +12,15 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  Hourglass,
   type IconNode,
+  Info,
   Lightbulb,
   Loader,
   Minus,
+  OctagonX,
   Package,
+  Pause,
   Pencil,
   Play,
   Power,
@@ -53,6 +59,12 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 const ICONS = {
+  activity: Activity,
+  arrowDown: ArrowDown,
+  hourglass: Hourglass,
+  info: Info,
+  pause: Pause,
+  stopped: OctagonX,
   check: Check,
   chevronDown: ChevronDown,
   chevronRight: ChevronRight,

@@ -1,0 +1,584 @@
+/* The Resources tab (`monitor.ts`). The colours and the shared pieces are those of `style.css`. */
+
+#monitor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: var(--bg-editor);
+  font: 12px/1.3 var(--font-ui);
+}
+
+#monitor[hidden] {
+  display: none;
+}
+
+#monitor > .empty {
+  flex: 1;
+}
+
+#monitor .empty .body {
+  max-width: 360px;
+}
+
+.monitor-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Summary */
+
+.monitor-summary {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.monitor-summary .total {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.total-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.total-head .chip {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+}
+
+.total-value {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-family: var(--font-mono);
+}
+
+.total-value .number {
+  color: var(--text);
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.monitor-summary.paused .total-value .number {
+  color: var(--text-muted);
+}
+
+.total-value .unit {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.total-share {
+  color: var(--text-muted);
+}
+
+.chart {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.chart-top,
+.chart-axis {
+  color: var(--text-faint);
+  font: 10.5px var(--font-mono);
+}
+
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+}
+
+.chart .bars {
+  gap: 2px;
+  border-top: 1px solid var(--border-strong);
+}
+
+.bar {
+  flex: 1;
+  min-width: 0;
+  background: var(--accent);
+}
+
+.bar.none {
+  background: var(--border-strong);
+}
+
+.bar.slow {
+  background: var(--warn);
+}
+
+.bar.stopped {
+  background: var(--error);
+}
+
+.monitor-summary.paused .bars,
+.monitor-summary.paused ~ .monitor-rows .bars {
+  opacity: 0.4;
+}
+
+.totals {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 7px;
+  width: 176px;
+  padding-bottom: 18px;
+}
+
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-faint);
+}
+
+.total-row .value {
+  color: var(--text-muted);
+  font: 11.5px var(--font-mono);
+}
+
+.total-row .value.slow {
+  color: var(--warn);
+}
+
+/* Table */
+
+.monitor-head,
+.monitor-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px 0 24px;
+}
+
+.monitor-head {
+  flex: none;
+  height: 30px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+
+.monitor-head .sorted {
+  color: var(--text-muted);
+}
+
+.monitor-rows {
+  flex: 1;
+  min-height: 0;
+  padding-top: 4px;
+  overflow-y: auto;
+}
+
+.monitor-row {
+  height: 36px;
+  cursor: pointer;
+}
+
+.monitor-row:hover {
+  background: color-mix(in srgb, var(--bg-raised) 55%, transparent);
+}
+
+.monitor-row.selected {
+  background: var(--bg-raised);
+}
+
+.cell {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cell.script {
+  flex: 1;
+  gap: 9px;
+}
+
+.cell.history {
+  width: 119px;
+}
+
+.cell.number {
+  justify-content: flex-end;
+  width: 76px;
+}
+
+.cell.share {
+  gap: 9px;
+  width: 104px;
+}
+
+.monitor-row .cell.number,
+.monitor-row .cell.share {
+  color: var(--text-muted);
+  font: 12px var(--font-mono);
+}
+
+.monitor-row .cell.number.main {
+  color: var(--text);
+}
+
+.monitor-row .cell.slow {
+  color: var(--warn);
+}
+
+.monitor-row .cell.stopped {
+  color: var(--error);
+}
+
+.monitor-row .script svg.icon {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.monitor-row.selected .script svg.icon {
+  color: var(--text);
+}
+
+.monitor-row.stopped .script svg.icon {
+  color: var(--error);
+}
+
+.monitor-row .script .name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitor-row.selected .script .name {
+  font-weight: 500;
+}
+
+.monitor-row .script .state {
+  flex: none;
+  color: var(--error);
+  font-size: 11.5px;
+}
+
+.monitor-row .history .bars {
+  gap: 1px;
+  width: 100%;
+}
+
+.monitor-row .history .bar {
+  background: var(--text-muted);
+}
+
+.monitor-row.selected .history .bar {
+  background: var(--accent);
+}
+
+.monitor-row .history .bar.none {
+  background: var(--border-strong);
+}
+
+.monitor-row .history .bar.slow {
+  background: var(--warn);
+}
+
+.track {
+  display: block;
+  flex: none;
+  width: 56px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--bg-hover);
+}
+
+.track .part {
+  display: block;
+  height: 100%;
+  background: var(--text-muted);
+}
+
+.monitor-row.selected .track .part,
+.command .track .part {
+  background: var(--accent);
+}
+
+.monitor-note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px 14px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.monitor-note.paused {
+  color: var(--text-muted);
+}
+
+.monitor-note.paused svg.icon {
+  color: var(--warn);
+}
+
+/* Detail */
+
+.monitor-detail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 18px;
+  width: 340px;
+  padding: 18px 20px 16px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.detail-head .name {
+  flex: 1;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-head .memory {
+  color: var(--text-faint);
+  font: 11px var(--font-mono);
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.split {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.in-commands {
+  background: var(--accent);
+}
+
+.in-script {
+  background: var(--border-strong);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.legend .swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.legend .label {
+  flex: 1;
+}
+
+.legend .value,
+.command .time {
+  color: var(--text);
+  font: 11.5px var(--font-mono);
+}
+
+.commands {
+  display: flex;
+  flex-direction: column;
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.command .name {
+  flex: 1;
+  overflow: hidden;
+  color: var(--syn-key);
+  font: 12px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command .track {
+  width: 48px;
+  height: 3px;
+}
+
+.command .calls {
+  width: 44px;
+  color: var(--text-faint);
+  font: 11.5px var(--font-mono);
+  text-align: right;
+}
+
+.command .time {
+  width: 60px;
+  text-align: right;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chips .chip {
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font: 11.5px var(--font-mono);
+}
+
+.chips .chip .number {
+  color: var(--text);
+}
+
+.monitor-detail .nothing {
+  color: var(--text-faint);
+}
+
+.monitor-detail .spacer {
+  flex: 1;
+}
+
+.callout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.callout svg.icon {
+  flex: none;
+  color: var(--warn);
+}
+
+.callout.stopped {
+  align-items: flex-start;
+  border-color: transparent;
+  background: var(--error-soft);
+}
+
+.callout.stopped svg.icon {
+  margin-top: 2px;
+  color: var(--error);
+}
+
+.callout .title {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Beside the tabs, and in the tree */
+
+.monitor-over {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+#actions .segmented button {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+#actions .segmented button:disabled {
+  color: var(--text-faint);
+}
+
+.action.resume {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.action.resume svg.icon {
+  color: var(--accent);
+}
+
+.tab.monitor-tab.active > svg.icon:first-child {
+  color: var(--accent);
+}
+
+.icon-button.on {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+
+.row .cost {
+  flex: none;
+  color: var(--text-faint);
+  font: 10.5px var(--font-mono);
+}
+
+.row .cost.most {
+  color: var(--text);
+}
+
+.row .cost:empty {
+  display: none;
+}
+
+.monitor-row .script .tag {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}

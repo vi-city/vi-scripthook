@@ -6,6 +6,13 @@ import type { Backend, GameState, LogLine, Place, Run } from "../backend";
 
 const query = new URLSearchParams(location.search);
 const gameOff = query.get("game") === "off";
+// `?resources` opens the Resources tab, and `?resources=racing` that script in it.
+if (query.has("resources")) {
+  const picked = query.get("resources");
+  const rows = () => [...document.querySelectorAll<HTMLElement>(".monitor-row")];
+  setTimeout(() => document.querySelector<HTMLElement>('button[title^="Resources"]')?.click(), 600);
+  if (picked) setTimeout(() => rows().find((row) => row.textContent?.includes(picked))?.click(), 1800);
+}
 
 const snippets = new Map<string, string>([
   ["heal-player.js", "const ped = natives.playerPedId();\nnatives.setEntityHealth(ped, 200, 0);\n"],
@@ -96,6 +103,8 @@ if (!gameOff) {
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Whether the one run the Resources tab shows as lasting has been stopped. */
+let stoppedRun = false;
 const scripts = new Map<string, string>([
   ["broken.js", "return 1; // a script is a module: this does not load\n"],
   ["position.js", "while (true) {\n  console.log('position', natives.getEntityCoords(natives.playerPedId(), true));\n  await wait(1000);\n}\n"],
@@ -151,6 +160,52 @@ export const fixture: Backend = {
       scripts: loaded(),
       scripts_dir: "E:\\gta6\\Larp\\mods\\scripts",
     };
+  },
+  async monitor(seconds, detail) {
+    if (gameOff) return null;
+    // Made-up costs that move a little, with one slow frame in the stretch.
+    const wobble = (base: number, at: number) => base * (0.85 + 0.3 * Math.abs(Math.sin(at * 12.9898 + frame)));
+    const history = (base: number, slowAt: number | null) =>
+      Array.from({ length: 30 }, (_, at) => (at === slowAt ? base * 5 : wobble(base, at)));
+    const row = (name: string, base: number, commands: number, ticks: number, slowAt: number | null = null) => ({
+      name,
+      title: name,
+      run: null as number | null,
+      per_frame_ms: wobble(base, 0),
+      slowest_ms: slowAt === null ? base * 1.2 : base * 5,
+      slowest_ago_s: seconds * 0.63,
+      commands,
+      timers: { waits: 1, timeouts: 0, intervals: 1, ticks },
+      history: history(base, slowAt),
+      stopped_ago_s: null,
+    });
+    const run = { ...row("<run 12>", 0.12, 3, 1), title: "where-am-i.js", run: 12 };
+    const scripts = [row("racing", 2.94, 212, 2, 11), row("hud", 0.86, 148, 1), ...(stoppedRun ? [] : [run]), row("selftest.js", 0.02, 0.4, 0)];
+    const all = scripts.reduce((sum, script) => sum + script.per_frame_ms, 0);
+    const commands = [
+      { name: "getEntityCoords", calls: 96, ms: 1.12 },
+      { name: "getEntitySpeed", calls: 48, ms: 0.52 },
+      { name: "isControlPressed", calls: 40, ms: 0.31 },
+    ];
+    return {
+      frames: seconds * 60,
+      frame_ms: 16.7,
+      per_frame_ms: all,
+      slowest_ms: 15.8,
+      commands: 360.4,
+      budget_ms: 200,
+      chart: Array.from({ length: 60 }, (_, at) => (at === 22 ? 15.8 : wobble(all, at))),
+      scripts,
+      detail: detail === null ? null : { name: detail, in_commands_ms: detail === "racing" ? 1.95 : 0.4, commands, memory: 3_400_000 },
+    };
+  },
+  async stopRun(run) {
+    const was = !stoppedRun && run === 12;
+    stoppedRun = true;
+    return was;
+  },
+  async runs() {
+    return gameOff || stoppedRun ? [] : [{ id: 12, name: "where-am-i.js" }];
   },
   async log(after) {
     if (gameOff) return null;

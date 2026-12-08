@@ -6,9 +6,10 @@ import "@fontsource/jetbrains-mono/400-italic.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./style.css";
 
-import { type Backend, type Folder, type GameState, type Place, backend, inTheApp } from "./backend";
+import { type Backend, type Folder, type GameState, type Lasting, type Monitor, type Place, backend, inTheApp } from "./backend";
 import { fill, h, icon, must } from "./dom";
 import { type Editor, type Position, createEditor, editorReady } from "./editor";
+import { type MonitorView, type Stretch, createMonitor } from "./monitor";
 import { type ResultView, createConsole, createResult } from "./output";
 import { ask } from "./dialog";
 import { type Moved, followImports, relative } from "./imports";
@@ -19,6 +20,7 @@ const RUN_TIMEOUT_MS = 10_000;
 const SAVE_AFTER_MS = 400;
 const STATE_EVERY_MS = 1000;
 const LOG_EVERY_MS = 250;
+const COSTS_EVERY_MS = 500;
 const PIPE = "\\\\.\\pipe\\vi-scripthook";
 
 /** What the editor and the pending saves know a file by: its path from `mods`. */
@@ -62,6 +64,7 @@ async function start(): Promise<void> {
   const actions = must<HTMLElement>("#actions");
   const noticeBar = must<HTMLElement>("#notice");
   const editorEmpty = must<HTMLElement>("#editor-empty");
+  const monitorHost = must<HTMLElement>("#monitor");
   const statusBar = must<HTMLElement>("#status-bar");
   const titleBar = must<HTMLElement>("#title-bar");
 
@@ -73,6 +76,16 @@ async function start(): Promise<void> {
   let running = false;
   let reloading = false;
   let result: ResultView = { kind: "idle" };
+  /** The Resources tab: whether it is open, and whether it is the one in front. */
+  let monitorOpen = false;
+  let monitorFront = false;
+  let monitorPaused = false;
+  let costs: Monitor | null = null;
+  let stretch: Stretch = 10;
+  let costsOf: string | null = null;
+  let askingCosts = false;
+  /** The code run on request that is not over, as the game last told. */
+  let lasting: Lasting[] = [];
   const saves = new Map<string, { file: FileRef; timer: number; text: string }>();
 
   await editorReady();
@@ -154,13 +167,8 @@ async function start(): Promise<void> {
       await app.deleteFolder(place, folder);
       await loadFolders();
     },
-    turn: async (script, on) => {
-      await saveAll();
-      const loaded = await app.turn(script, on);
-      console_.mark(on ? "ok" : "wait", `${script} turned ${on ? "on" : "off"}${loaded ? "" : ": the game is not running"}`);
-      await loadFolders();
-      await pollState();
-    },
+    turn: (script, on) => turn(script, on),
+    monitor: () => showMonitor(),
     reloadScript: (script) => reloadOne(script),
     reload: () => void reload(),
     copyPath: (place, path) => {
@@ -168,6 +176,49 @@ async function start(): Promise<void> {
       if (dir) void navigator.clipboard.writeText(`${dir}\\${path.replace(/\//g, "\\")}`);
     },
   });
+
+  const monitor = createMonitor(monitorHost, {
+    select: (name) => {
+      costsOf = name;
+      renderMonitor();
+      void pollCosts();
+    },
+    setStretch: (seconds) => {
+      stretch = seconds;
+      renderMonitor();
+      void pollCosts();
+    },
+    setPaused: (paused) => {
+      monitorPaused = paused;
+      render();
+      void pollCosts();
+    },
+    reloadScript: (name) => void reloadOne(name).catch(failed(`${name} was not reloaded`)),
+    turnOff: (name) => void turn(name, false).catch(failed(`${name} was not turned off`)),
+    stopRun: (run, title) => void stopRun(run, title).catch(failed(`${title} was not stopped`)),
+  });
+
+  /** Stops what the snippet `name` left running in the game: every run of it that is not over. */
+  async function stopSnippet(name: string): Promise<void> {
+    for (const run of lasting.filter((candidate) => candidate.name === name)) await app.stopRun(run.id);
+    console_.mark("ok", `stopped ${name}`);
+    await pollState();
+  }
+
+  async function stopRun(run: number, title: string): Promise<void> {
+    const stopped = await app.stopRun(run);
+    console_.mark(stopped ? "ok" : "wait", stopped ? `stopped ${title}` : `${title} was over already`);
+    if (costsOf !== null && costs?.scripts.find((row) => row.name === costsOf)?.run === run) costsOf = null;
+    await pollCosts();
+  }
+
+  async function turn(script: string, on: boolean): Promise<void> {
+    await saveAll();
+    const loaded = await app.turn(script, on);
+    console_.mark(on ? "ok" : "wait", `${script} turned ${on ? "on" : "off"}${loaded ? "" : ": the game is not running"}`);
+    await loadFolders();
+    await pollState();
+  }
 
   /** What the file `fileKey` may import: the files of its own script by a path from it, then the other scripts. */
   function importable(fileKey: string): string[] {
@@ -307,7 +358,59 @@ async function start(): Promise<void> {
       editor.show(key(file), text);
     } else editor.show(key(file));
     active = file;
+    monitorFront = false;
     render();
+  }
+
+  // The Resources tab
+
+  const monitorView = (): MonitorView => ({
+    game: game.state !== "present" ? "absent" : game.frame !== null && game.ticking ? "running" : "waiting",
+    data: costs,
+    paused: monitorPaused,
+    seconds: stretch,
+    selected: costsOf,
+  });
+  function showMonitor(): void {
+    monitorOpen = true;
+    monitorFront = true;
+    render();
+    void pollCosts();
+  }
+  function closeMonitor(): void {
+    monitorOpen = false;
+    monitorFront = false;
+    monitorPaused = false;
+    costs = null;
+    render();
+  }
+  /** Asks the game what is new, which keeps it measuring; while paused, only works out again what is known. */
+  async function pollCosts(): Promise<void> {
+    if (!monitorOpen || askingCosts) return;
+    const measuring = game.state === "present" && game.ticking;
+    if (!measuring && !monitorPaused) return;
+    askingCosts = true;
+    // A link that fails shows in the status bar; the numbers there are stay meanwhile.
+    const next = await app.monitor(stretch, costsOf, !monitorPaused).catch(() => null);
+    askingCosts = false;
+    if (next !== null) costs = next;
+    renderMonitor();
+    renderStatus();
+  }
+  function renderMonitor(): void {
+    monitorHost.hidden = !monitorFront;
+    if (monitorFront) {
+      monitor.render(monitorView());
+      fill(actions, ...monitor.actions(monitorView()));
+    }
+    const measured = monitorOpen && !monitorPaused && game.state === "present" && game.ticking ? costs : null;
+    // A script by its name; a snippet by its file, for all of its runs that last.
+    const shown = measured && new Map<string, number>();
+    for (const row of measured?.scripts ?? []) {
+      const place = row.run === null ? row.name : `snippet:${row.title}`;
+      shown?.set(place, (shown.get(place) ?? 0) + row.per_frame_ms);
+    }
+    sidebar.showCosts(shown);
   }
   function closeTab(file: FileRef): void {
     void saveNow(file);
@@ -330,6 +433,7 @@ async function start(): Promise<void> {
 
   /** Ctrl+Enter and the button beside the tabs: a snippet is run, a script is loaded again, it alone. */
   async function primaryAction(): Promise<void> {
+    if (monitorFront) return;
     const script = scriptOfActive();
     if (script === null) await run();
     else if (!reloading) await reloadOne(script).catch(failed(`${script} was not reloaded`));
@@ -362,7 +466,7 @@ async function start(): Promise<void> {
     editor.markError(null);
     console_.mark("run", code.firstLine === 1 ? name : `${name}, from line ${code.firstLine}`);
     render();
-    const ran = await app.run(code.source, RUN_TIMEOUT_MS).catch((reason) => ({
+    const ran = await app.run(code.source, name, RUN_TIMEOUT_MS).catch((reason) => ({
       outcome: "failed" as const,
       text: String(reason),
       line: null,
@@ -383,6 +487,8 @@ async function start(): Promise<void> {
     };
     console_.mark(...said[ran.outcome]);
     render();
+    // Whether it left something running shows at once, not at the next look at the game.
+    await pollState();
   }
 
   async function reload(): Promise<void> {
@@ -442,7 +548,10 @@ async function start(): Promise<void> {
     );
     // The frame changes with every look, and only the status bar shows it: the rest is drawn again only when it
     // has something new to show, so that a name being typed in the sidebar is left alone.
-    const shown = JSON.stringify({ ...game, frame: null });
+    const ticking = game.state === "present" && game.ticking;
+    // A link that fails shows in the status bar: the runs last known stay meanwhile.
+    lasting = ticking ? await app.runs().catch(() => lasting) : [];
+    const shown = JSON.stringify({ ...game, frame: null, lasting });
     if (shown === lastShown) renderStatus();
     else render();
     lastShown = shown;
@@ -496,7 +605,7 @@ async function start(): Promise<void> {
         return h(
           "div",
           {
-            class: same(file, active) ? "tab active" : "tab",
+            class: same(file, active) && !monitorFront ? "tab active" : "tab",
             title: `${file.place}\\${file.name.replace(/\//g, "\\")}`,
             onclick: () => void openFile(file),
           },
@@ -508,7 +617,29 @@ async function start(): Promise<void> {
       }),
     );
     // Only when another tab becomes the active one: tabs the person scrolled away are left where they are.
-    const activeKey = active && key(active);
+    if (monitorOpen) {
+      const close = h(
+        "button",
+        {
+          class: "icon-button close",
+          title: "Close",
+          onclick: (event) => {
+            event.stopPropagation();
+            closeMonitor();
+          },
+        },
+        icon("x", 13),
+      );
+      const tab = h(
+        "div",
+        { class: monitorFront ? "tab monitor-tab active" : "tab monitor-tab", title: "What each script costs the game", onclick: showMonitor },
+        icon("activity"),
+        h("span", {}, "Resources"),
+        close,
+      );
+      tabs.append(tab);
+    }
+    const activeKey = monitorFront ? "<resources>" : active && key(active);
     if (activeKey !== shownTab) tabs.querySelector(".tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     shownTab = activeKey;
     const present = game.state === "present";
@@ -543,8 +674,23 @@ async function start(): Promise<void> {
       forScript ? `Reload ${script}` : "Run",
       h("span", { class: "key" }, "Ctrl ↵"),
     );
-    fill(actions, !forScript && !nothing && installButton, primary);
-    editorEmpty.hidden = !nothing;
+    const snippet = active?.place === "snippets" ? active.name : null;
+    const left = lasting.filter((run) => run.name === snippet).length;
+    const stopButton =
+      snippet !== null &&
+      left > 0 &&
+      h(
+        "button",
+        {
+          class: "action",
+          title: `${snippet} still has a timer in the game: stop it, so that nothing of it runs again`,
+          onclick: () => void stopSnippet(snippet).catch(failed(`${snippet} was not stopped`)),
+        },
+        icon("stopped", 13),
+        left > 1 ? `Stop ${left} runs` : "Stop",
+      );
+    fill(actions, stopButton, !forScript && !nothing && installButton, primary);
+    editorEmpty.hidden = !nothing || monitorFront;
     if (nothing && !editorEmpty.firstChild) fill(editorEmpty, startScreen());
   }
 
@@ -569,12 +715,15 @@ async function start(): Promise<void> {
         stat("frame", game.frame === null ? "none" : game.frame.toLocaleString("en-US").replace(/,/g, " ")),
         stat("scripts", `${game.scripts.length} loaded${folders.scripts?.off.length ? `, ${folders.scripts.off.length} off` : ""}`),
       );
+      if (monitorOpen && !monitorPaused && game.ticking && costs !== null && costs.frames > 0) {
+        left.append(stat("scripts take", `${costs.per_frame_ms.toFixed(2)} ms`));
+      }
     }
     if (!inTheApp) left.append(h("span", { class: "stat" }, "stand-in data: not the app"));
     const right = h(
       "div",
       { class: "group right" },
-      active !== null && h("span", {}, `Ln ${position.line}, Col ${position.column}`),
+      active !== null && !monitorFront && h("span", {}, `Ln ${position.line}, Col ${position.column}`),
       h("span", {}, "JavaScript"),
       h("span", { class: "mono" }, PIPE),
     );
@@ -582,11 +731,14 @@ async function start(): Promise<void> {
   }
 
   function render(): void {
-    sidebar.render({ folders, active, game, reloading });
+    const running = lasting.flatMap((run) => (run.name === null ? [] : [run.name]));
+    sidebar.render({ folders, active: monitorFront ? null : active, game, reloading, monitorOpen, running });
     renderTabs();
+    renderMonitor();
     showResult(result);
     renderStatus();
-    const title = active === null ? "vi-scripthook" : `${active.name} — vi-scripthook`;
+    const shown = monitorFront ? "Resources" : active?.name;
+    const title = shown === undefined ? "vi-scripthook" : `${shown} — vi-scripthook`;
     if (title !== lastTitle) {
       void app.setTitle(title);
       renderTitle();
@@ -605,7 +757,7 @@ async function start(): Promise<void> {
         "div",
         { class: "title" },
         drags(h("span", { class: "mark" })),
-        active !== null && drags(h("span", { class: "file" }, active.name)),
+        (monitorFront || active !== null) && drags(h("span", { class: "file" }, monitorFront ? "Resources" : (active?.name ?? ""))),
         drags(h("span", { class: "app-name" }, "vi-scripthook")),
       ),
     );
@@ -678,6 +830,7 @@ async function start(): Promise<void> {
   await pollState();
   window.setInterval(() => void pollState(), STATE_EVERY_MS);
   window.setInterval(() => void pollLog(), LOG_EVERY_MS);
+  window.setInterval(() => void pollCosts(), COSTS_EVERY_MS);
 }
 
 start().catch((reason) => {

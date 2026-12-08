@@ -68,10 +68,11 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   an MCP client may start it itself to serve on stdio. `crates/vi-mcp/README.md` is kept true to the code.
 - `crates/vi-desktop` (`vi-desktop`, the program `vi-desktop.exe`): a desktop app that writes snippets and runs them
   in the running game — a Tauri window whose Rust half holds everything that is not drawing: the game through the
-  link (`game`), the folders of snippets and scripts (`snippets`), what the window asks for (`desk`), the
-  declaration file the editor completes from (`typings`), and the commands the window calls (`app`). Its front end
-  is `ui/` (TypeScript, Vite, the Monaco editor), built into the exe; it draws what the commands return and decides
-  nothing. `crates/vi-desktop/README.md` says how to build and run it, and is kept true to the code.
+  link (`game`), the folders of snippets and scripts (`snippets`), what the scripts cost, kept and worked out for
+  the window (`resources`), what the window asks for (`desk`), the declaration file the editor completes from
+  (`typings`), and the commands the window calls (`app`). Its front end is `ui/` (TypeScript, Vite, the Monaco
+  editor), built into the exe; it draws what the commands return and decides nothing. `crates/vi-desktop/README.md`
+  says how to build and run it, and is kept true to the code.
 - `xtask`: the project's tasks, run as `cargo xtask <command>`:
   - `scan` runs the native scan on the executable file, checks it against the native catalog, and reports where the
     tick would hook the script VM;

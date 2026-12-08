@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use vi_link::LinkError;
 
 use crate::{
-  game::{Game, GameState, Log, Run},
+  game::{Game, GameState, Lasting, Log, Run},
+  resources::{History, Monitor},
   snippets::{SnippetError, Snippets},
 };
 
@@ -22,6 +23,7 @@ pub struct Desk {
   game: Game,
   settings_file: PathBuf,
   places: Mutex<Places>,
+  costs: Mutex<History>,
 }
 
 /// One of the two folders of `.js` files the app edits.
@@ -103,6 +105,7 @@ impl Desk {
       game: Game::new(pipe),
       settings_file,
       places: Mutex::new(places),
+      costs: Mutex::new(History::default()),
     }
   }
 
@@ -123,8 +126,39 @@ impl Desk {
     }
   }
 
-  pub fn run(&self, source: &str, timeout: Duration) -> Run {
-    self.game.run(source, timeout)
+  /// What the scripts cost over the last `stretch`, and the script `detail` in particular. With `ask`, the game is
+  /// asked for what is new first, which keeps it measuring; without, this is what was last known. `None` while the
+  /// game is not there to ask, or not running scripts.
+  pub fn monitor(&self, stretch: Duration, detail: Option<&str>, ask: bool) -> Result<Option<Monitor>, DeskError> {
+    if ask {
+      let (series, after) = self.costs.lock().asked();
+      match self.game.costs(series, after, detail) {
+        Ok(costs) => self.costs.lock().take(costs),
+        Err(LinkError::NoServer | LinkError::NotTicking) => return Ok(None),
+        Err(error) => return Err(DeskError::Link(error)),
+      }
+    }
+    Ok(Some(self.costs.lock().view(stretch, detail)))
+  }
+
+  /// `name` is what the run is called while it lasts, where the costs are shown: the snippet's file.
+  pub fn run(&self, source: &str, name: Option<&str>, timeout: Duration) -> Run {
+    self.game.run(source, name, timeout)
+  }
+
+  /// The code run on request that is not over. None while the game is not there, or not running scripts.
+  pub fn runs(&self) -> Result<Vec<Lasting>, DeskError> {
+    match self.game.runs() {
+      Ok(runs) => Ok(runs),
+      Err(LinkError::NoServer | LinkError::NotTicking) => Ok(Vec::new()),
+      Err(error) => Err(DeskError::Link(error)),
+    }
+  }
+
+  /// Stops the code run on request under the number `run`, as `runs` and the costs tell it. Whether there was such a
+  /// run, not over yet.
+  pub fn stop_run(&self, run: u32) -> Result<bool, DeskError> {
+    self.game.stop(run).map_err(DeskError::Link)
   }
 
   pub fn reload(&self) -> Result<Vec<String>, DeskError> {
