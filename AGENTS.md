@@ -45,9 +45,9 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   `.js` file of the scripts folder, or a folder with a `main.js` that imports the files of its folder (`modules`);
   `scripts` loads them, in the order their imports of each other (`script:<name>`) ask for, and calls between scripts
   copy what crosses (`exchange`); a script named in `.turned-off` is not loaded (`turned_off`). It also runs code on
-  request and gives its value back as text (`eval`), and says how a command looks to a script, in TypeScript's
-  notation (`declare`). It knows nothing of Windows or the process, and its tests run scripts against a stand-in for
-  the game.
+  request and gives its value back as text (`eval`), says how a command looks to a script, in TypeScript's
+  notation (`declare`), and measures what each script costs while that is asked for (`meter`). It knows nothing of
+  Windows or the process, and its tests run scripts against a stand-in for the game.
 - `crates/vi-link` (`vi-link`): the link between the scripthook in the game and the programs that drive it — the
   requests and answers (`message`: status, eval, reload, output) and the named pipe `\\.\pipe\vi-scripthook` they
   cross as one line of JSON each way per connection (`pipe`: `Server`, `Client`). The pipe is open to its owner's
@@ -118,7 +118,8 @@ Hard requirements:
    `crates/vi-js/src/bridge.rs` (a script's call of a command);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
    of the game's handlers) and `tick.rs` (MinHook's hook, and the detour the game calls). Among the tests:
-   `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs` and `crates/vi-js/tests/scripts.rs`.
+   `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs`, and `crates/vi-js/tests/scripts.rs` and
+   `costs.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.

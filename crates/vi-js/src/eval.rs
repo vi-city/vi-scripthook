@@ -1,14 +1,24 @@
-use rquickjs::{CatchResultExt, Ctx, Function, Value};
+use rquickjs::{Array, CatchResultExt, Ctx, Function, Value};
+
+use crate::{meter::Timers, timers};
 
 /// Code run on request, beside the scripts. It is the body of an async function: it may `await` and `return`. A
 /// single expression needs no `return`: its value is the result.
 ///
 /// The results are kept on the scripts' side until asked for, for the reason the waits are (`timers`).
+///
+/// Every run has a number, given when it is started, and its timers are its own (`timers`): a run lasts until its
+/// code has finished and no timer of it is left, and can be stopped by its number before that.
 const SOURCE: &str = r#"
 (() => {
   const AsyncFunction = (async () => {}).constructor;
   const finished = new Map();
-  let last = 0;
+  // The runs that last, by number: what each was called, and whether its code has finished.
+  const runs = new Map();
+  const timersOf = (id) => globalThis.__viTimers(id);
+  const forget = () => {
+    for (const [id, run] of runs) if (run.done && timersOf(id).every((count) => count === 0)) runs.delete(id);
+  };
   const show = (value) => {
     const json = JSON.stringify(value, (_, part) => (typeof part === "bigint" ? `${part}n` : part), 2);
     return json === undefined ? String(value) : json;
@@ -53,14 +63,36 @@ const SOURCE: &str = r#"
     }
   };
   Object.defineProperty(globalThis, "__viEval", {
-    value: (source) => {
+    value: (id, source, name) => {
       const run = compile(source);
-      const id = ++last;
+      forget();
+      runs.set(id, { name, done: false });
+      globalThis.__viAs(id);
+      // A run that was stopped is among them no longer, and what it comes to is nobody's.
+      const settle = (result) => {
+        const known = runs.get(id);
+        if (!known) return;
+        known.done = true;
+        finished.set(id, result);
+      };
       run().then(
-        (value) => finished.set(id, [true, show(value)]),
-        (error) => finished.set(id, [false, fail(error)]),
+        (value) => settle([true, show(value)]),
+        (error) => settle([false, fail(error)]),
       );
-      return id;
+    },
+  });
+  Object.defineProperty(globalThis, "__viRuns", {
+    value: () => {
+      forget();
+      return [...runs].map(([id, run]) => [id, run.name ?? null, timersOf(id)]);
+    },
+  });
+  Object.defineProperty(globalThis, "__viStopRun", {
+    value: (id) => {
+      const known = runs.delete(id);
+      globalThis.__viStop(id);
+      finished.delete(id);
+      return known;
     },
   });
   Object.defineProperty(globalThis, "__viEvalResult", {
@@ -77,10 +109,44 @@ pub fn install(ctx: &Ctx<'_>) -> rquickjs::Result<()> {
   ctx.eval(SOURCE)
 }
 
-/// Starts `source` and returns the number its result will be kept under. `Err` is why it does not compile.
-pub fn start(ctx: &Ctx<'_>, source: &str) -> Result<u32, String> {
+/// A run that is not over.
+pub struct Lasting {
+  pub id: u32,
+  /// What whoever started it called it.
+  pub name: Option<String>,
+  pub timers: Timers,
+}
+
+/// Starts `source` as the run `id`, which its result will be kept under, called `name`. `Err` is why it does not
+/// compile.
+pub fn start(ctx: &Ctx<'_>, id: u32, source: &str, name: Option<&str>) -> Result<(), String> {
   let start: Function<'_> = ctx.globals().get("__viEval").map_err(|error| error.to_string())?;
-  start.call((source,)).catch(ctx).map_err(|caught| caught.to_string())
+  start
+    .call((id, source, name))
+    .catch(ctx)
+    .map_err(|caught| caught.to_string())
+}
+
+/// The runs whose code has not finished, or that have a timer still to come.
+pub fn lasting(ctx: &Ctx<'_>) -> rquickjs::Result<Vec<Lasting>> {
+  let runs: Function<'_> = ctx.globals().get("__viRuns")?;
+  let runs: Vec<Array<'_>> = runs.call(())?;
+  runs
+    .iter()
+    .map(|run| {
+      Ok(Lasting {
+        id: run.get(0)?,
+        name: run.get(1)?,
+        timers: timers::counted(&run.get(2)?)?,
+      })
+    })
+    .collect()
+}
+
+/// Stops the run `id`: its timers go, and what its code comes to after that is dropped. Whether there was such a
+/// run.
+pub fn stop(ctx: &Ctx<'_>, id: u32) -> rquickjs::Result<bool> {
+  ctx.globals().get::<_, Function<'_>>("__viStopRun")?.call((id,))
 }
 
 /// What the code started under `id` came to: its value as text, or what it threw. `None` while it is still running,

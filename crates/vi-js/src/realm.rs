@@ -28,7 +28,7 @@ pub struct Realm {
   /// When the code that is running must stop, for the interrupt handler to read.
   deadline: Arc<Mutex<Option<Instant>>>,
   // Dropped after the context, which holds on to it too.
-  _runtime: Runtime,
+  runtime: Runtime,
 }
 
 impl Realm {
@@ -67,7 +67,7 @@ impl Realm {
       name: name.to_owned(),
       context,
       deadline,
-      _runtime: runtime,
+      runtime,
     })
   }
 
@@ -91,6 +91,11 @@ impl Realm {
     });
     *self.deadline.lock() = before;
     Ok(result)
+  }
+
+  /// The bytes the script's engine holds. Counting them walks everything it holds.
+  pub fn memory(&self) -> u64 {
+    self.runtime.memory_usage().memory_used_size.max(0).unsigned_abs()
   }
 
   /// Reads what the script holds, with nothing of it run.

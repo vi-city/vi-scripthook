@@ -428,7 +428,7 @@ fn code_run_on_request_gives_its_value_or_what_it_threw() {
   let engine = engine(&[(GET_CLOCK_HOURS, &[14])]);
   let start = Instant::now();
   let run = |source: &str| {
-    let id = engine.eval(source, start).expect("the code compiles");
+    let id = engine.eval(source, None, start).expect("the code compiles");
     engine.eval_result(id).expect("it finished at once")
   };
   // An expression, statements with a return, and values JSON has no word for.
@@ -446,7 +446,7 @@ fn code_run_on_request_gives_its_value_or_what_it_threw() {
   assert_eq!(run("let nothing;"), Ok("undefined".to_owned()));
   let thrown = run("null.missing").expect_err("it throws");
   assert!(thrown.contains("TypeError"), "{thrown}");
-  assert!(engine.eval("let = ;", start).is_err());
+  assert!(engine.eval("let = ;", None, start).is_err());
 }
 
 #[test]
@@ -458,6 +458,7 @@ fn code_run_on_request_can_wait_and_call_a_script_it_imports() {
   let id = engine
     .eval(
       "const { next } = await import('script:counter'); await wait(100); return next();",
+      None,
       start,
     )
     .expect("the code compiles");
@@ -471,7 +472,7 @@ fn code_run_on_request_can_wait_and_call_a_script_it_imports() {
 fn every_command_is_on_natives_under_a_name_of_its_own() {
   let engine = engine(&[]);
   let id = engine
-    .eval("Object.keys(natives).length", Instant::now())
+    .eval("Object.keys(natives).length", None, Instant::now())
     .expect("the code compiles");
   let commands = vi_natives::NATIVES.len().to_string();
   assert_eq!(engine.eval_result(id), Some(Ok(commands)));
@@ -481,7 +482,7 @@ fn every_command_is_on_natives_under_a_name_of_its_own() {
     .find(|native| native.name.starts_with("_0x"))
     .expect("the catalog has commands known only by their hash");
   let id = engine
-    .eval(&format!("typeof natives.{}", by_hash.name), Instant::now())
+    .eval(&format!("typeof natives.{}", by_hash.name), None, Instant::now())
     .expect("the code compiles");
   assert_eq!(engine.eval_result(id), Some(Ok("\"function\"".to_owned())));
 }

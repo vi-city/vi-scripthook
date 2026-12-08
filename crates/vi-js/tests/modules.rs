@@ -28,7 +28,7 @@ fn load(dir: &Path) -> (Engine, Vec<String>) {
 
 /// What `code`, run on request, comes to.
 fn run(engine: &Engine, code: &str) -> Result<String, String> {
-  let id = engine.eval(code, Instant::now()).map_err(|error| error.0)?;
+  let id = engine.eval(code, None, Instant::now()).map_err(|error| error.0)?;
   engine.eval_result(id).expect("it finished at once")
 }
 

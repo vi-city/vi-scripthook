@@ -17,7 +17,10 @@ use vi_natives::{
   signature::{Access, Param},
 };
 
-use crate::marshal::{self, Cells};
+use crate::{
+  marshal::{self, Cells},
+  meter,
+};
 
 pub fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
   let natives = Object::new(ctx.clone())?;
@@ -132,10 +135,12 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: Vec<Value<'js>>)
   }
   let mut ret: Cells = [0, 0];
   let ret_cells = native.ret.map_or(0, |kind| kind.cells());
+  let began = meter::calling();
   // SAFETY: the cells are laid out as the catalog's signature of this command says, with every pointer among them
   // aimed at 16 bytes or a string that outlive the call. Scripts run in the tick, on the game's script thread. Whether
   // the signature is right is the catalog's word, as for the generated wrappers.
   unsafe { vi_natives::invoke(native.hash, &mut cells, &mut ret[..ret_cells]) };
+  meter::called(native, began);
 
   let result = native.ret.map(|kind| marshal::from_cells(ctx, kind, ret)).transpose()?;
   if references.is_empty() {

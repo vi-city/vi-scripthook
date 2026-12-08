@@ -181,7 +181,7 @@ of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 823 f
 
 | Module    | What it holds                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------- |
-| `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)`, `tick(now)`, and `eval(source, now)` with `eval_result(id)`. |
+| `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)`, `tick(now)`, `eval(source, name, now)` with `eval_result(id)`, `runs()` and `stop_run(id)`, and `costs(series, after, detail, now)`. |
 | `scripts` | The scripts as found in the folder, the registry of those loaded, loading in the order imports ask for, and calls between scripts. |
 | `realm`   | One script's engine: its runtime and context, its time budget, its memory limit.                      |
 | `modules` | What a script may import: the resolver and loader, and the module `script:<name>` made for each script imported. |
@@ -193,6 +193,7 @@ of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 823 f
 | `timers`  | `wait`, the timeouts, the intervals and `setTick`, written in JavaScript: the timers are kept on the scripts' side, and told the time each tick. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
 | `marshal` | Script values to VM cells and back, by kind.                                                         |
+| `meter`   | What the scripts cost: each one's time in every tick and the commands it calls, measured while asked for. |
 
 **One call, in order.** `bridge::call` looks at the command's signature, which `vi-natives` carries as data
 (`NATIVES`, written by `cargo xtask natives` from the same catalog as the Rust wrappers). It converts each argument
@@ -226,6 +227,23 @@ scripts with `import()`. `eval` runs it to its
 first `await` and returns a number; `eval_result` gives what it came to, once: its value as JSON text (a bigint as
 `"123n"`), or what it threw. The scripthook runs what its link is asked to run this way.
 
+**A run** is one such piece of code, with the number `eval` gave it and the name it was given, a snippet's file as a
+rule. The runs share their realm, and each timer in it belongs to the run that asked for it: a tick wakes the runs
+one at a time, each with a time budget of its own. A run lasts until its code has finished and no timer of it is
+left. `stop_run` ends one before that: its timers go, so nothing wakes it again, and what its code comes to
+afterwards is dropped. Known limit: what a run awaits that is no timer of its own, a promise another run settles,
+runs in that other run's turn.
+
+**What scripts cost** (`costs`) is measured only while it is asked for: the first asking starts it, and it stops
+three seconds after the last. Until then a turn costs a script nothing more. While it is measured, each script's turn
+in a tick is timed, the frame is timed from one tick to the next, and every call of a command is counted and timed
+for the script whose turn it is; a function of another script is on the bill of the script that calls it. Each run
+of code on request that lasts is measured like a script, apart from the others, and what every turn of a tick took
+together is kept beside them, so that a run that is over, or a script that is gone, still counts in the frame it
+ran in. The last 512 ticks are kept, and who asks says which tick it has already, so only the newer ones are told.
+The timers are counted by kind when they are asked for, and the bytes an engine holds are counted for one script at
+a time, the one asked about: counting them walks everything it holds, about a seventh of a millisecond.
+
 ## Tests
 
 `tests/scripts.rs` runs scripts in a real engine against a stand-in for the game: an invoker that records every call,
@@ -236,8 +254,13 @@ the order they load in, what is refused, and the memory limit.
 
 `tests/declare.rs` checks the declared names and signatures against the commands of the catalog.
 
+`tests/costs.rs` checks what is measured: the frames and the turns, the commands a script is billed for, what is
+told again and what is not, when the measuring stops, and the runs of code on request: each with a bill of its own,
+and stopped by its number.
+
 ```text
 cargo test -p vi-js --test scripts <filter>
 cargo test -p vi-js --test modules <filter>
 cargo test -p vi-js --test declare <filter>
+cargo test -p vi-js --test costs <filter>
 ```

@@ -11,7 +11,7 @@ use parking_lot::Mutex;
 use rquickjs::{CatchResultExt, Ctx, Function, Module, Object, Value, object::Property};
 use tracing::{error, info};
 
-use crate::{ScriptError, describe, drain, exchange::Copied, modules::Modules, realm::Realm, turned_off};
+use crate::{ScriptError, describe, drain, exchange::Copied, meter::Meter, modules::Modules, realm::Realm, turned_off};
 
 /// The file of a script that is a folder, the one that runs.
 pub const MAIN: &str = "main.js";
@@ -84,6 +84,7 @@ pub struct Registry {
   loaded: Mutex<Vec<Arc<Realm>>>,
   /// The scripts being loaded, outermost first: one that imports another of them imports in a circle.
   loading: Mutex<Vec<String>>,
+  meter: Meter,
 }
 
 impl Registry {
@@ -94,6 +95,7 @@ impl Registry {
       dir: Mutex::new(None),
       loaded: Mutex::new(Vec::new()),
       loading: Mutex::new(Vec::new()),
+      meter: Meter::default(),
     })
   }
 
@@ -103,6 +105,10 @@ impl Registry {
 
   pub fn budget(&self) -> Duration {
     self.budget
+  }
+
+  pub fn meter(&self) -> &Meter {
+    &self.meter
   }
 
   pub fn set_dir(&self, dir: &Path) {
@@ -244,7 +250,8 @@ impl Registry {
   pub fn tick(&self, now: Instant) {
     for realm in self.realms() {
       let deadline = Instant::now() + self.budget;
-      if let Err(error) = realm.enter(self.micros(now), true, Some(deadline), drain) {
+      let turn = || realm.enter(self.micros(now), true, Some(deadline), drain);
+      if let Err(error) = self.meter.turn(&realm.name, turn) {
         error!(target: "script", script = %realm.name, %error, "no turn");
       }
     }

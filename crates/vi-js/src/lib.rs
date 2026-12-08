@@ -6,6 +6,7 @@ pub mod declare;
 mod eval;
 mod exchange;
 mod marshal;
+mod meter;
 mod modules;
 mod realm;
 mod scripts;
@@ -15,13 +16,17 @@ pub mod turned_off;
 use std::{
   fmt, io,
   path::Path,
-  sync::Arc,
+  sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering},
+  },
   time::{Duration, Instant},
 };
 
 use rquickjs::{Ctx, Exception, Value};
 use tracing::error;
 
+pub use crate::meter::{CommandCost, Costs, Run, ScriptCost, Timers};
 use crate::{
   modules::Modules,
   realm::Realm,
@@ -35,6 +40,8 @@ use crate::{
 pub struct Engine {
   registry: Arc<Registry>,
   snippets: Realm,
+  /// The number of the last run of code on request.
+  runs: AtomicU32,
 }
 
 /// The engine could not be set up.
@@ -71,7 +78,11 @@ impl Engine {
       registry: Arc::downgrade(&registry),
     };
     let snippets = Realm::new(SNIPPETS, modules, Arc::downgrade(&registry), true).map_err(EngineError)?;
-    Ok(Self { registry, snippets })
+    Ok(Self {
+      registry,
+      snippets,
+      runs: AtomicU32::new(0),
+    })
   }
 
   /// Loads the script `source`, one file named `name`, in an engine of its own, and runs it to its first `await`.
@@ -105,18 +116,23 @@ impl Engine {
   }
 
   /// Starts `source` in the engine of code run on request, and runs it to its first `await`: the body of an async
-  /// function, or a single expression. Returns the number to ask for its result by. It may import a script with
+  /// function, or a single expression. `name` is what to call the run: a snippet's file, as a rule. Returns the
+  /// run's number, to ask for its result and to stop it by. It may import a script with
   /// `await import("script:<name>")`.
-  pub fn eval(&self, source: &str, now: Instant) -> Result<u32, ScriptError> {
+  pub fn eval(&self, source: &str, name: Option<&str>, now: Instant) -> Result<u32, ScriptError> {
+    let id = self.runs.fetch_add(1, Ordering::Relaxed) + 1;
     let deadline = Instant::now() + self.registry.budget();
-    self
-      .snippets
-      .enter(self.registry.micros(now), false, Some(deadline), |ctx| {
-        let id = eval::start(ctx, source).map_err(ScriptError)?;
-        drain(ctx);
-        Ok(id)
-      })
-      .map_err(ScriptError)?
+    let start = |ctx: &Ctx<'_>| {
+      eval::start(ctx, id, source, name).map_err(ScriptError)?;
+      drain(ctx);
+      Ok(id)
+    };
+    let turn = || {
+      self
+        .snippets
+        .enter(self.registry.micros(now), false, Some(deadline), start)
+    };
+    self.registry.meter().turn(&run_name(id), turn).map_err(ScriptError)?
   }
 
   /// What the code started under `id` came to: its value as text, or what it threw. `None` while it is running, and
@@ -125,17 +141,126 @@ impl Engine {
     self.snippets.read(|ctx| eval::result(ctx, id))
   }
 
-  /// Gives every script its turn: resolves its waits that are due at `now`, and runs what that wakes.
-  pub fn tick(&self, now: Instant) {
-    self.registry.tick(now);
-    let deadline = Instant::now() + self.registry.budget();
-    if let Err(error) = self
-      .snippets
-      .enter(self.registry.micros(now), true, Some(deadline), drain)
-    {
-      error!(target: "script", %error, "code run on request had no turn");
+  /// Stops the run `id` of code on request: its timers go, so nothing wakes it again, and what its code comes to
+  /// after that is dropped. Whether there was such a run, not over yet.
+  pub fn stop_run(&self, id: u32) -> bool {
+    match self.snippets.read(|ctx| eval::stop(ctx, id)) {
+      Ok(stopped) => stopped,
+      Err(error) => {
+        error!(run = id, %error, "the run could not be stopped");
+        false
+      }
     }
   }
+
+  /// The runs of code on request that are not over: the code has not finished, or a timer of it is still to come.
+  pub fn runs(&self) -> Vec<Run> {
+    let lasting = self.lasting().into_iter();
+    lasting
+      .map(|run| Run {
+        id: run.id,
+        name: run.name,
+      })
+      .collect()
+  }
+
+  fn lasting(&self) -> Vec<eval::Lasting> {
+    match self.snippets.read(eval::lasting) {
+      Ok(lasting) => lasting,
+      Err(error) => {
+        error!(%error, "the code run on request could not be listed");
+        Vec::new()
+      }
+    }
+  }
+
+  /// Gives every script its turn: resolves its waits that are due at `now`, and runs what that wakes.
+  pub fn tick(&self, now: Instant) {
+    self.registry.meter().begin_tick(now);
+    self.registry.tick(now);
+    self.tick_runs(now);
+  }
+
+  /// Gives each run of code on request whose timers are due its turn, a run at a time: each has a budget of its own,
+  /// and is billed for its own time.
+  fn tick_runs(&self, now: Instant) {
+    let micros = self.registry.micros(now);
+    let no_turn = |error: String| error!(target: "script", %error, "code run on request had no turn");
+    let due = match self.snippets.enter(micros, false, None, timers::due) {
+      Ok(Ok(due)) => due,
+      Ok(Err(error)) => return no_turn(error.to_string()),
+      Err(error) => return no_turn(error),
+    };
+    for run in due {
+      let deadline = Instant::now() + self.registry.budget();
+      let wake = |ctx: &Ctx<'_>| {
+        if let Err(error) = timers::fire(ctx, run) {
+          error!(target: "script", run, %error, "its timers could not be started");
+        }
+        drain(ctx);
+      };
+      let turn = || self.snippets.enter(micros, false, Some(deadline), wake);
+      if let Err(error) = self.registry.meter().turn(&run_name(run), turn) {
+        no_turn(error);
+      }
+    }
+    // What a turn that was stopped at its budget left queued behind it.
+    let deadline = Instant::now() + self.registry.budget();
+    if let Err(error) = self.snippets.enter(micros, false, Some(deadline), drain) {
+      no_turn(error);
+    }
+  }
+
+  /// What the scripts cost: how long the turn of each took in every tick, and the commands it called; the same for
+  /// each run of code on request that is not over. Asking starts the measuring, which goes on while this is asked
+  /// and stops a few seconds after the last time.
+  ///
+  /// Of the measuring `series`, only what came after the tick `after` is told again; give zeros for all there is.
+  /// `detail` names the script or the run whose commands and memory are told too.
+  pub fn costs(&self, series: u64, after: u64, detail: Option<&str>, now: Instant) -> Costs {
+    let mut realms = self.registry.realms();
+    realms.sort_by(|a, b| a.name.cmp(&b.name));
+    let lasting = self.lasting();
+    let of_runs: Vec<String> = lasting.iter().map(|run| run_name(run.id)).collect();
+    let of_scripts = realms.iter().map(|realm| realm.name.as_str());
+    let names: Vec<&str> = of_scripts.chain(of_runs.iter().map(String::as_str)).collect();
+    let mut told = self.registry.meter().tell(series, after, &names, detail, now);
+    let mut runs = told.scripts.split_off(realms.len());
+    for (cost, realm) in told.scripts.iter_mut().zip(&realms) {
+      match realm.read(timers::count) {
+        Ok(timers) => cost.timers = timers,
+        Err(error) => error!(script = %realm.name, %error, "its timers could not be counted"),
+      }
+      if detail == Some(realm.name.as_str()) {
+        cost.memory = Some(realm.memory());
+      }
+    }
+    for (cost, run) in runs.iter_mut().zip(lasting) {
+      cost.timers = run.timers;
+      // The runs share an engine: its bytes are those of all of them.
+      if detail == Some(cost.name.as_str()) {
+        cost.memory = Some(self.snippets.memory());
+      }
+      cost.run = Some(Run {
+        id: run.id,
+        name: run.name,
+      });
+    }
+    Costs {
+      series: told.series,
+      budget: self.registry.budget(),
+      first_tick: told.first_tick,
+      frames: told.frames,
+      totals: told.totals,
+      scripts: told.scripts,
+      runs,
+    }
+  }
+}
+
+/// What the run `id` of code on request goes by among the costs, which no script can be named.
+fn run_name(id: u32) -> String {
+  format!("<run {id}>")
 }
 
 /// The name the engine of code run on request goes by, which no file can have.

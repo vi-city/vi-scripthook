@@ -316,7 +316,7 @@ impl State {
       reply.send(no_engine());
       return;
     };
-    match engine.eval(source, Instant::now()) {
+    match engine.eval(source, None, Instant::now()) {
       Ok(id) => self.evals.push((id, reply)),
       Err(error) => reply.send(Answer::Eval(Evaluation::Rejected {
         reason: error.to_string(),

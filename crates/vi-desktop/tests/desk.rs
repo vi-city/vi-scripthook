@@ -149,13 +149,13 @@ fn the_engine_reports_a_position_two_lines_below_the_codes_own() {
   let engine = Engine::new(Duration::from_millis(200)).expect("the engine starts");
   let now = Instant::now();
   let id = engine
-    .eval("const one = 1;\nconst two = 2;\nnull.missing;", now)
+    .eval("const one = 1;\nconst two = 2;\nnull.missing;", None, now)
     .expect("the code compiles");
   let thrown = engine.eval_result(id).expect("it has thrown").expect_err("it throws");
   assert_eq!(in_the_codes_own_lines(&thrown).1, Some(3), "{thrown}");
 
   let rejected = engine
-    .eval("const one = 1;\nconst two = ;", now)
+    .eval("const one = 1;\nconst two = ;", None, now)
     .expect_err("it does not compile");
   let (text, line) = in_the_codes_own_lines(&rejected.to_string());
   assert_eq!(line, Some(2), "{rejected}");
