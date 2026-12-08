@@ -39,3 +39,16 @@ pub fn set(dir: &Path, name: &str, off: bool) -> io::Result<()> {
   }
   fs::write(file, names.join("\n") + "\n")
 }
+
+/// The script `from` of `dir` is now named `to`, or is no script at all (`None`): deleted, or moved into a folder.
+/// Turned off, it stays so under its new name; the list keeps no name of a script that is not there.
+pub fn renamed(dir: &Path, from: &str, to: Option<&str>) -> io::Result<()> {
+  if !read(dir)?.iter().any(|listed| listed == from) {
+    return Ok(());
+  }
+  set(dir, from, false)?;
+  match to {
+    Some(to) => set(dir, to, true),
+    None => Ok(()),
+  }
+}

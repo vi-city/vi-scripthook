@@ -22,7 +22,7 @@ leads, not facts: `describe_native` gives the catalog's confidence in each. Desc
 - Handles go stale: the player's ped is replaced while a save loads. Ask the game for a handle again rather than \
 keeping one.
 - Code that never yields is stopped after 200 ms, and the game stutters meanwhile: `await wait(ms)` in loops. Code \
-that is waiting cannot be stopped short of `reload_scripts`.
+that is waiting is stopped with `stop_snippet` if it ran as a snippet, and otherwise only by `reload_scripts`.
 - This server never starts or closes the game and sends it no input. When the game is not running, say so to the \
 person.";
 
@@ -67,6 +67,44 @@ struct ReadLog {
   after: Option<u64>,
   #[schemars(description = "How many lines to show: 100 unless given, 1000 at most")]
   limit: Option<usize>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct TurnScript {
+  #[schemars(description = "The script, as `list_scripts` names it: `hello.js` for a file, `racing` for a folder")]
+  name: String,
+  #[schemars(description = "true turns it on, false turns it off")]
+  on: bool,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct ReloadScript {
+  #[schemars(description = "The script, as `list_scripts` names it: `hello.js` for a file, `racing` for a folder")]
+  name: String,
+}
+
+const SNIPPET_NAME: &str = "The snippet, by its path in the snippets folder with `/`: `heal.js`, `tests/water.js`";
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct Snippet {
+  #[schemars(description = SNIPPET_NAME)]
+  name: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct WriteSnippet {
+  #[schemars(description = SNIPPET_NAME)]
+  name: String,
+  #[schemars(description = "The code: the body of an async function, or a single expression, as `run_script` takes")]
+  source: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct RunSnippet {
+  #[schemars(description = SNIPPET_NAME)]
+  name: String,
+  #[schemars(description = "How long to wait for the code to finish, in milliseconds: 10000 unless given")]
+  timeout_ms: Option<u64>,
 }
 
 #[derive(Clone)]
@@ -138,6 +176,73 @@ impl Server {
   )]
   async fn reload_scripts(&self) -> Result<String, String> {
     self.in_game(Game::reload).await
+  }
+
+  #[tool(
+    description = "Every script of the game's scripts folder, and whether each is loaded, failed to load, or is \
+                   turned off.",
+    annotations(read_only_hint = true)
+  )]
+  async fn list_scripts(&self) -> Result<String, String> {
+    self.in_game(Game::scripts).await
+  }
+
+  #[tool(
+    description = "Turn a script off or on. Off, it is stopped now and not loaded at a start or reload until turned \
+                   on; on, it is loaded at once. The choice is kept in the scripts folder, as the desktop app keeps it."
+  )]
+  async fn turn_script(&self, Parameters(asked): Parameters<TurnScript>) -> Result<String, String> {
+    self.in_game(move |game| game.turn(&asked.name, asked.on)).await
+  }
+
+  #[tool(
+    description = "Stop one script and load it again from its files, after its files were changed. The other \
+                   scripts go on; to load every script again, use `reload_scripts`."
+  )]
+  async fn reload_script(&self, Parameters(asked): Parameters<ReloadScript>) -> Result<String, String> {
+    self.in_game(move |game| game.reload_script(&asked.name)).await
+  }
+
+  #[tool(
+    description = "Every snippet: the files of code run on request that the person keeps beside the game's \
+                   scripts folder, as the desktop app shows them, and which of them still run in the game.",
+    annotations(read_only_hint = true)
+  )]
+  async fn list_snippets(&self) -> Result<String, String> {
+    self.in_game(Game::snippets).await
+  }
+
+  #[tool(description = "The code of one snippet.", annotations(read_only_hint = true))]
+  async fn read_snippet(&self, Parameters(asked): Parameters<Snippet>) -> Result<String, String> {
+    self.in_game(move |game| game.read_snippet(&asked.name)).await
+  }
+
+  #[tool(
+    description = "Write a snippet, made if it is not there: it shows in the desktop app's snippets at once. What \
+                   was in it is gone."
+  )]
+  async fn write_snippet(&self, Parameters(asked): Parameters<WriteSnippet>) -> Result<String, String> {
+    self
+      .in_game(move |game| game.write_snippet(&asked.name, &asked.source))
+      .await
+  }
+
+  #[tool(
+    description = "Run a snippet as it is on disk, as `run_script` runs code: its value, and the log lines written \
+                   while it ran. A run that goes on (a timer, a tick) is stopped with `stop_snippet`."
+  )]
+  async fn run_snippet(&self, Parameters(asked): Parameters<RunSnippet>) -> Result<String, String> {
+    self
+      .in_game(move |game| game.run_snippet(&asked.name, asked.timeout_ms))
+      .await
+  }
+
+  #[tool(
+    description = "Stop every run of a snippet that goes on in the game: its waits, timers and ticks. Nothing it \
+                   did to the game is undone. The loaded scripts go on."
+  )]
+  async fn stop_snippet(&self, Parameters(asked): Parameters<Snippet>) -> Result<String, String> {
+    self.in_game(move |game| game.stop_snippet(&asked.name)).await
   }
 
   #[tool(

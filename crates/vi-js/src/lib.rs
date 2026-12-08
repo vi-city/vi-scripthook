@@ -26,7 +26,10 @@ use std::{
 use rquickjs::{Ctx, Exception, Value};
 use tracing::error;
 
-pub use crate::meter::{CommandCost, Costs, Run, ScriptCost, Timers};
+pub use crate::{
+  meter::{CommandCost, Costs, Run, ScriptCost, Timers},
+  scripts::script_names,
+};
 use crate::{
   modules::Modules,
   realm::Realm,

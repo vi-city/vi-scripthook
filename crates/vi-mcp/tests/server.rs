@@ -63,20 +63,29 @@ impl Drop for Session {
 }
 
 #[test]
-fn the_server_offers_its_six_tools() {
+fn the_server_offers_its_fourteen_tools() {
   let mut session = Session::start();
   let tools = session.ask(2, "tools/list", "{}");
-  for tool in [
+  let names = [
     "search_natives",
     "describe_native",
     "game_status",
     "run_script",
     "reload_scripts",
+    "list_scripts",
+    "turn_script",
+    "reload_script",
+    "list_snippets",
+    "read_snippet",
+    "write_snippet",
+    "run_snippet",
+    "stop_snippet",
     "read_log",
-  ] {
+  ];
+  for tool in names {
     assert!(tools.contains(&format!(r#"{{"name":"{tool}""#)), "{tool} in {tools}");
   }
-  assert_eq!(tools.matches(r#"{"name":""#).count(), 6, "{tools}");
+  assert_eq!(tools.matches(r#"{"name":""#).count(), names.len(), "{tools}");
 }
 
 #[test]

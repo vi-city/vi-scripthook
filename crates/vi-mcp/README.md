@@ -55,6 +55,14 @@ With the game, over the link:
 | `game_status`     |                                    | Whether the game is there and running scripts, the build, the last frame ticked, the scripts loaded. |
 | `run_script`      | `source`, `timeout_ms?`            | The value or the thrown error, and the log lines written while it ran. |
 | `reload_scripts`  |                                    | The scripts that loaded.                                        |
+| `list_scripts`    |                                    | Each script of the scripts folder: loaded, failed to load, or turned off. |
+| `turn_script`     | `name`, `on`                       | Turns a script off (stopped now, not loaded until turned on) or on (loaded now), kept in `scripts\.turned-off` as the desktop app keeps it. |
+| `reload_script`   | `name`                             | One script stopped and loaded again from its files; the others go on. |
+| `list_snippets`   |                                    | The snippets beside the scripts folder (`mods\snippets\`), and those still running. |
+| `read_snippet`    | `name`                             | A snippet's code.                                               |
+| `write_snippet`   | `name`, `source`                   | Writes a snippet, made if it is not there.                      |
+| `run_snippet`     | `name`, `timeout_ms?`              | As `run_script`, with the snippet's code, and the run named after it. |
+| `stop_snippet`    | `name`                             | Every run of the snippet still going on, stopped.               |
 | `read_log`        | `after?`, `limit?`                 | The latest log lines, or those after a line number, and the number to ask from next. |
 
 `run_script` takes the body of an async function, or one expression, and runs it beside the loaded scripts
@@ -64,8 +72,9 @@ its result then goes to the log.
 A tool that fails says why in a sentence: the game is not running or the scripthook is not loaded in it, the game is
 not running scripts now, the code does not compile, the code threw.
 
-There are no tools for the files of `scripts\` (an agent in this repository has file tools, and `reload_scripts`
-covers the rest), no read-only mode, no resources or prompts, and no way in from another machine.
+A snippet is named by its path in the snippets folder with `/`, ending in `.js`; a name that leads out of the folder
+is refused. There are no tools that write the files of `scripts\` (an agent in this repository has file tools, and
+`reload_script` loads what it wrote), no read-only mode, no resources or prompts, and no way in from another machine.
 
 ## What an agent is told
 

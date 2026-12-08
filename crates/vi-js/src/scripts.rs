@@ -41,38 +41,50 @@ impl Entry {
   }
 }
 
-/// The scripts of `dir`, in name order, but for those turned off.
-pub fn entries(dir: &Path) -> io::Result<Vec<Entry>> {
-  let off = turned_off::read(dir)?;
-  let mut found = Vec::new();
+/// The names of the scripts of `dir`, turned off or not, in name order: each `.js` file, and each folder with a
+/// `main.js` in it.
+pub fn script_names(dir: &Path) -> io::Result<Vec<String>> {
+  let mut names = Vec::new();
   for item in fs::read_dir(dir)? {
     let item = item?;
     let name = item.file_name().to_string_lossy().into_owned();
-    let path = item.path();
-    if off.contains(&name) {
-      continue;
+    let script = if item.file_type()?.is_dir() {
+      item.path().join(MAIN).is_file()
+    } else {
+      name.ends_with(".js")
+    };
+    if script {
+      names.push(name);
     }
-    if item.file_type()?.is_dir() {
-      let main = path.join(MAIN);
-      if main.is_file() {
-        found.push(Entry {
-          module: format!("{name}/{MAIN}"),
-          source: fs::read_to_string(&main)?,
-          folder: Some((format!("{name}/"), path)),
+  }
+  names.sort();
+  Ok(names)
+}
+
+/// The scripts of `dir`, in name order, but for those turned off.
+pub fn entries(dir: &Path) -> io::Result<Vec<Entry>> {
+  let off = turned_off::read(dir)?;
+  script_names(dir)?
+    .into_iter()
+    .filter(|name| !off.contains(name))
+    .map(|name| {
+      let path = dir.join(&name);
+      if !path.is_dir() {
+        return Ok(Entry {
+          module: name.clone(),
+          source: fs::read_to_string(&path)?,
+          folder: None,
           name,
         });
       }
-    } else if name.ends_with(".js") {
-      found.push(Entry {
-        module: name.clone(),
-        source: fs::read_to_string(&path)?,
-        folder: None,
+      Ok(Entry {
+        module: format!("{name}/{MAIN}"),
+        source: fs::read_to_string(path.join(MAIN))?,
+        folder: Some((format!("{name}/"), path)),
         name,
-      });
-    }
-  }
-  found.sort_by(|a, b| a.name.cmp(&b.name));
-  Ok(found)
+      })
+    })
+    .collect()
 }
 
 pub struct Registry {

@@ -1,8 +1,9 @@
 //! The running game, through the scripthook's pipe. Every answer is text for an agent to read, and every failure a
 //! sentence that says what the person has to do.
 
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
+use vi_js::turned_off;
 use vi_link::{Client, Evaluation, Level, LinkError, LogLine, Output};
 
 const DEFAULT_TIMEOUT_MS: u64 = 10_000;
@@ -13,7 +14,7 @@ const MOST_LINES: usize = 1000;
 const STALLED_MS: u64 = 2000;
 
 pub struct Game {
-  client: Client,
+  pub(crate) client: Client,
 }
 
 impl Game {
@@ -52,12 +53,17 @@ impl Game {
 
   /// Runs `source` and gives its value with the log lines written meanwhile. `Err` when it threw or did not run.
   pub fn run(&self, source: &str, timeout_ms: Option<u64>) -> Result<String, String> {
+    self.run_named(source, None, timeout_ms)
+  }
+
+  /// As `run`, the run called `name` while it lasts: what `stop_snippet` finds it by.
+  pub(crate) fn run_named(&self, source: &str, name: Option<&str>, timeout_ms: Option<u64>) -> Result<String, String> {
     let timeout_ms = timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS).min(LONGEST_TIMEOUT_MS);
     // No line has this number, so the answer is only where the log ends now.
     let mark = self.client.output(u64::MAX).map_err(sentence)?.last;
     let evaluation = self
       .client
-      .eval(source, None, Duration::from_millis(timeout_ms))
+      .eval(source, name, Duration::from_millis(timeout_ms))
       .map_err(sentence)?;
     let logged = match self.client.output(mark) {
       Ok(output) if output.lines.is_empty() => "\n\nNothing was logged while it ran.".to_owned(),
@@ -68,10 +74,16 @@ impl Game {
       Evaluation::Returned { value } => Ok(format!("Returned:\n{value}{logged}")),
       Evaluation::Threw { error } => Err(format!("Threw:\n{error}{logged}")),
       Evaluation::Rejected { reason } => Err(format!("The code does not compile, so nothing ran: {reason}")),
-      Evaluation::Running => Ok(format!(
-        "Still running after {timeout_ms} ms. It goes on in the game, and its result will be in the log \
-         (`read_log`). Code that is waiting cannot be stopped short of `reload_scripts`.{logged}"
-      )),
+      Evaluation::Running => {
+        let stop = match name {
+          Some(name) => format!("`stop_snippet` with {name} stops it"),
+          None => "code that is waiting cannot be stopped short of `reload_scripts`".to_owned(),
+        };
+        Ok(format!(
+          "Still running after {timeout_ms} ms. It goes on in the game, and its result will be in the log \
+           (`read_log`); {stop}.{logged}"
+        ))
+      }
       Evaluation::Stopped => Err(format!(
         "It was stopped before it finished: by a reload of the scripts, or from the desktop app.{logged}"
       )),
@@ -89,6 +101,74 @@ impl Game {
         scripts.len(),
         scripts.join(", ")
       ),
+    })
+  }
+
+  /// Each script of the game's folder, and whether it is loaded, failed to load, or is turned off.
+  pub fn scripts(&self) -> Result<String, String> {
+    let status = self.client.status().map_err(sentence)?;
+    let dir = Path::new(&status.scripts_dir);
+    let (names, off) = folder(dir)?;
+    if names.is_empty() {
+      return Ok(format!("The scripts folder {} has no script.", status.scripts_dir));
+    }
+    let rows: Vec<String> = names
+      .iter()
+      .map(|name| {
+        let state = if off.contains(name) {
+          "turned off"
+        } else if status.scripts.contains(name) {
+          "loaded"
+        } else {
+          "not loaded: it failed, and the log says why"
+        };
+        format!("{name}: {state}")
+      })
+      .collect();
+    Ok(format!("The scripts of {}:\n{}", status.scripts_dir, rows.join("\n")))
+  }
+
+  /// Turns the script `name` off or on: at once in the game, and at every start and reload until changed.
+  pub fn turn(&self, name: &str, on: bool) -> Result<String, String> {
+    let status = self.client.status().map_err(sentence)?;
+    let dir = Path::new(&status.scripts_dir);
+    let (names, _) = folder(dir)?;
+    if !names.iter().any(|script| script == name) {
+      return Err(no_script(name, &names));
+    }
+    turned_off::set(dir, name, !on)
+      .map_err(|error| format!("The list of scripts turned off was not written: {error}."))?;
+    if !on {
+      self.client.unload(name).map_err(sentence)?;
+      return Ok(format!(
+        "{name} is turned off: stopped now, and not loaded until it is turned on."
+      ));
+    }
+    let loaded = self.client.reload_script(name).map_err(sentence)?;
+    Ok(if loaded.iter().any(|script| script == name) {
+      format!("{name} is turned on and loaded.")
+    } else {
+      format!("{name} is turned on, but it did not load: the log says why (`read_log`).")
+    })
+  }
+
+  /// Loads the script `name` again from its files; the others go on.
+  pub fn reload_script(&self, name: &str) -> Result<String, String> {
+    let status = self.client.status().map_err(sentence)?;
+    let (names, off) = folder(Path::new(&status.scripts_dir))?;
+    if !names.iter().any(|script| script == name) {
+      return Err(no_script(name, &names));
+    }
+    if off.iter().any(|script| script == name) {
+      return Err(format!(
+        "{name} is turned off, so it is not loaded. Turn it on with `turn_script`."
+      ));
+    }
+    let loaded = self.client.reload_script(name).map_err(sentence)?;
+    Ok(if loaded.iter().any(|script| script == name) {
+      format!("{name} was stopped and loaded again from its files. The other scripts went on.")
+    } else {
+      format!("{name} was stopped, but it did not load again: the log says why (`read_log`).")
     })
   }
 
@@ -123,6 +203,23 @@ impl Game {
   }
 }
 
+/// The scripts of the folder `dir`, and those of them turned off.
+fn folder(dir: &Path) -> Result<(Vec<String>, Vec<String>), String> {
+  let unreadable = |error| format!("The scripts folder {} could not be read: {error}.", dir.display());
+  Ok((
+    vi_js::script_names(dir).map_err(unreadable)?,
+    turned_off::read(dir).map_err(unreadable)?,
+  ))
+}
+
+fn no_script(name: &str, names: &[String]) -> String {
+  format!(
+    "There is no script {name}. A script is a .js file of the scripts folder, or a folder of it with a main.js, \
+     named as the file or the folder: {}.",
+    names.join(", ")
+  )
+}
+
 fn tail(output: &Output, limit: usize) -> &[LogLine] {
   &output.lines[output.lines.len().saturating_sub(limit)..]
 }
@@ -144,7 +241,7 @@ fn lines(lines: &[LogLine]) -> String {
   shown.join("\n")
 }
 
-fn sentence(error: LinkError) -> String {
+pub(crate) fn sentence(error: LinkError) -> String {
   match error {
     LinkError::NoServer => "The game is not running, or the scripthook is not loaded in it. The person has to start \
                             the game: this server never starts it."

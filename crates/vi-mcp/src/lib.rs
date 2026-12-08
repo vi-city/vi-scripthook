@@ -4,4 +4,5 @@
 pub mod game;
 pub mod http;
 pub mod natives;
+mod snippets;
 pub mod tools;
