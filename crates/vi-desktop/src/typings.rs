@@ -10,6 +10,28 @@ const GLOBALS: &str = "
  */
 declare function wait(ms: number): Promise<void>;
 
+/** Calls `callback` once, in the first frame at least `ms` later. Returns the number that stops it. */
+declare function setTimeout<A extends unknown[]>(callback: (...args: A) => void, ms?: number, ...args: A): number;
+
+/**
+ * Calls `callback` every `ms`, counted from the frame of the last call: at most once a frame, and a frame that
+ * comes late is not made up for. Returns the number that stops it.
+ */
+declare function setInterval<A extends unknown[]>(callback: (...args: A) => void, ms?: number, ...args: A): number;
+
+/**
+ * Calls `callback` once a frame, from the next one on. When it returns a promise, the next call waits for it. An
+ * error it throws ends it. Returns the number that stops it.
+ */
+declare function setTick(callback: () => void | Promise<void>): number;
+
+/** Stops what `setTimeout`, `setInterval` or `setTick` started. */
+declare function clearTimeout(id: number | undefined): void;
+/** Stops what `setTimeout`, `setInterval` or `setTick` started. */
+declare function clearInterval(id: number | undefined): void;
+/** Stops what `setTimeout`, `setInterval` or `setTick` started. */
+declare function clearTick(id: number | undefined): void;
+
 /** Written to `vi_scripthook.log`, and shown in the console. */
 declare const console: {
   log(...values: unknown[]): void;

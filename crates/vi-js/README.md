@@ -35,12 +35,26 @@ while (true) {
 | ---------- | -------------------------------------------------------------------------------------------------- |
 | `console`  | `log`, `info`, `warn` and `error`, written to `vi_scripthook.log`. Arguments are joined as strings. |
 | `wait(ms)` | A promise that resolves in the first tick at least `ms` later, and never in the same tick.         |
+| `setTimeout(fn, ms, ...args)` | Calls `fn` once, in the first tick at least `ms` later.                         |
+| `setInterval(fn, ms, ...args)` | Calls `fn` every `ms`, counted from the tick of the last call: at most once a tick, and a tick that comes late is not made up for. |
+| `setTick(fn)` | Calls `fn` once a tick, from the next one on. When `fn` returns a promise, as an `async` function does, the next call waits for it. |
+| `clearTimeout(id)`, `clearInterval(id)`, `clearTick(id)` | Stop what the number one of the three above returned. They are one function: any of them stops any of the three. |
 | `natives`  | The game's commands, each a function: `natives.getEntityCoords(ped, true)`.                 |
 
 `await wait(0)` yields until the next frame, which makes `while (true) { …; await wait(0); }` a loop that runs once
-a frame.
+a frame; `setTick(() => { … })` is the same loop with a way to stop it.
 
-There is nothing else: no `setTimeout`, and no `import` of one script by another.
+```js
+const each = setTick(() => {
+  if (natives.isEntityDead(natives.playerPedId())) clearTick(each);
+});
+```
+
+A timer's function runs in the tick, like everything else: no timer is finer than a frame. A function passed to
+`setTimeout` or `setInterval` that throws is logged, and the other timers go on. One passed to `setTick` that throws
+is logged and not called again, as a script that throws is ended.
+
+There is nothing else: no `import` of one script by another.
 
 ### Names
 
@@ -116,7 +130,7 @@ in a frame. The scripthook keeps the engine behind the lock of its tick.
 | `eval`    | Code run on request, written in JavaScript: started beside the scripts, its value kept as text until asked for. |
 | `declare` | How a command looks to a script, in TypeScript's notation: its name and its signature.               |
 | `console` | `console`, on `tracing` with the target `script`.                                                    |
-| `timers`  | `wait`, written in JavaScript: the waits are kept on the scripts' side, and told the time each tick. |
+| `timers`  | `wait`, the timeouts, the intervals and `setTick`, written in JavaScript: the timers are kept on the scripts' side, and told the time each tick. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
 | `marshal` | Script values to VM cells and back, by kind.                                                         |
 
@@ -131,8 +145,8 @@ where the catalog says `float` stays inside them.
 **Time is passed in.** `run` and `tick` take the time of the tick as an argument, and `wait` counts from it. The
 tests move time by hand.
 
-**A tick** resolves the waits that are due, then runs everything that this made ready, until nothing is. A wait asked
-for during the tick is never due in it, so a tick always ends.
+**A tick** resolves the waits that are due and queues the timers' functions that are, then runs everything that this
+made ready, until nothing is. A wait or a timer asked for during the tick is never due in it, so a tick always ends.
 
 **A reload** is a new `Engine`. The scripthook drops the one it has, and with it every script, promise and wait, then
 makes another and runs the folder again. There is no reloading of one script: scripts share `globalThis`, and a

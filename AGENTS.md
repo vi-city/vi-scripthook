@@ -39,11 +39,11 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   what they need at run time: the handle types (`handles`), the VM string (`text`) and the invoker a host sets
   (`invoker`). The wrappers are the files of `generated/`, written by `cargo xtask natives`, whose `mod.rs` also
   lists every command's signature as data (`signature`).
-- `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` (`timers`)
-  and `natives`, every wrapped command as a function (`bridge`), which passes script values as cells by the
-  signatures `vi-natives` carries as data (`marshal`). It also runs code on request and gives its value back as text
-  (`eval`), and says how a command looks to a script, in TypeScript's notation (`declare`). It knows nothing of
-  Windows or the process, and its tests run scripts against a stand-in for the game.
+- `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` and the
+  timers (`timers`) and `natives`, every wrapped command as a function (`bridge`), which passes script values as
+  cells by the signatures `vi-natives` carries as data (`marshal`). It also runs code on request and gives its value
+  back as text (`eval`), and says how a command looks to a script, in TypeScript's notation (`declare`). It knows
+  nothing of Windows or the process, and its tests run scripts against a stand-in for the game.
 - `crates/vi-link` (`vi-link`): the link between the scripthook in the game and the programs that drive it — the
   requests and answers (`message`: status, eval, reload, output) and the named pipe `\\.\pipe\vi-scripthook` they
   cross as one line of JSON each way per connection (`pipe`: `Server`, `Client`). The pipe is open to its owner's

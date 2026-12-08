@@ -30,9 +30,9 @@ const RUN_SCRIPT: &str = "\
 Run JavaScript in the running game and get its value, with the log lines written while it ran. `source` is the body \
 of an async function (`const ped = natives.playerPedId(); return natives.getEntityCoords(ped, true);`) or a single \
 expression (`natives.getClockHours()`). It sees `natives` (every command as a function, see `search_natives`), \
-`wait(ms)` (a promise; `await wait(0)` yields to the next frame), `console` (written to the log) and the \
-`globalThis` it shares with the loaded scripts. This changes the person's game: ask before anything that moves, \
-spawns, deletes or saves.";
+`wait(ms)` (a promise; `await wait(0)` yields to the next frame), `setTimeout`, `setInterval` and `setTick` with \
+their `clear` functions, `console` (written to the log) and the `globalThis` it shares with the loaded scripts. \
+This changes the person's game: ask before anything that moves, spawns, deletes or saves.";
 
 #[derive(Deserialize, schemars::JsonSchema)]
 struct SearchNatives {

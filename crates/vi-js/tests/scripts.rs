@@ -211,16 +211,140 @@ fn a_script_that_never_yields_is_stopped_and_the_others_go_on() {
 }
 
 #[test]
-fn scripts_are_modules_with_scopes_of_their_own_and_no_imports_or_timers() {
+fn scripts_are_modules_with_scopes_of_their_own_and_no_imports() {
   let engine = engine(&[]);
   let now = Instant::now();
   engine
     .run("first.js", "const mine = 1; globalThis.shared = 5;", now)
     .expect("the script loads");
-  let script = "natives.setClockTime(typeof mine === 'undefined' ? 1 : 0, shared, typeof setTimeout === 'undefined' ? 1 : 0, false);";
+  let script = "natives.setClockTime(typeof mine === 'undefined' ? 1 : 0, shared, 0, false);";
   engine.run("second.js", script, now).expect("the script loads");
-  assert_eq!(shown(), [[1, 5, 1, 0]]);
+  assert_eq!(shown(), [[1, 5, 0, 0]]);
   assert!(engine.run("import.js", "import other from './first.js';", now).is_err());
+}
+
+/// The ticks at these milliseconds after `start`, and what the scripts showed in each.
+fn ticks(engine: &Engine, start: Instant, at: &[u64]) -> Vec<Vec<Vec<u64>>> {
+  at.iter()
+    .map(|&ms| {
+      engine.tick(start + Duration::from_millis(ms));
+      shown()
+    })
+    .collect()
+}
+
+#[test]
+fn a_timeout_calls_once_with_its_arguments_unless_it_is_cleared() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  let script = r#"
+    const show = (first, second) => natives.setClockTime(first, second, 0, false);
+    setTimeout(show, 100, 7, 8);
+    const never = setTimeout(show, 100, 9, 9);
+    clearTimeout(never);
+    natives.setClockTime(typeof never === "number" ? 1 : 0, 0, 0, false);
+  "#;
+  engine.run("timeout.js", script, start).expect("the script loads");
+  assert_eq!(shown(), [[1, 0, 0, 0]]);
+  let none: Vec<Vec<u64>> = Vec::new();
+  assert_eq!(
+    ticks(&engine, start, &[50, 150, 300]),
+    [none.clone(), vec![vec![7, 8, 0, 0]], none]
+  );
+}
+
+#[test]
+fn an_interval_calls_each_period_without_making_up_for_late_ticks_until_it_is_cleared() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  let script = r#"
+    let calls = 0;
+    const every = setInterval(() => {
+      natives.setClockTime(++calls, 0, 0, false);
+      if (calls === 3) clearInterval(every);
+    }, 100);
+  "#;
+  engine.run("interval.js", script, start).expect("the script loads");
+  let once = |call: u64| vec![vec![call, 0, 0, 0]];
+  // The tick at 1000 comes nine periods late and is one call; the next is due a period after it.
+  assert_eq!(
+    ticks(&engine, start, &[50, 100, 150, 1000, 1050, 1100, 1300]),
+    [vec![], once(1), vec![], once(2), vec![], once(3), vec![]]
+  );
+}
+
+#[test]
+fn a_timer_may_be_stopped_by_another_that_is_due_in_the_same_tick() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  let script = r#"
+    let second;
+    setTimeout(() => { clearTimeout(second); natives.setClockTime(1, 0, 0, false); }, 10);
+    second = setTimeout(() => natives.setClockTime(2, 0, 0, false), 10);
+  "#;
+  engine.run("stop.js", script, start).expect("the script loads");
+  assert_eq!(ticks(&engine, start, &[20, 40]), [vec![vec![1, 0, 0, 0]], vec![]]);
+}
+
+#[test]
+fn a_callback_that_throws_or_is_no_function_harms_no_other_timer() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  let script = r#"
+    setTimeout(() => { throw new Error("boom"); }, 10);
+    setTimeout(() => natives.setClockTime(1, 0, 0, false), 10);
+    let refused = 0;
+    for (const set of [setTimeout, setInterval, setTick]) {
+      try { set("natives.setClockTime(9, 9, 9, false)", 10); } catch (error) { if (error instanceof TypeError) refused++; }
+    }
+    natives.setClockTime(refused, 0, 0, false);
+    await wait(10);
+    natives.setClockTime(2, 0, 0, false);
+  "#;
+  engine.run("throws.js", script, start).expect("the script loads");
+  assert_eq!(shown(), [[3, 0, 0, 0]]);
+  assert_eq!(
+    ticks(&engine, start, &[20, 40]),
+    [vec![vec![1, 0, 0, 0], vec![2, 0, 0, 0]], vec![]]
+  );
+}
+
+#[test]
+fn a_tick_function_is_called_once_a_tick_and_waits_for_what_it_returns() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  let script = r#"
+    let calls = 0;
+    const each = setTick(() => {
+      natives.setClockTime(++calls, 0, 0, false);
+      if (calls === 2) clearTick(each);
+    });
+    let slow = 0;
+    setTick(async () => {
+      natives.setClockTime(0, ++slow, 0, false);
+      await wait(25);
+    });
+  "#;
+  engine.run("tick.js", script, start).expect("the script loads");
+  assert_eq!(shown(), Vec::<Vec<u64>>::new(), "the first call is in the next tick");
+  let (fast, slow) = (|call: u64| vec![call, 0, 0, 0], |call: u64| vec![0, call, 0, 0]);
+  assert_eq!(
+    ticks(&engine, start, &[10, 20, 30, 40, 50]),
+    [vec![fast(1), slow(1)], vec![fast(2)], vec![], vec![], vec![slow(2)]]
+  );
+}
+
+#[test]
+fn a_tick_function_that_throws_is_not_called_again() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  let script =
+    "let calls = 0; setTick(() => { natives.setClockTime(++calls, 0, 0, false); throw new Error('boom'); });";
+  engine.run("tick.js", script, start).expect("the script loads");
+  assert_eq!(
+    ticks(&engine, start, &[10, 20, 30]),
+    [vec![vec![1, 0, 0, 0]], vec![], vec![]]
+  );
 }
 
 /// The scripts of `examples/` are what a person copies first: each must load and, given frames, run to its end.
