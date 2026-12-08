@@ -1,4 +1,11 @@
-use std::{collections::VecDeque, fmt, fs::File, io, path::Path, sync::Arc};
+use std::{
+  collections::VecDeque,
+  fmt,
+  fs::{self, File},
+  io,
+  path::Path,
+  sync::Arc,
+};
 
 use parking_lot::Mutex;
 use tracing::{
@@ -13,6 +20,8 @@ use tracing_subscriber::{
 };
 use vi_link::{LogLine, Output};
 
+use crate::config;
+
 /// The link serves the log from memory: this many of its latest lines.
 const KEPT_LINES: usize = 4096;
 
@@ -26,19 +35,32 @@ static RECENT: Mutex<Recent> = Mutex::new(Recent {
   last: 0,
 });
 
-pub fn init(path: &Path) -> io::Result<()> {
+pub fn init(path: &Path, level: config::Level) -> io::Result<()> {
   // An event is one unbuffered write to the file, so its line is on disk before whatever it describes goes wrong,
   // and lines of different threads do not mix.
+  if let Some(dir) = path.parent() {
+    fs::create_dir_all(dir)?;
+  }
   let file = Arc::new(File::create(path)?);
   let to_file = tracing_subscriber::fmt::layer()
     .with_writer(file)
     .with_ansi(false)
     .with_timer(time::uptime());
   let subscriber = tracing_subscriber::registry()
-    .with(LevelFilter::INFO)
+    .with(filter(level))
     .with(to_file)
     .with(KeepRecent);
   tracing::subscriber::set_global_default(subscriber).map_err(io::Error::other)
+}
+
+fn filter(level: config::Level) -> LevelFilter {
+  match level {
+    config::Level::Error => LevelFilter::ERROR,
+    config::Level::Warn => LevelFilter::WARN,
+    config::Level::Info => LevelFilter::INFO,
+    config::Level::Debug => LevelFilter::DEBUG,
+    config::Level::Trace => LevelFilter::TRACE,
+  }
 }
 
 /// The kept lines numbered above `after`.

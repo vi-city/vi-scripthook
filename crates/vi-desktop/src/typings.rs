@@ -35,6 +35,39 @@ declare function clearInterval(id: number | undefined): void;
 /** Stops what `setTimeout`, `setInterval` or `setTick` started. */
 declare function clearTick(id: number | undefined): void;
 
+/**
+ * The keyboard and the mouse's buttons, while the game's window is in front. What is asked is answered for the
+ * frame: every script sees the same in it.
+ *
+ * A key is named as on it: `F6`, `A`, `7`, `Space`, `Enter`, `Shift`, `Ctrl`, `Alt` (and `LShift`, `RCtrl`…), `Up`,
+ * `Down`, `Left`, `Right`, `Escape`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`,
+ * `CapsLock`, `Num0` to `Num9`, `NumAdd`, `Minus`, `Comma`…; a mouse button `Mouse1` (left), `Mouse2` (right),
+ * `Mouse3` (the wheel), `Mouse4` and `Mouse5`. A name that is neither throws.
+ */
+declare const keys: {
+  /** Whether the key or button is held as the frame begins. False while another program is in front. */
+  isDown(name: string): boolean;
+  /** Whether it went down since the frame before: once for a press, however long it is held, however short. */
+  pressed(name: string): boolean;
+  /** Whether it came up since the frame before. */
+  released(name: string): boolean;
+  /** The characters typed since the frame before, as the keyboard's layout has them. Enter and the like are keys. */
+  typed(): string;
+};
+
+/** The mouse, while the game's window is in front. Its buttons are with `keys`. */
+declare const mouse: {
+  /** The notches the wheel turned since the frame before: away from the person above zero. */
+  wheel(): number;
+  /** How far the mouse moved since the frame before, in its own counts: right and down above zero. */
+  moved(): { x: number; y: number };
+  /**
+   * Where the pointer is in the game's window, in pixels from its top left; `null` when another program is in
+   * front. The game keeps the pointer in the middle while it is played: `moved` is what a camera follows.
+   */
+  position(): { x: number; y: number } | null;
+};
+
 /** Written to `vi_scripthook.log`, and shown in the console. */
 declare const console: {
   log(...values: unknown[]): void;

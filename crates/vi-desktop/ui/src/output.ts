@@ -8,7 +8,7 @@ const OUTCOMES: Record<Outcome, (run: Run) => [Mark, string]> = {
   returned: (run) => ["ok", `returned · ${run.ms} ms`],
   threw: (run) => ["bad", `threw · ${run.ms} ms`],
   rejected: () => ["bad", "does not compile"],
-  running: (run) => ["wait", `still running after ${run.ms} ms: it goes on in the game, and writes to the log`],
+  running: (run) => ["wait", `still running after ${run.ms} ms: it goes on in the game, and what it comes to shows here`],
   stopped: () => ["wait", "stopped by a reload"],
   not_ticking: (run) => ["wait", `not started: ${run.text}`],
   no_game: (run) => ["bad", `not started: ${run.text}`],

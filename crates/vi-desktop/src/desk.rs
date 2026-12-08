@@ -1,17 +1,15 @@
 //! Everything the window asks for, with no window in it: the game through the link, and the folders on disk.
 
-use std::{
-  fmt, fs, io,
-  path::{Path, PathBuf},
-  time::Duration,
-};
+use std::{fmt, path::PathBuf, time::Duration};
 
 use parking_lot::Mutex;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use vi_link::LinkError;
 
+pub use crate::places::{Place, PlaceInfo};
 use crate::{
   game::{Game, GameState, Lasting, Log, Run},
+  places::Places,
   resources::{History, Monitor},
   snippets::{SnippetError, Snippets},
 };
@@ -21,24 +19,6 @@ pub struct Desk {
   settings_file: PathBuf,
   places: Mutex<Places>,
   costs: Mutex<History>,
-}
-
-/// One of the two folders of `.js` files the app edits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Place {
-  /// What is run on request, once.
-  Snippets,
-  /// What the game loads at start and on a reload.
-  Scripts,
-}
-
-/// Where the two folders are, as the game last said. Kept between runs of the app, so that both can be edited
-/// without the game.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Places {
-  snippets_dir: Option<PathBuf>,
-  scripts_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -80,6 +60,9 @@ impl fmt::Display for DeskError {
         f.write_str("the snippets folder is found once the game has been running")
       }
       DeskError::NoFolder(Place::Scripts) => f.write_str("the scripts folder is found once the game has been running"),
+      DeskError::NoFolder(Place::More(_)) => {
+        f.write_str("the scripthook no longer takes scripts from this folder: its settings have changed")
+      }
       DeskError::Snippet(error) => error.fmt(f),
       DeskError::Link(error) => error.fmt(f),
     }
@@ -97,7 +80,7 @@ impl From<SnippetError> for DeskError {
 impl Desk {
   /// `settings_file` need not exist.
   pub fn new(pipe: &str, settings_file: PathBuf) -> Self {
-    let places = read_places(&settings_file);
+    let places = Places::read(&settings_file);
     Self {
       game: Game::new(pipe),
       settings_file,
@@ -108,8 +91,8 @@ impl Desk {
 
   pub fn state(&self) -> GameState {
     let state = self.game.state();
-    if let GameState::Present { scripts_dir, .. } = &state {
-      self.note_scripts_folder(PathBuf::from(scripts_dir));
+    if let GameState::Present { folders, off_dir, .. } = &state {
+      self.note_folders(Places::found(folders, off_dir));
     }
     state
   }
@@ -143,6 +126,11 @@ impl Desk {
     self.game.run(source, name, timeout)
   }
 
+  /// What a run `run` told as still running came to; still running while it is.
+  pub fn run_result(&self, run: u32) -> Run {
+    self.game.result(run)
+  }
+
   /// The code run on request that is not over. None while the game is not there, or not running scripts.
   pub fn runs(&self) -> Result<Vec<Lasting>, DeskError> {
     match self.game.runs() {
@@ -172,9 +160,10 @@ impl Desk {
       });
     };
     let (names, folders) = files.tree()?;
-    let off = match place {
-      Place::Scripts => vi_js::turned_off::read(files.dir()).map_err(SnippetError::Io)?,
-      Place::Snippets => Vec::new(),
+    let off = if place.of_scripts() {
+      vi_js::turned_off::read(&self.off_dir()?).map_err(SnippetError::Io)?
+    } else {
+      Vec::new()
     };
     Ok(Folder {
       names,
@@ -201,21 +190,20 @@ impl Desk {
   }
 
   /// A script turned off stays so under the name it is renamed to, and is no longer listed once it is no script: a
-  /// script is what is at the top of the scripts folder.
+  /// script is what is at the top of a folder of scripts.
   fn follow_turned_off(&self, place: Place, from: &str, to: Option<&str>) -> Result<(), DeskError> {
-    if place != Place::Scripts || from.contains('/') {
+    if !place.of_scripts() || from.contains('/') {
       return Ok(());
     }
     let to = to.filter(|to| !to.contains('/'));
-    vi_js::turned_off::renamed(self.files(place)?.dir(), from, to).map_err(SnippetError::Io)?;
+    vi_js::turned_off::renamed(&self.off_dir()?, from, to).map_err(SnippetError::Io)?;
     Ok(())
   }
 
   /// Turns the script `name` off or on: from now on, at every start and reload, until changed. With the game there
   /// it is also unloaded, or loaded, at once: the scripts loaded after it, `None` without the game.
   pub fn turn(&self, name: &str, on: bool) -> Result<Option<Vec<String>>, DeskError> {
-    let scripts = self.files(Place::Scripts)?;
-    vi_js::turned_off::set(scripts.dir(), name, !on).map_err(SnippetError::Io)?;
+    vi_js::turned_off::set(&self.off_dir()?, name, !on).map_err(SnippetError::Io)?;
     let now = if on {
       self.game.reload_script(name)
     } else {
@@ -255,24 +243,21 @@ impl Desk {
     self.follow_turned_off(place, name, None)
   }
 
+  /// Every place, with where it is once that is known: the snippets, and each folder of scripts.
+  pub fn places(&self) -> Vec<PlaceInfo> {
+    self.places.lock().all()
+  }
+
   /// The folders known so far, each with its place.
   pub fn dirs(&self) -> Vec<(Place, PathBuf)> {
-    let places = self.places.lock();
-    [
-      (Place::Snippets, places.snippets_dir.clone()),
-      (Place::Scripts, places.scripts_dir.clone()),
-    ]
-    .into_iter()
-    .filter_map(|(place, dir)| Some((place, dir?)))
-    .collect()
+    let known = self.places().into_iter();
+    known
+      .filter_map(|info| Some((info.place, PathBuf::from(info.dir?))))
+      .collect()
   }
 
   fn files(&self, place: Place) -> Result<Snippets, DeskError> {
-    let places = self.places.lock();
-    let dir = match place {
-      Place::Snippets => places.snippets_dir.clone(),
-      Place::Scripts => places.scripts_dir.clone(),
-    };
+    let dir = self.places.lock().dir(place);
     dir.map(Snippets::new).ok_or(DeskError::NoFolder(place))
   }
 
@@ -291,32 +276,18 @@ impl Desk {
     })
   }
 
-  /// The scripts folder is where the scripthook says, and the snippets folder beside it.
-  fn note_scripts_folder(&self, scripts: PathBuf) {
-    let found = Places {
-      snippets_dir: vi_link::snippets_dir(&scripts),
-      scripts_dir: Some(scripts),
-    };
+  /// Where the list of the scripts turned off is kept, known once the scripts folder is.
+  fn off_dir(&self) -> Result<PathBuf, DeskError> {
+    self.places.lock().off_dir().ok_or(DeskError::NoFolder(Place::Scripts))
+  }
+
+  /// The folders are where the scripthook says.
+  fn note_folders(&self, found: Places) {
     let mut places = self.places.lock();
     if *places != found {
       // Not kept if this fails: the folders are then found again the next time the game is seen.
-      let _ = write_places(&self.settings_file, &found);
+      let _ = found.write(&self.settings_file);
       *places = found;
     }
   }
-}
-
-fn read_places(file: &Path) -> Places {
-  // A missing or broken file is the same as none: the folders are found again from the game.
-  fs::read_to_string(file)
-    .ok()
-    .and_then(|text| serde_json::from_str(&text).ok())
-    .unwrap_or_default()
-}
-
-fn write_places(file: &Path, places: &Places) -> io::Result<()> {
-  if let Some(dir) = file.parent() {
-    fs::create_dir_all(dir)?;
-  }
-  fs::write(file, serde_json::to_string_pretty(places).map_err(io::Error::other)?)
 }

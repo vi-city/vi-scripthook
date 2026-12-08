@@ -10,6 +10,7 @@ use tracing::error;
 use crate::{
   bridge, console, eval,
   exchange::{self, Inside},
+  keys,
   modules::Modules,
   scripts::Registry,
   timers,
@@ -54,6 +55,7 @@ impl Realm {
       .with(|ctx| {
         console::install(&ctx, name)?;
         timers::install(&ctx)?;
+        keys::install(&ctx)?;
         if snippets {
           eval::install(&ctx)?;
         }

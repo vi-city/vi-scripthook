@@ -4,7 +4,7 @@ use std::{
   time::{Duration, Instant},
 };
 
-use vi_js::Engine;
+use vi_js::{Engine, Folder, Folders};
 
 /// A scripts folder of the test's own, with `files` in it: paths from the scripts folder, and their text.
 fn scripts(test: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -313,4 +313,102 @@ fn code_run_on_request_imports_scripts_as_a_script_does() {
   // The lines are kept: an error is on the line of the code as written.
   let thrown = run(&engine, "import { lap } from 'script:racing';\n\nnull.x;").expect_err("it throws");
   assert!(thrown.contains("<input>:5"), "{thrown}");
+}
+
+/// Two folders of scripts and one that is not there: `hud.js` is in both, and the second gives `noclip` and `hud`
+/// only.
+fn several(test: &str) -> Folders {
+  let mine = scripts(
+    &format!("{test}/mine"),
+    &[
+      ("hud.js", "export const from = () => 'mine';"),
+      (
+        "racing/main.js",
+        "import { from } from 'script:noclip'; export const flies = () => from();",
+      ),
+    ],
+  );
+  let theirs = scripts(
+    &format!("{test}/theirs"),
+    &[
+      ("hud.js", "export const from = () => 'theirs';"),
+      ("noclip/main.js", "export const from = () => 'theirs';"),
+      ("unwanted.js", "export const from = () => 'left out';"),
+      ("README.md", "a repository of scripts is a folder as it is"),
+    ],
+  );
+  let folder = |dir: PathBuf, only: Option<&[&str]>| Folder {
+    dir,
+    only: only.map(|names| names.iter().map(|name| (*name).to_owned()).collect()),
+  };
+  Folders {
+    folders: vec![
+      folder(mine.clone(), None),
+      folder(theirs, Some(&["noclip", "hud"])),
+      folder(mine.join("not-there"), None),
+    ],
+    off_dir: mine,
+  }
+}
+
+#[test]
+fn scripts_come_from_several_folders_and_a_name_is_the_first_folders() {
+  let folders = several("several");
+
+  let listing = folders.scripts();
+  let listed: Vec<(&str, bool)> = listing
+    .scripts
+    .iter()
+    .map(|script| (script.name.as_str(), script.shadowed_by.is_some()))
+    .collect();
+  assert_eq!(
+    listed,
+    [
+      ("hud.js", false),
+      ("racing", false),
+      ("hud.js", true),
+      ("noclip", false)
+    ],
+    "what `only` leaves out is not listed, and the second hud.js is the first one's shadow"
+  );
+  assert_eq!(
+    listing.unread.len(),
+    1,
+    "the folder that is not there, and the rest still listed"
+  );
+
+  let engine = Engine::new(Duration::from_millis(200)).expect("the engine starts");
+  let loaded = engine
+    .run_folders(&folders, Instant::now())
+    .expect("the list of scripts off is readable");
+  assert_eq!(loaded, ["hud.js", "noclip", "racing"]);
+  assert_eq!(
+    run(&engine, "return (await import('script:hud')).from();"),
+    Ok("\"mine\"".to_owned())
+  );
+  // A script of one folder imports a script of another, loaded before it though it is listed after.
+  assert_eq!(
+    run(&engine, "return (await import('script:racing')).flies();"),
+    Ok("\"theirs\"".to_owned())
+  );
+}
+
+#[test]
+fn one_list_turns_off_the_scripts_of_every_folder() {
+  let folders = several("several-off");
+  vi_js::turned_off::set(&folders.off_dir, "noclip", true).expect("the list can be written");
+  let engine = Engine::new(Duration::from_millis(200)).expect("the engine starts");
+
+  let loaded = engine.run_folders(&folders, Instant::now()).expect("readable");
+
+  assert_eq!(
+    loaded,
+    ["hud.js"],
+    "racing imports what is turned off, and does not load"
+  );
+  vi_js::turned_off::set(&folders.off_dir, "noclip", false).expect("the list can be written");
+  engine
+    .reload_script("noclip", Instant::now())
+    .expect("found in its folder");
+  assert_eq!(engine.loaded(), ["hud.js", "noclip"]);
 }

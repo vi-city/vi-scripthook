@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, Manager, async_runtime};
 use vi_link::PIPE;
 
 use crate::{
-  desk::{Desk, Folder, Installed, Place},
+  desk::{Desk, Folder, Installed, Place, PlaceInfo},
   game::{GameState, Lasting, Log, Run},
   resources::Monitor,
   typings,
@@ -55,6 +55,11 @@ async fn run(app: AppHandle, source: String, name: Option<String>, timeout_ms: u
 }
 
 #[tauri::command]
+async fn run_result(app: AppHandle, run: u32) -> Result<Run, String> {
+  off_the_window(app, move |desk| desk.run_result(run)).await
+}
+
+#[tauri::command]
 async fn runs(app: AppHandle) -> Result<Vec<Lasting>, String> {
   text(off_the_window(app, Desk::runs).await)
 }
@@ -67,6 +72,11 @@ async fn run_stop(app: AppHandle, run: u32) -> Result<bool, String> {
 #[tauri::command]
 async fn reload(app: AppHandle) -> Result<Vec<String>, String> {
   text(off_the_window(app, Desk::reload).await)
+}
+
+#[tauri::command]
+async fn places(app: AppHandle) -> Result<Vec<PlaceInfo>, String> {
+  off_the_window(app, Desk::places).await
 }
 
 #[tauri::command]
@@ -175,9 +185,11 @@ pub fn run_app() -> tauri::Result<()> {
       log,
       monitor,
       run,
+      run_result,
       runs,
       run_stop,
       reload,
+      places,
       folder,
       file_read,
       file_write,

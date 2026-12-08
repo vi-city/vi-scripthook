@@ -28,21 +28,23 @@ use minhook::{MH_STATUS, MinHook};
 use parking_lot::Mutex;
 use tracing::{error, info, warn};
 use vi_core::call::{CallContext, Handler};
-use vi_js::Engine;
+use vi_js::{Engine, Folders};
 use vi_link::{Answer, Evaluation};
 use vi_natives::misc;
 use vi_process::input;
 
 use crate::{
+  config,
+  controls::Controls,
   handlers::{self, RegisterError},
   link::{self, Inbox, Reply, Work},
 };
 
 const TICK_COMMAND: &str = "PLAYER_PED_ID";
 /// How long the scripts may run in one tick before the engine stops them. A frame is 16 to 33 ms.
-const SCRIPT_BUDGET: Duration = Duration::from_millis(200);
 /// Pressed in the game's window, it stops every script and loads the scripts folder again.
-const RELOAD_KEY: u16 = input::VK_F11;
+/// How many results of code whose request stopped waiting are kept for a `Result`.
+const LATE_KEPT: usize = 16;
 
 #[derive(Debug)]
 pub enum InstallError {
@@ -89,24 +91,38 @@ enum Original {
   Command(Handler),
 }
 
+/// What the scripts are run by, from the settings file.
+pub struct Settings {
+  /// The scripthook's folder, where its settings are: the folders of scripts are read from them again at every
+  /// reload.
+  pub home: PathBuf,
+  /// The folders of scripts as the settings had them at the start.
+  pub folders: Folders,
+  /// The key that reloads every script, if any.
+  pub reload_key: Option<u16>,
+  /// How long a script may run in one tick before the engine stops it: a script that never yields would otherwise
+  /// freeze the game.
+  pub budget: Duration,
+}
+
 struct Ticker {
   original: Original,
   /// The frame a thread has set out to tick, so that the others go on without taking the lock.
   claimed: AtomicI32,
-  scripts_dir: PathBuf,
+  settings: Settings,
   state: Mutex<State>,
 }
 
 static TICKER: OnceLock<Ticker> = OnceLock::new();
 
 /// Starts the tick in the game image at `base`, whose native handlers are `handlers` (RVA by hash), riding on
-/// `source`. The scripts of `scripts_dir` are loaded in the first tick, and the link's jobs are done in the ticks.
+/// `source`. The scripts of `settings` are loaded in the first tick, and the link's jobs are done in the ticks.
 /// Returns the address of the function it hooked.
 pub fn install(
   base: usize,
   handlers: &HashMap<u64, u32>,
   source: Source,
-  scripts_dir: PathBuf,
+  settings: Settings,
   inbox: Inbox,
 ) -> Result<usize, InstallError> {
   if TICKER.get().is_some() {
@@ -155,8 +171,8 @@ pub fn install(
   let ticker = Ticker {
     original,
     claimed: AtomicI32::new(i32::MIN),
-    scripts_dir,
-    state: Mutex::new(State::new(inbox)),
+    state: Mutex::new(State::new(inbox, settings.folders.clone())),
+    settings,
   };
   TICKER.set(ticker).map_err(|_| InstallError::AlreadyInstalled)?;
   // SAFETY: the hook was created above, and the ticker its detour uses is set.
@@ -202,7 +218,7 @@ impl Ticker {
       return;
     }
     // A panic must not unwind into the game, which called this through the hook.
-    if panic::catch_unwind(AssertUnwindSafe(|| state.advance(&self.scripts_dir))).is_err() {
+    if panic::catch_unwind(AssertUnwindSafe(|| state.advance(&self.settings))).is_err() {
       state.failed = true;
       error!("the tick panicked: it will not run again");
     }
@@ -222,11 +238,19 @@ struct State {
   inbox: Inbox,
   /// The code the link started that has not finished, by the engine's number for it.
   evals: Vec<(u32, Reply)>,
+  /// What code the link started came to after its request stopped waiting, until a `Result` asks for it; the
+  /// newest `LATE_KEPT`.
+  late: Vec<(u32, Evaluation)>,
+  /// The folders the scripts were last loaded from.
+  folders: Folders,
+  /// The keyboard and the mouse, as the scripts are told of them each tick.
+  controls: Controls,
 }
 
 impl State {
-  fn new(inbox: Inbox) -> Self {
+  fn new(inbox: Inbox, folders: Folders) -> Self {
     Self {
+      folders,
       failed: false,
       frame: None,
       started: false,
@@ -235,12 +259,14 @@ impl State {
       reload_key_down: false,
       inbox,
       evals: Vec::new(),
+      late: Vec::new(),
+      controls: Controls::default(),
     }
   }
 
   /// The game runs its scripts on several threads, and the first call of a command in a frame comes from any of
   /// them. The tick is whichever comes first.
-  fn advance(&mut self, scripts_dir: &Path) {
+  fn advance(&mut self, settings: &Settings) {
     // SAFETY: this is a thread of the game running a script: it has just called a command.
     let frame = unsafe { misc::get_frame_count() };
     if self.frame == Some(frame) {
@@ -248,37 +274,50 @@ impl State {
     }
     self.frame = Some(frame);
     self.note_thread(frame);
+    let now = Instant::now();
+    vi_js::keys::set_frame(self.controls.frame(now));
     if !self.started {
       self.started = true;
-      self.restart_scripts(scripts_dir);
-    } else if self.reload_pressed() {
+      self.restart_scripts(settings);
+    } else if self.reload_pressed(settings.reload_key) {
       info!("reloading the scripts");
-      self.restart_scripts(scripts_dir);
+      self.restart_scripts(settings);
     } else if let Some(engine) = &self.engine {
-      engine.tick(Instant::now());
+      engine.tick(now);
     }
     self.inbox.note_tick(frame);
-    self.do_jobs(scripts_dir);
+    self.do_jobs(settings);
     self.finish_evals();
   }
 
   /// The engine that goes takes every script with it: what they held, and what they were waiting for.
-  fn restart_scripts(&mut self, scripts_dir: &Path) -> Vec<String> {
-    for (_, reply) in self.evals.drain(..) {
-      reply.send(Answer::Eval(Evaluation::Stopped));
+  fn restart_scripts(&mut self, settings: &Settings) -> Vec<String> {
+    for (id, reply) in std::mem::take(&mut self.evals) {
+      self.tell(id, reply, Evaluation::Stopped);
     }
-    let (engine, loaded) = start_scripts(scripts_dir);
+    self.read_folders(&settings.home);
+    let (engine, loaded) = start_scripts(settings.budget, &self.folders);
     self.engine = engine;
     self.inbox.note_scripts(&loaded);
     loaded
   }
 
-  fn do_jobs(&mut self, scripts_dir: &Path) {
+  /// Takes the folders of scripts from the settings as they are now, so that one added there is loaded by a reload,
+  /// with the game running. Settings that are wrong leave the folders of before.
+  fn read_folders(&mut self, home: &Path) {
+    match config::load(home) {
+      config::Loaded::Read(config) | config::Loaded::Written(config) => self.folders = config.folders(home),
+      config::Loaded::Defaults(error) => error!(%error, "the folders of scripts stay as they were"),
+    }
+    self.inbox.note_folders(&self.folders);
+  }
+
+  fn do_jobs(&mut self, settings: &Settings) {
     while let Some((work, reply)) = self.inbox.next_job() {
       match work {
         Work::Reload => {
           info!("reloading the scripts, asked over the link");
-          let scripts = self.restart_scripts(scripts_dir);
+          let scripts = self.restart_scripts(settings);
           reply.send(match self.engine {
             Some(_) => Answer::Reload { scripts },
             None => no_engine(),
@@ -286,6 +325,7 @@ impl State {
         }
         Work::Eval { source, name } => self.start_eval(&source, name.as_deref(), reply),
         Work::Stop(run) => self.stop_run(run, reply),
+        Work::Result(run) => reply.send(self.result_of(run)),
         Work::Runs => reply.send(match &self.engine {
           Some(engine) => link::runs(engine.runs()),
           None => no_engine(),
@@ -329,7 +369,7 @@ impl State {
     let stopped = engine.stop_run(run);
     if let Some(at) = self.evals.iter().position(|(id, _)| *id == run) {
       let (_, waiting) = self.evals.swap_remove(at);
-      waiting.send(Answer::Eval(Evaluation::Stopped));
+      self.tell(run, waiting, Evaluation::Stopped);
     }
     info!(run, stopped, "stopping code run on request, asked over the link");
     reply.send(Answer::Stop { stopped });
@@ -341,7 +381,10 @@ impl State {
       return;
     };
     match engine.eval(source, name, Instant::now()) {
-      Ok(id) => self.evals.push((id, reply)),
+      Ok(id) => {
+        reply.started(id);
+        self.evals.push((id, reply));
+      }
       Err(error) => reply.send(Answer::Eval(Evaluation::Rejected {
         reason: error.to_string(),
       })),
@@ -351,14 +394,46 @@ impl State {
   fn finish_evals(&mut self) {
     let Some(engine) = &self.engine else { return };
     let mut running = Vec::new();
+    let mut finished = Vec::new();
     for (id, reply) in self.evals.drain(..) {
       match engine.eval_result(id) {
-        Some(Ok(value)) => reply.send(Answer::Eval(Evaluation::Returned { value })),
-        Some(Err(error)) => reply.send(Answer::Eval(Evaluation::Threw { error })),
+        Some(Ok(value)) => finished.push((id, reply, Evaluation::Returned { value })),
+        Some(Err(error)) => finished.push((id, reply, Evaluation::Threw { error })),
         None => running.push((id, reply)),
       }
     }
     self.evals = running;
+    for (id, reply, evaluation) in finished {
+      self.tell(id, reply, evaluation);
+    }
+  }
+
+  /// Tells the request of the code `id` what it came to, or keeps that for a `Result` if it stopped waiting.
+  fn tell(&mut self, id: u32, reply: Reply, evaluation: Evaluation) {
+    if let Some(Answer::Eval(evaluation)) = reply.try_send(Answer::Eval(evaluation)) {
+      info!(
+        run = id,
+        ?evaluation,
+        "code run on request finished after its request stopped waiting"
+      );
+      self.late.push((id, evaluation));
+      if self.late.len() > LATE_KEPT {
+        self.late.remove(0);
+      }
+    }
+  }
+
+  /// What the code `run` came to, once; still running, or no such run to tell of.
+  fn result_of(&mut self, run: u32) -> Answer {
+    if let Some(at) = self.late.iter().position(|(id, _)| *id == run) {
+      return Answer::Eval(self.late.remove(at).1);
+    }
+    if self.evals.iter().any(|(id, _)| *id == run) {
+      return Answer::Eval(Evaluation::Running { run: Some(run) });
+    }
+    Answer::Refused {
+      reason: format!("there is no result of run {run} to tell: it was told already, or is too old to be kept"),
+    }
   }
 
   fn note_thread(&mut self, frame: i32) {
@@ -377,8 +452,8 @@ impl State {
 
 impl State {
   /// Whether the reload key went down since the last tick, with the game's window in front.
-  fn reload_pressed(&mut self) -> bool {
-    let down = input::is_key_down(RELOAD_KEY) && input::has_foreground_window();
+  fn reload_pressed(&mut self, key: Option<u16>) -> bool {
+    let down = key.is_some_and(input::is_key_down) && input::has_foreground_window();
     let pressed = down && !self.reload_key_down;
     self.reload_key_down = down;
     pressed
@@ -391,11 +466,11 @@ fn no_engine() -> Answer {
   }
 }
 
-/// The engine and the scripts of `dir` it loaded, or no engine once the reason is logged.
-fn start_scripts(dir: &Path) -> (Option<Engine>, Vec<String>) {
-  match Engine::new(SCRIPT_BUDGET) {
+/// The engine and the scripts it loaded, or no engine once the reason is logged.
+fn start_scripts(budget: Duration, folders: &Folders) -> (Option<Engine>, Vec<String>) {
+  match Engine::new(budget) {
     Ok(engine) => {
-      let loaded = load_scripts(&engine, dir);
+      let loaded = load_scripts(&engine, folders);
       (Some(engine), loaded)
     }
     Err(error) => {
@@ -405,18 +480,19 @@ fn start_scripts(dir: &Path) -> (Option<Engine>, Vec<String>) {
   }
 }
 
-fn load_scripts(engine: &Engine, dir: &Path) -> Vec<String> {
-  if !dir.is_dir() {
-    info!(dir = %dir.display(), "no scripts folder: nothing to run");
-    return Vec::new();
-  }
-  match engine.run_dir(dir, Instant::now()) {
+fn load_scripts(engine: &Engine, folders: &Folders) -> Vec<String> {
+  match engine.run_folders(folders, Instant::now()) {
     Ok(loaded) => {
-      info!(loaded = loaded.len(), dir = %dir.display(), "scripts started");
+      info!(
+        loaded = loaded.len(),
+        folders = folders.folders.len(),
+        "scripts started"
+      );
       loaded
     }
     Err(error) => {
-      warn!(%error, dir = %dir.display(), "the scripts folder could not be read");
+      let dir = folders.off_dir.display();
+      warn!(%error, %dir, "the list of the scripts turned off could not be read: none is loaded");
       Vec::new()
     }
   }

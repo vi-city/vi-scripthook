@@ -42,6 +42,8 @@ while (true) {
 | `setTick(fn)` | Calls `fn` once a tick, from the next one on. When `fn` returns a promise, as an `async` function does, the next call waits for it. |
 | `clearTimeout(id)`, `clearInterval(id)`, `clearTick(id)` | Stop what the number one of the three above returned. They are one function: any of them stops any of the three. |
 | `natives`  | The game's commands, each a function: `natives.getEntityCoords(ped, true)`.                 |
+| `keys`     | The keyboard and the mouse's buttons: `keys.isDown(name)` (held as the tick begins), `keys.pressed(name)` and `keys.released(name)` (went down, came up since the tick before: a press counts once, however short), `keys.typed()` (the characters typed since the tick before). A key is named as on it: `F6`, `A`, `7`, `Space`, `Enter`, `Shift`, `Ctrl`, `Alt` (`LShift`, `RCtrl`…), the arrows (`Up`…), `Escape`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `CapsLock`, `Num0` to `Num9`, `NumAdd`, `Minus`, `Comma`…; a mouse button `Mouse1` (left), `Mouse2` (right), `Mouse3` (the wheel), `Mouse4`, `Mouse5`. All of it only while the game's window is in front. A name that is neither throws. |
+| `mouse`    | `mouse.wheel()` (notches since the tick before, away from the person above zero), `mouse.moved()` (`{ x, y }`, how far the mouse moved since the tick before, in its own counts), `mouse.position()` (`{ x, y }` in the game's window in pixels, or `null`). |
 
 `await wait(0)` yields until the next frame, which makes `while (true) { …; await wait(0); }` a loop that runs once
 a frame; `setTick(() => { … })` is the same loop with a way to stop it.
@@ -81,8 +83,12 @@ import { lap } from "../../track/layout.js";
 - A path starts with `./` or `../`, ends in `.js`, and stays inside the script's own folder. A script of one file
   has no folder, and imports only other scripts.
 - A folder without `main.js` is no script and is not loaded.
-- A script named in the file `.turned-off` of the scripts folder, one name a line (`hello.js`, `racing`), is
-  turned off: not loaded, and not imported either. The desktop app writes it (`turned_off`).
+- A script named in the file `.turned-off`, one name a line (`hello.js`, `racing`), is turned off: not loaded, and
+  not imported either. The desktop app and the MCP server write it (`turned_off`). It is beside the scripthook's
+  settings, one list for every folder of scripts.
+- The scripts are taken from the folders the scripthook's settings name (`[[scripts.folder]]`), in their order; a
+  folder may give only the scripts named in its `only`. A name is one among all the folders: the first folder to
+  have it is the one loaded, and the others' are said in the log (`folders`).
 - Nothing else is imported: no packages, no URLs, no files of another script's folder.
 
 ### Using another script
@@ -185,11 +191,13 @@ of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 823 f
 | `scripts` | The scripts as found in the folder, the registry of those loaded, loading in the order imports ask for, and calls between scripts. |
 | `realm`   | One script's engine: its runtime and context, its time budget, its memory limit.                      |
 | `modules` | What a script may import: the resolver and loader, and the module `script:<name>` made for each script imported. |
-| `turned_off` | The scripts turned off: the file `.turned-off` of the scripts folder, read and written.         |
+| `turned_off` | The scripts turned off: the file `.turned-off`, read and written.                                |
+| `folders` | Where the scripts are taken from: the folders in order, what each gives, and which script of a name two folders have is the one loaded. |
 | `exchange`| What crosses between scripts: values copied out of one engine and into another, and `__viCall`.       |
 | `eval`    | Code run on request, written in JavaScript: started in an engine of its own, its value kept as text until asked for. |
 | `declare` | How a command looks to a script, in TypeScript's notation: its name and its signature.               |
 | `console` | `console`, on `tracing` with the target `script`.                                                    |
+| `keys`    | `keys` and `mouse`, answered from the frame the host gives before each tick (`set_frame`), with the names of the keys the host knows (`set_namer`): the scripthook reads Windows, the engine none. |
 | `timers`  | `wait`, the timeouts, the intervals and `setTick`, written in JavaScript: the timers are kept on the scripts' side, and told the time each tick. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
 | `marshal` | Script values to VM cells and back, by kind.                                                         |

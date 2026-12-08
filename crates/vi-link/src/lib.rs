@@ -10,7 +10,8 @@ mod pipe;
 use std::path::{Path, PathBuf};
 
 pub use message::{
-  Answer, CommandCost, Costs, Evaluation, Level, LogLine, Output, Request, Run, ScriptCost, Status, Tick, Timers,
+  Answer, CommandCost, Costs, Evaluation, Level, LogLine, Output, Request, Run, ScriptCost, ScriptFolder, Status, Tick,
+  Timers,
 };
 pub use pipe::{Client, LinkError, MCP_PORT, PIPE, PROTOCOL, Server};
 

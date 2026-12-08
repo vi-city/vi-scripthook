@@ -1,5 +1,7 @@
 #![cfg(windows)]
 
+pub mod config;
+mod controls;
 mod entry;
 mod handlers;
 mod image;
@@ -18,37 +20,48 @@ use std::{
 
 use tracing::{error, info, warn};
 use vi_core::{natives, vm};
-use vi_process::module;
+use vi_process::{input, module};
 
 use crate::{image::GameImage, link::Inbox};
-
-const LOG_FILE: &str = "vi_scripthook.log";
-/// The folder of scripts, beside this DLL.
-const SCRIPTS_DIR: &str = "scripts";
 
 const GAME_IMAGE_TIMEOUT: Duration = Duration::from_secs(120);
 const GAME_IMAGE_POLL: Duration = Duration::from_millis(100);
 
 fn start(module: usize) {
-  // Without a log there is no way to report anything, a failure to open it included; carry on regardless.
   let own_path = module::path(module);
-  let _ = own_path
-    .as_ref()
-    .map(|path| logging::init(&path.with_file_name(LOG_FILE)));
+  // The settings and the files they name are beside this DLL.
+  let dir = own_path
+    .as_deref()
+    .and_then(Path::parent)
+    .map_or_else(PathBuf::new, Path::to_path_buf);
+  let loaded = config::load(&dir);
+  let config = loaded.config();
+  // Without a log there is no way to report anything, a failure to open it included; carry on regardless.
+  let log = dir.join(&config.log.file);
+  let _ = logging::init(&log, config.log.level);
   panic::set_hook(Box::new(|info| error!("panic: {info}")));
-  let scripts_dir = own_path
-    .as_ref()
-    .map_or_else(|| PathBuf::from(SCRIPTS_DIR), |path| path.with_file_name(SCRIPTS_DIR));
+  let file = dir.join(config::FILE);
+  match &loaded {
+    config::Loaded::Read(_) => info!(file = %file.display(), "settings read"),
+    config::Loaded::Written(_) => info!(file = %file.display(), "no settings: written with the defaults"),
+    config::Loaded::Defaults(error) => error!(%error, "the default settings are used"),
+  }
+  let settings = tick::Settings {
+    folders: config.folders(&dir),
+    home: dir.clone(),
+    // `Config::parse` refuses a key that is none.
+    reload_key: config.reload_key().ok().flatten().map(input::function_key),
+    budget: config.budget(),
+  };
   // A panic must not take the thread, and with it the process, down: the hook above has logged it.
-  let _ = panic::catch_unwind(|| run(scripts_dir, own_path.as_deref()));
+  let log_dir = log.parent().map_or_else(|| dir.clone(), Path::to_path_buf);
+  let _ = panic::catch_unwind(|| run(settings, &config, own_path.as_deref(), &log_dir));
 }
 
-fn run(scripts_dir: PathBuf, own_path: Option<&Path>) {
+fn run(settings: tick::Settings, config: &config::Config, own_path: Option<&Path>, log_dir: &Path) {
   info!(version = env!("CARGO_PKG_VERSION"), host = %path_text(module::path(0)), "scripthook loaded");
-  let inbox = link::start(&scripts_dir);
-  if let Some(own_path) = own_path {
-    mcp::start(own_path);
-  }
+  let inbox = link::start(&settings.folders, &config.link.pipe);
+  start_mcp(own_path, config, log_dir);
 
   let Some(game) = wait_for_game() else {
     let waited_s = GAME_IMAGE_TIMEOUT.as_secs();
@@ -59,13 +72,24 @@ fn run(scripts_dir: PathBuf, own_path: Option<&Path>) {
   describe_build(&game);
   inbox.note_build(game.build.map(|build| build.version));
   if let Some(natives) = scan_natives(&game) {
-    start_tick(&game, &natives, scripts_dir, inbox);
+    start_tick(&game, &natives, settings, inbox);
   }
 }
 
-fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, scripts_dir: PathBuf, inbox: Inbox) {
+fn start_mcp(own_path: Option<&Path>, config: &config::Config, log_dir: &Path) {
+  match own_path {
+    Some(own_path) if config.mcp.enabled => mcp::start(own_path, config.mcp.port, &config.link.pipe, log_dir),
+    Some(_) => info!("the MCP server is turned off in the settings"),
+    None => {}
+  }
+}
+
+fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Settings, inbox: Inbox) {
+  if let Err(error) = vi_js::keys::set_namer(input::key_named) {
+    warn!(%error, "the scripts name the keys as before");
+  }
   let source = tick_source(game, natives);
-  match tick::install(game.base, natives, source, scripts_dir, inbox) {
+  match tick::install(game.base, natives, source, settings, inbox) {
     Ok(address) => {
       info!(
         address = format_args!("{address:#X}"),

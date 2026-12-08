@@ -31,6 +31,8 @@ fn status() -> Status {
     tick: Some(Tick { frame: 258, ago_ms: 16 }),
     scripts: vec!["a.js".to_owned()],
     scripts_dir: r"E:\mods\scripts".to_owned(),
+    folders: Vec::new(),
+    off_dir: String::new(),
   }
 }
 
@@ -86,6 +88,9 @@ fn each_request_reaches_the_server_and_its_answer_comes_back() {
       value: format!("{source} within {timeout_ms} as {name:?}"),
     }),
     Request::Stop { run } => Answer::Stop { stopped: run == 12 },
+    Request::Result { run } => Answer::Eval(Evaluation::Returned {
+      value: format!("what run {run} came to"),
+    }),
     Request::Runs => Answer::Runs {
       runs: vec![Run {
         id: 12,
@@ -143,6 +148,19 @@ fn each_request_reaches_the_server_and_its_answer_comes_back() {
   );
   let runs = client.runs().expect("runs");
   assert_eq!((runs[0].id, runs[0].name.as_deref()), (12, Some("where-am-i.js")));
+  assert_eq!(
+    client.result(12).expect("result"),
+    Evaluation::Returned {
+      value: "what run 12 came to".to_owned()
+    }
+  );
+}
+
+#[test]
+fn a_running_answer_without_a_run_number_still_reads() {
+  let older: Evaluation = serde_json::from_str(r#"{"outcome":"running"}"#).expect("as a scripthook before it says");
+
+  assert_eq!(older, Evaluation::Running { run: None });
 }
 
 #[test]
@@ -157,7 +175,7 @@ fn every_outcome_of_an_evaluation_survives_the_wire() {
     Evaluation::Rejected {
       reason: "unexpected token".to_owned(),
     },
-    Evaluation::Running,
+    Evaluation::Running { run: Some(7) },
     Evaluation::Stopped,
   ];
   let answers = outcomes.clone();
@@ -218,7 +236,7 @@ fn a_request_that_takes_long_does_not_hold_up_the_others() {
   let client = served("slow", move |request| match request {
     Request::Eval { .. } => {
       held();
-      Answer::Eval(Evaluation::Running)
+      Answer::Eval(Evaluation::Running { run: None })
     }
     _ => Answer::Reload { scripts: Vec::new() },
   });
@@ -230,7 +248,7 @@ fn a_request_that_takes_long_does_not_hold_up_the_others() {
     assert!(client.reload().is_ok());
   }
   release.send(()).expect("the slow request is still waiting");
-  assert!(matches!(slow.join().expect("no panic"), Ok(Evaluation::Running)));
+  assert!(matches!(slow.join().expect("no panic"), Ok(Evaluation::Running { .. })));
 }
 
 /// A closure that blocks until `held` is sent to, usable from the server's threads.

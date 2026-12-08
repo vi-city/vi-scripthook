@@ -46,6 +46,8 @@ fn status(scripts_dir: &Path, tick: Option<Tick>) -> Answer {
     tick,
     scripts: vec!["position.js".to_owned()],
     scripts_dir: scripts_dir.display().to_string(),
+    folders: Vec::new(),
+    off_dir: String::new(),
   })
 }
 
@@ -166,6 +168,38 @@ fn a_run_gives_the_value_or_the_error_in_the_codes_own_lines() {
   assert_eq!((lasting[0].id, lasting[0].name.as_deref()), (7, Some("sum.js")));
   assert!(desk.stop_run(7).expect("the link holds"));
   assert!(!desk.stop_run(8).expect("the link holds"), "no such run");
+}
+
+#[test]
+fn a_run_that_goes_on_past_its_time_is_asked_later_for_what_it_came_to() {
+  let told = Arc::new(Mutex::new(0));
+  let pipe = scripthook("late", move |request| match request {
+    Request::Eval { .. } => Answer::Eval(Evaluation::Running { run: Some(4) }),
+    Request::Result { run: 4 } => {
+      let mut times = told.lock();
+      *times += 1;
+      // Still running when first asked, done when asked again.
+      Answer::Eval(if *times == 1 {
+        Evaluation::Running { run: Some(4) }
+      } else {
+        Evaluation::Returned {
+          value: "\"cs_vicki\"".to_owned(),
+        }
+      })
+    }
+    _ => Answer::Refused {
+      reason: "no such run".to_owned(),
+    },
+  });
+  let desk = Desk::new(&pipe, folder("late").join("settings.json"));
+
+  let running = desk.run("await wait(20000)", Some("slow.js"), Duration::from_secs(1));
+  assert_eq!((running.outcome, running.run), (Outcome::Running, Some(4)));
+
+  assert_eq!(desk.run_result(4).outcome, Outcome::Running);
+  let came = desk.run_result(4);
+  assert_eq!((came.outcome, came.text.as_str()), (Outcome::Returned, "\"cs_vicki\""));
+  assert_eq!(desk.run_result(5).outcome, Outcome::Failed, "no such run");
 }
 
 #[test]
@@ -447,71 +481,6 @@ fn a_file_is_a_js_file_of_the_folder_or_of_a_folder_in_it_and_nothing_else() {
     snippets.tree().expect("readable"),
     (vec!["c.js".to_owned()], Vec::new())
   );
-}
-
-#[test]
-fn a_script_turned_off_stays_off_without_the_game_and_goes_at_once_with_it() {
-  let dir = folder("turn");
-  let scripts = dir.join("mods").join("scripts");
-  fs::create_dir_all(scripts.join("racing")).expect("the scripts folder can be made");
-  fs::write(scripts.join("racing").join("main.js"), "").expect("writable");
-  let pipe = scripthook("turn", move |request| match request {
-    Request::Status => status(&scripts, None),
-    Request::Unload { name } => Answer::Reload {
-      scripts: vec![format!("all but {name}")],
-    },
-    Request::ReloadScript { name } => Answer::Reload { scripts: vec![name] },
-    _ => Answer::NotTicking,
-  });
-  let desk = Desk::new(&pipe, dir.join("settings.json"));
-  desk.state();
-  assert_eq!(
-    desk.turn("racing", false).expect("turned off"),
-    Some(vec!["all but racing".to_owned()])
-  );
-  assert_eq!(desk.folder(Place::Scripts).expect("readable").off, ["racing"]);
-  assert_eq!(
-    desk.turn("racing", true).expect("turned on"),
-    Some(vec!["racing".to_owned()])
-  );
-  assert!(desk.folder(Place::Scripts).expect("readable").off.is_empty());
-
-  let later = Desk::new(&self::pipe("turn-nobody"), dir.join("settings.json"));
-  assert_eq!(
-    later.turn("racing", false).expect("turned off"),
-    None,
-    "no game to unload it from"
-  );
-  assert_eq!(later.folder(Place::Scripts).expect("readable").off, ["racing"]);
-}
-
-#[test]
-fn a_script_turned_off_stays_off_renamed_and_is_forgotten_once_no_script() {
-  let dir = folder("turn-renamed");
-  let scripts = dir.join("mods").join("scripts");
-  fs::create_dir_all(scripts.join("racing")).expect("the scripts folder can be made");
-  fs::write(scripts.join("racing").join("main.js"), "").expect("writable");
-  fs::write(scripts.join("position.js"), "").expect("writable");
-  let pipe = scripthook("turn-renamed", move |request| match request {
-    Request::Status => status(&scripts, None),
-    _ => Answer::Reload { scripts: Vec::new() },
-  });
-  let desk = Desk::new(&pipe, dir.join("settings.json"));
-  desk.state();
-  desk.turn("racing", false).expect("turned off");
-  desk.turn("position.js", false).expect("turned off");
-  let off = || desk.folder(Place::Scripts).expect("readable").off;
-
-  desk.rename_folder(Place::Scripts, "racing", "race").expect("renamed");
-  assert_eq!(off(), ["position.js", "race"]);
-
-  desk
-    .rename(Place::Scripts, "position.js", "race/position.js")
-    .expect("moved into a script");
-  assert_eq!(off(), ["race"], "a file of a script is no script of its own");
-
-  desk.delete_folder(Place::Scripts, "race").expect("deleted");
-  assert!(off().is_empty());
 }
 
 #[test]

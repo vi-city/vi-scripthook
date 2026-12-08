@@ -4179,6 +4179,7 @@ dependencies = [
 name = "vi-process"
 version = "0.1.0"
 dependencies = [
+ "parking_lot",
  "windows-sys 0.61.2",
 ]
 
@@ -4188,6 +4189,8 @@ version = "0.1.0"
 dependencies = [
  "minhook",
  "parking_lot",
+ "serde",
+ "toml",
  "tracing",
  "tracing-subscriber",
  "vi-core",

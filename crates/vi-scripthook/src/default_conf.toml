@@ -1,0 +1,37 @@
+# vi-scripthook's settings, read when the game starts. A path is from this file's folder unless it is absolute.
+# Delete this file to have it written again with these defaults.
+
+[scripts]
+# The key that reloads every script while the game's window is in front: F1 to F24, or "" for none.
+reload_key = "F11"
+# How long a script may run in one frame before it is stopped, in milliseconds.
+budget_ms = 200
+
+# The folders the scripts are taken from, in this order; read again at every reload of the scripts. A script is
+# a .js file at the top of a folder, or a folder there with a main.js, so a cloned repository of scripts is a
+# folder as it is. The first folder is yours: the desktop app makes new scripts in it, and keeps its snippets in
+# a "snippets" folder beside it. A name two folders have is loaded from the first of them.
+[[scripts.folder]]
+dir = "scripts"
+
+# Another folder, and only these scripts of it; without "only", all of them:
+# [[scripts.folder]]
+# dir = "C:/mods/vi-scripts"
+# only = ["noclip"]
+
+[log]
+# The scripthook's log. The MCP server's, vi_mcp.log, is written in the same folder.
+file = "vi_scripthook.log"
+# The least a line must be to be written: "error", "warn", "info", "debug" or "trace".
+level = "info"
+
+[mcp]
+# Whether the scripthook starts its MCP server (vi-mcp.exe) with the game.
+enabled = true
+# The port of this machine it serves at: http://127.0.0.1:<port>/mcp
+port = 46829
+
+[link]
+# The named pipe the desktop app and the MCP server reach the scripthook by. Another name only for a second
+# scripthook beside this one, as cargo xtask selftest runs it: the desktop app knows the default alone.
+pipe = '\\.\pipe\vi-scripthook'

@@ -48,8 +48,8 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     }
     Evaluation::Threw { error } => Err(error),
     Evaluation::Rejected { reason } => Err(format!("the code does not compile: {reason}")),
-    Evaluation::Running => Err(format!(
-      "still running after {timeout_ms} ms: it goes on in the game, and its result goes to the log"
+    Evaluation::Running { .. } => Err(format!(
+      "still running after {timeout_ms} ms: it goes on in the game, and what it comes to goes to the log"
     )),
     Evaluation::Stopped => Err("it was stopped before it finished".to_owned()),
   }

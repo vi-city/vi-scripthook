@@ -29,7 +29,11 @@ claude mcp add --transport http --scope user vi-mcp http://127.0.0.1:46829/mcp
 ```
 
 A session started before the game finds no server: connect again from `/mcp` once the game runs. The server logs to
-`mods\vi_mcp.log`; a port another program holds is said there.
+`vi_mcp.log` beside the scripthook's log (`mods\` unless the settings move it); a port another program holds is
+said there.
+
+`[mcp]` of the scripthook's settings, `mods\vi_scripthook_conf.toml`, turns the server off (`enabled = false`) or
+moves it to another port (`port`); a client then needs the new address.
 
 Only this machine reaches the server, under the names `127.0.0.1` and `localhost`, and a request that names an
 `Origin` is refused, so a web page open in a browser here cannot run code in the game. Unlike the pipe, the port is
@@ -55,8 +59,8 @@ With the game, over the link:
 | `game_status`     |                                    | Whether the game is there and running scripts, the build, the last frame ticked, the scripts loaded. |
 | `run_script`      | `source`, `timeout_ms?`            | The value or the thrown error, and the log lines written while it ran. |
 | `reload_scripts`  |                                    | The scripts that loaded.                                        |
-| `list_scripts`    |                                    | Each script of the scripts folder: loaded, failed to load, or turned off. |
-| `turn_script`     | `name`, `on`                       | Turns a script off (stopped now, not loaded until turned on) or on (loaded now), kept in `scripts\.turned-off` as the desktop app keeps it. |
+| `list_scripts`    |                                    | Each script of the folders the scripthook takes scripts from: loaded, failed to load, turned off, or not loaded because an earlier folder has a script of its name. |
+| `turn_script`     | `name`, `on`                       | Turns a script off (stopped now, not loaded until turned on) or on (loaded now), kept in `.turned-off` beside the scripthook's settings, as the desktop app keeps it. |
 | `reload_script`   | `name`                             | One script stopped and loaded again from its files; the others go on. |
 | `list_snippets`   |                                    | The snippets beside the scripts folder (`mods\snippets\`), and those still running. |
 | `read_snippet`    | `name`                             | A snippet's code.                                               |
@@ -91,7 +95,7 @@ The server's instructions and the tools' descriptions (`src/tools.rs`) say:
 
 | Module    | What it holds                                                                                     |
 | --------- | ------------------------------------------------------------------------------------------------- |
-| `main`    | The server on stdio, or with `--http <port>` over HTTP (`rmcp`, on a `tokio` runtime of one thread). It logs to stderr only: on stdio, stdout carries the protocol. |
+| `main`    | The server on stdio, or with `--http <port>` over HTTP, the link reached at `--pipe <name>` when the scripthook's settings name another pipe (`rmcp`, on a `tokio` runtime of one thread). It logs to stderr only: on stdio, stdout carries the protocol. |
 | `http`    | The server at `http://127.0.0.1:<port>/mcp` (`rmcp`'s HTTP transport under `axum`), for this machine alone. |
 | `tools`   | The six tools, each a thin call, and what an agent is told.                                       |
 | `natives` | Search and description over `vi_natives::NATIVES`, with the script's side of a command from `vi_js::declare`. |

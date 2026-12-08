@@ -146,6 +146,14 @@ impl Client {
     }
   }
 
+  /// What the run `run` came to, which an `eval` that stopped waiting told as `Running`.
+  pub fn result(&self, run: u32) -> Result<Evaluation, LinkError> {
+    match self.request(&Request::Result { run })? {
+      Answer::Eval(evaluation) => Ok(evaluation),
+      other => Err(unexpected(other)),
+    }
+  }
+
   /// Runs `source` in the game and waits up to `timeout` for it to finish. `name` is what the run is called while it
   /// lasts, where the costs are told.
   pub fn eval(&self, source: &str, name: Option<&str>, timeout: Duration) -> Result<Evaluation, LinkError> {

@@ -11,6 +11,10 @@ export type DiskState = "changed" | "deleted";
 /** How long a file missing from its folder is waited for before it counts as deleted: a move by the app itself is a
  * removal and a new file, which the tab follows meanwhile. */
 const DELETED_AFTER_MS = 500;
+/** How many of the app's own last writes of a file are told from another program's. */
+const OURS_KEPT = 4;
+/** How long after the app's own work on files the watch's news of it may still come: it gathers for 250 ms. */
+const OWN_WORK_TOLD_WITHIN_MS = 1000;
 
 export interface DiskNeeds {
   open(): FileRef[];
@@ -26,17 +30,29 @@ export interface DiskNeeds {
   forgetSave(file: FileRef): void;
   close(file: FileRef): void;
   changed(): void;
+  /**
+   * Another program wrote `after` as the file: `before` is what the editor showed of it, now replaced, or `null` for
+   * a file it does not show.
+   */
+  changedOutside(file: FileRef, before: string | null, after: string): void;
 }
 
 export interface Disk {
-  /** `text` is now on disk as the file `key`, by the app's own hand or as read. */
+  /** `text` is on disk as the file `key`, as read. */
   seen(key: string, text: string): void;
+  /** The app writes `text` as the file `key`: what the watch tells of it is no other program's change. */
+  wrote(key: string, text: string): void;
   rename(from: string, to: string): void;
   forget(key: string): void;
   /** Whether `text`, typed in the file `key`, is to be saved: not while the file has parted from its copy on disk. */
   toSave(key: string, text: string): boolean;
   stateOf(key: string): DiskState | null;
   follow(change: FilesChanged): Promise<void>;
+  /**
+   * Runs `work`, the app's own on the files of `place` (making, moving, deleting them), and for a while after it
+   * tells no file of `place` that is not open as changed by another program.
+   */
+  ownWork<T>(place: Place, work: () => Promise<T>): Promise<T>;
   /** What the notice above the editor says of `file`, with its buttons; `null` while it is as it is on disk. */
   notice(file: FileRef): { message: string; buttons: HTMLElement[]; state: DiskState } | null;
 }
@@ -46,8 +62,17 @@ const keyOf = (file: FileRef) => `${file.place}/${file.name}`;
 export function createDisk(needs: DiskNeeds): Disk {
   /** What is on disk of each open file, as far as the app knows. */
   const onDisk = new Map<string, string>();
+  /**
+   * The app's own last writes of each file, newest last. The watch tells of a write a while after it, and one saved
+   * just before the last may be told after it: still the app's own, not another program's.
+   */
+  const ours = new Map<string, string[]>();
   const states = new Map<string, DiskState>();
 
+  function wrote(key: string, text: string): void {
+    onDisk.set(key, text);
+    ours.set(key, [...(ours.get(key) ?? []), text].slice(-OURS_KEPT));
+  }
   const part = (file: FileRef, state: DiskState) => {
     states.set(keyOf(file), state);
     needs.forgetSave(file);
@@ -57,20 +82,40 @@ export function createDisk(needs: DiskNeeds): Disk {
     needs.changed();
   };
 
-  /** Takes in what is on disk of an open file now: shown at once, unless what is typed differs from both. */
+  /**
+   * Takes in what is on disk of an open file now. What the app wrote itself, which the watch tells too, is nothing
+   * new; another program's text is shown at once if nothing was typed since the disk was last known, and asks first
+   * if something was.
+   */
   async function takeIn(file: FileRef): Promise<void> {
     const key = keyOf(file);
     const text = await needs.read(file);
     const typed = needs.inEditor(key);
     if (text === null || typed === null) return;
     const known = onDisk.get(key);
+    const state = states.get(key);
+    // A file deleted is back; its text decides the rest.
+    if (state === "deleted") states.delete(key);
+    if (text === known || ours.get(key)?.includes(text)) return;
     onDisk.set(key, text);
     if (text === typed) states.delete(key);
-    else if (typed === known && states.get(key) !== "changed") {
-      states.delete(key);
+    else if (typed === known && state !== "changed") {
       needs.replace(key, text);
+      needs.changedOutside(file, typed, text);
     } else part(file, "changed");
   }
+
+  /** A file the editor does not show, written by another program while the app was not at work on its place. */
+  async function newsOf(file: FileRef): Promise<void> {
+    const text = await needs.read(file);
+    if (text !== null && !busy(file.place)) needs.changedOutside(file, null, text);
+  }
+
+  /** The app's own work on the files of each place: how many are going on, and until when the watch's news of them
+   * may still come. */
+  const working = new Map<Place, number>();
+  const quietUntil = new Map<Place, number>();
+  const busy = (place: Place) => (working.get(place) ?? 0) > 0 || Date.now() < (quietUntil.get(place) ?? 0);
 
   async function missing(file: FileRef): Promise<void> {
     await new Promise((done) => setTimeout(done, DELETED_AFTER_MS));
@@ -87,8 +132,9 @@ export function createDisk(needs: DiskNeeds): Disk {
 
   return {
     seen: (key, text) => void onDisk.set(key, text),
+    wrote,
     rename(from, to) {
-      for (const map of [onDisk, states] as Map<string, unknown>[]) {
+      for (const map of [onDisk, ours, states] as Map<string, unknown>[]) {
         if (!map.has(from)) continue;
         map.set(to, map.get(from));
         map.delete(from);
@@ -96,14 +142,35 @@ export function createDisk(needs: DiskNeeds): Disk {
     },
     forget(key) {
       onDisk.delete(key);
+      ours.delete(key);
       states.delete(key);
     },
     toSave: (key, text) => !states.has(key) && onDisk.get(key) !== text,
     stateOf: (key) => states.get(key) ?? null,
     async follow(change) {
+      const quiet = busy(change.place);
       await needs.reloadFolders();
-      await Promise.all(touched(change.place, change.names).map((file) => (needs.listed(file) ? takeIn(file) : missing(file))));
+      const open = touched(change.place, change.names);
+      const others = quiet
+        ? []
+        : change.names
+            .map((name): FileRef => ({ place: change.place, name }))
+            .filter((file) => file.name.endsWith(".js") && needs.listed(file))
+            .filter((file) => !open.some((candidate) => keyOf(candidate) === keyOf(file)));
+      await Promise.all([
+        ...open.map((file) => (needs.listed(file) ? takeIn(file) : missing(file))),
+        ...others.map(newsOf),
+      ]);
       needs.changed();
+    },
+    async ownWork(place, work) {
+      working.set(place, (working.get(place) ?? 0) + 1);
+      try {
+        return await work();
+      } finally {
+        working.set(place, (working.get(place) ?? 1) - 1);
+        quietUntil.set(place, Date.now() + OWN_WORK_TOLD_WITHIN_MS);
+      }
     },
     notice(file) {
       const key = keyOf(file);
@@ -120,8 +187,8 @@ export function createDisk(needs: DiskNeeds): Disk {
               settle(file);
             }),
             button("Keep mine", false, async () => {
+              wrote(key, typed);
               await needs.write(file, typed);
-              onDisk.set(key, typed);
               settle(file);
             }),
           ],
@@ -133,8 +200,8 @@ export function createDisk(needs: DiskNeeds): Disk {
           state: "deleted",
           buttons: [
             button("Save it again", true, async () => {
+              wrote(key, typed);
               await needs.write(file, typed);
-              onDisk.set(key, typed);
               settle(file);
               await needs.reloadFolders();
             }),

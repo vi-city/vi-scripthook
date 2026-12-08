@@ -14,12 +14,16 @@ use vi_core::{
   pe::ImageView,
   vm,
 };
-use vi_link::{Client, LinkError, MCP_PORT, PIPE, Status};
+use vi_link::{Client, LinkError, ScriptFolder, Status};
 use vi_process::module;
 
 use crate::{Options, install, workspace_root};
 
 const LOG_TIMEOUT: Duration = Duration::from_secs(30);
+/// A pipe and a port of the selftest's own, set in the settings it installs: a desktop app or an agent that is
+/// open meanwhile goes on with the usual ones, and does not take this scripthook for the game's.
+const PIPE: &str = r"\\.\pipe\vi-scripthook-selftest";
+const MCP_PORT: u16 = 46_830;
 const PLAYER_PED_ID: u64 = 0x6471_F11F_F69D_8A77;
 const FINAL_EVENTS: [&str; 5] = [
   "tick hook installed",
@@ -40,6 +44,9 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     fs::remove_dir_all(&stage).map_err(|error| format!("{}: {error}", stage.display()))?;
   }
   let installed = install::install(&built, &stage, proxy)?;
+  let settings = installed.scripthook.with_file_name("vi_scripthook_conf.toml");
+  let text = format!("[link]\npipe = '{PIPE}'\n\n[mcp]\nport = {MCP_PORT}\n");
+  fs::write(&settings, text).map_err(|error| format!("{}: {error}", settings.display()))?;
   let (expected, build, tick_rva) = scan_file(&exe)?;
 
   let game = module::map_image(&exe).map_err(|error| error.to_string())?;
@@ -53,7 +60,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   print!("{log}");
   println!("---");
   check_log(&log, game, &expected, tick_rva)?;
-  check_link(build)?;
+  check_link(build, log_path.parent().unwrap_or(&stage))?;
   check_mcp()?;
   println!(
     "selftest passed: the scripthook found the image and its handlers, hooked the tick, answers its pipe and started \
@@ -127,7 +134,7 @@ fn scan_file(exe: &Path) -> Result<(NativeScan, Option<&'static str>, u32), Stri
 }
 
 /// Known limit: with no tick here, what the tick does for the link (running code, reloading) is not exercised.
-fn check_link(build: Option<&str>) -> Result<(), String> {
+fn check_link(build: Option<&str>, mods: &Path) -> Result<(), String> {
   let client = Client::new(PIPE);
   let status = client
     .status()
@@ -139,6 +146,12 @@ fn check_link(build: Option<&str>) -> Result<(), String> {
     tick: None,
     scripts: Vec::new(),
     scripts_dir: status.scripts_dir.clone(),
+    // The one folder of the default settings, and the list of the scripts turned off beside the settings.
+    folders: vec![ScriptFolder {
+      dir: status.scripts_dir.clone(),
+      only: None,
+    }],
+    off_dir: mods.display().to_string(),
   };
   if status != expected {
     return Err(format!("the link's status is {status:?}, not {expected:?}"));

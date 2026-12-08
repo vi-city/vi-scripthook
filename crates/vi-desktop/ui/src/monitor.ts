@@ -42,6 +42,21 @@ const HISTORY_PX = 18;
 const ms = (value: number) => (value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2));
 const count = (value: number) =>
   value > 0 && value < 1 ? "<1" : Math.round(value).toLocaleString("en-US").replace(/,/g, " ");
+/** A length of time with its unit: in microseconds below a hundredth of a millisecond, which would read as none. */
+const time = (value: number) => {
+  if (value <= 0 || value >= 0.01) return `${ms(value)} ms`;
+  const micros = value * 1000;
+  return `${micros.toFixed(micros < 1 ? 1 : 0)} µs`;
+};
+/**
+ * How often, from how often in a frame: by the frame when that is once or more, by the second when it is rarer. An
+ * interval of 100 ms calls a command a tenth of a time in a frame, which says little; ten times a second says it.
+ */
+const often = (perFrame: number, frameMs: number) => {
+  if (perFrame <= 0 || perFrame >= 1 || frameMs <= 0) return `${count(perFrame)} /frame`;
+  const perSecond = (perFrame * 1000) / frameMs;
+  return perSecond < 0.1 ? "<0.1 /s" : `${perSecond.toFixed(perSecond < 10 ? 1 : 0)} /s`;
+};
 const ago = (seconds: number) => (seconds < 10 ? `${seconds.toFixed(1)} s ago` : `${Math.round(seconds)} s ago`);
 const share = (part: number, whole: number) => {
   if (whole <= 0 || part <= 0) return "0%";
@@ -113,7 +128,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
         "div",
         { class: "totals" },
         total("Slowest frame", measured ? `${ms(data.slowest_ms)} ms` : "—", tone(data.slowest_ms) !== ""),
-        total("Commands", `${count(data.commands)} / frame`),
+        total("Commands", often(data.commands, data.frame_ms)),
         total("Timers", count(timers)),
         total("Frames a second", measured && data.frame_ms > 0 ? count(1000 / data.frame_ms) : "—"),
       ),
@@ -143,10 +158,10 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
         stopped && h("span", { class: "state" }, `stopped at ${ms(data.budget_ms)} ms, ${ago(row.stopped_ago_s ?? 0)}`),
       ),
       h("span", { class: "cell history" }, bars(row.history, top, HISTORY_PX, (value) => (value > top ? "slow" : ""))),
-      cell(`${ms(row.per_frame_ms)} ms`, "main"),
-      cell(`${ms(row.slowest_ms)} ms`, stopped ? "stopped" : slow ? "slow" : ""),
+      cell(time(row.per_frame_ms), "main"),
+      cell(time(row.slowest_ms), stopped ? "stopped" : slow ? "slow" : ""),
       h("span", { class: "cell share" }, track, h("span", {}, share(row.per_frame_ms, data.frame_ms))),
-      cell(count(row.commands)),
+      cell(often(row.commands, data.frame_ms), "wide"),
       cell(count(timersOf(row.timers))),
     );
     element.setAttribute("role", "button");
@@ -164,7 +179,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
       column("PER FRAME", "number", true),
       column("SLOWEST", "number"),
       column("OF A FRAME", "share"),
-      column("COMMANDS", "number"),
+      column("COMMANDS", "number wide"),
       column("TIMERS", "number"),
     );
     const costliest = data.scripts.reduce((most, row) => Math.max(most, row.per_frame_ms), 0);
@@ -188,8 +203,13 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
   }
 
   function detailOf(row: CostRow, detail: CostDetail | null, data: Monitor): HTMLElement {
-    const section = (title: string, ...children: (Node | false)[]) =>
-      h("div", { class: "detail-section" }, h("div", { class: "section-title" }, title), ...children);
+    const section = (title: string, note: string | null, ...children: (Node | false)[]) =>
+      h(
+        "div",
+        { class: "detail-section" },
+        h("div", { class: "detail-section-head" }, h("span", { class: "section-title" }, title), note !== null && h("span", { class: "note" }, note)),
+        ...children,
+      );
     const inCommands = Math.min(detail?.in_commands_ms ?? 0, row.per_frame_ms);
     const split = h("div", { class: "split" }, h("span", { class: "in-commands" }), h("span", { class: "in-script" }));
     (split.firstChild as HTMLElement).style.flexGrow = String(inCommands);
@@ -200,7 +220,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
         { class: "legend" },
         h("span", { class: `swatch ${kind}` }),
         h("span", { class: "label" }, label),
-        h("span", { class: "value" }, `${ms(value)} ms · ${share(value, row.per_frame_ms)}`),
+        h("span", { class: "value" }, `${time(value)} · ${share(value, row.per_frame_ms)}`),
       );
     const costliest = detail?.commands[0]?.ms ?? 0;
     const commands = (detail?.commands ?? []).map((command) => {
@@ -211,8 +231,8 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
         { class: "command" },
         h("span", { class: "name", title: command.name }, command.name),
         track,
-        h("span", { class: "calls" }, `×${count(command.calls)}`),
-        h("span", { class: "time" }, `${ms(command.ms)} ms`),
+        h("span", { class: "calls" }, often(command.calls, data.frame_ms)),
+        h("span", { class: "time" }, time(command.ms)),
       );
     });
     const kinds: [number, string][] = [
@@ -278,15 +298,17 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
         h("button", { class: "icon-button", title: "Close", onclick: () => events.select(null) }, icon("x", 13)),
       ),
       stopped,
-      section(`WHERE ITS ${ms(row.per_frame_ms)} MS GO`, split, legend("in-commands", "In the game's commands", inCommands), legend("in-script", "In the script's own code", Math.max(row.per_frame_ms - inCommands, 0))),
+      section(`WHERE ITS ${time(row.per_frame_ms).toUpperCase().replace("µS", "µs")} GO`, null, split, legend("in-commands", "In the game's commands", inCommands), legend("in-script", "In the script's own code", Math.max(row.per_frame_ms - inCommands, 0))),
       section(
         "COMMANDS IT CALLS",
+        "how often, and their time in a frame",
         commands.length > 0
           ? h("div", { class: "commands" }, ...commands)
           : h("div", { class: "nothing" }, detail === null ? "Asking the game." : "None in this stretch of time."),
       ),
       section(
         "WHAT KEEPS IT RUNNING",
+        null,
         chips.length > 0
           ? h("div", { class: "chips" }, ...chips)
           : h("div", { class: "nothing" }, "No timer: it has finished, or it waits to be called."),

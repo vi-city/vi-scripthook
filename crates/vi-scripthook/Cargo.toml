@@ -9,11 +9,14 @@ description = "The scripthook itself: finds the game and its native handlers, an
 
 [lib]
 name = "vi_scripthook"
-crate-type = ["cdylib"]
+# The rlib is for the tests of what needs no game.
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 minhook.workspace = true
 parking_lot.workspace = true
+serde.workspace = true
+toml.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 vi-core.workspace = true

@@ -6,19 +6,32 @@ import "@fontsource/jetbrains-mono/400-italic.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./style.css";
 
-import { type Backend, type Folder, type GameState, type Lasting, type Monitor, type Place, backend, inTheApp } from "./backend";
+import {
+  type Backend,
+  type GameState,
+  type Lasting,
+  type Monitor,
+  type Place,
+  type PlaceInfo,
+  backend,
+  inTheApp,
+} from "./backend";
 import { fill, h, icon, must } from "./dom";
 import { type Editor, type Position, createEditor, editorReady } from "./editor";
 import { type MonitorView, type Stretch, createMonitor } from "./monitor";
 import { createConsole } from "./output";
 import { ask } from "./dialog";
 import { createDisk } from "./disk";
+import { createFollow } from "./follow";
+import { type Folders, isScripts, leftOut, scriptsOf, titleOf } from "./places";
 import { type Moved, followImports, relative } from "./imports";
 import { resizable } from "./resize";
 import { type FileRef, createSidebar } from "./sidebar";
 import { createGameActions } from "./titlebar";
 
 const RUN_TIMEOUT_MS = 10_000;
+/** How often a run that went on past its time is asked what it came to. */
+const RESULT_EVERY_MS = 500;
 const SAVE_AFTER_MS = 400;
 const STATE_EVERY_MS = 1000;
 const LOG_EVERY_MS = 250;
@@ -77,10 +90,25 @@ async function start(): Promise<void> {
   const monitorHost = must<HTMLElement>("#monitor");
   const statusBar = must<HTMLElement>("#status-bar");
   const titleBar = must<HTMLElement>("#title-bar");
-  const gameActions = createGameActions({ monitor: () => showMonitor(), reload: () => void reload() });
+  const gameActions = createGameActions({
+    follow: (on) => {
+      follow.set(on);
+      render();
+    },
+    monitor: () => showMonitor(),
+    reload: () => void reload(),
+  });
 
   let game: GameState = { state: "absent" };
-  const folders: Record<Place, Folder | null> = { snippets: null, scripts: null };
+  const folders: Folders = { snippets: null, scripts: null };
+  /** Every place, in the tree's order: the snippets, then the folders of scripts as the scripthook lists them. */
+  let places: PlaceInfo[] = [
+    { place: "snippets", dir: null, only: null },
+    { place: "scripts", dir: null, only: null },
+  ];
+  /** The folders of scripts the game last told, to read the places again when its settings change them. */
+  let toldFolders = "";
+  const scriptPlaces = () => places.filter((info) => isScripts(info.place));
   let open: FileRef[] = [];
   let active: FileRef | null = null;
   let position: Position = { line: 1, column: 1 };
@@ -104,14 +132,19 @@ async function start(): Promise<void> {
     changed: (fileKey, text) => {
       const file = open.find((candidate) => key(candidate) === fileKey);
       if (!file) return;
+      // Typed by the person, not put in from the disk.
+      if (editor.focused()) {
+        follow.typed();
+        follow.kept(file);
+      }
       if (disk.toSave(fileKey, text)) saveSoon(file, text);
       else forgetSave(file);
     },
     navigate: (fileKey, at) => {
       // A key is the place, then the file's path in it.
       const slash = fileKey.indexOf("/");
-      const place = fileKey.slice(0, slash);
-      if (place !== "snippets" && place !== "scripts") return;
+      const place = places.find((info) => info.place === fileKey.slice(0, slash))?.place;
+      if (place === undefined) return;
       void openFile({ place, name: fileKey.slice(slash + 1) }).then(() => editor.reveal(at));
     },
     moved: (next) => {
@@ -132,64 +165,44 @@ async function start(): Promise<void> {
     forgetSave,
     close: closeTab,
     changed: () => render(),
+    changedOutside: (file, before, after) => {
+      // A script the checker knows, not open: what it imports from is checked against what it is now.
+      if (before === null && editor.knows(key(file))) editor.replace(key(file), after);
+      void follow.changed(file, before, after).then(render);
+    },
+  });
+  const follow = createFollow(must<HTMLElement>("#editor-area"), {
+    isOpen: (file) => open.some((candidate) => same(candidate, file)),
+    isActive: (file) => same(active, file) && !monitorFront,
+    open: (file, text, front) => openFromDisk(file, text, front),
+    close: closeTab,
+    clean: (file) => !saves.has(key(file)) && disk.stateOf(key(file)) === null,
+    flash: (fileKey, from, to) => editor.flash(fileKey, from, to),
   });
   const sidebar = createSidebar(must<HTMLElement>("#files"), {
     open: (file) => void openFile(file),
-    createFile: async (file) => {
-      await app.create(file.place, file.name);
-      await loadFolders();
-      await openFile(file);
-    },
-    createFolder: async (place, folder) => {
-      await app.createFolder(place, folder);
-      await loadFolders();
-    },
-    createScript: async (name) => {
-      const main: FileRef = { place: "scripts", name: `${name}/main.js` };
-      await app.create(main.place, main.name);
-      await loadFolders();
-      await openFile(main);
-    },
-    rename: async (file, to) => {
-      const before = await beforeMoving(file.place);
-      await app.rename(file.place, file.name, to);
-      const went: Moved = (name) => (name === file.name ? to : null);
-      moved(file.place, went);
-      const scripts = !file.name.includes("/") && !to.includes("/") ? [file.name, to].map(scriptName) : null;
-      await afterMoving(file.place, before, went, scripts);
-    },
-    renameFolder: async (place, from, to) => {
-      const before = await beforeMoving(place);
-      await app.renameFolder(place, from, to);
-      const went: Moved = (name) => (name.startsWith(`${from}/`) ? to + name.slice(from.length) : null);
-      moved(place, went);
-      await afterMoving(place, before, went, !from.includes("/") && !to.includes("/") ? [from, to] : null);
-    },
-    remove: async (file) => {
-      forgetSave(file);
-      await app.remove(file.place, file.name);
-      closeTab(file);
-      await loadFolders();
-    },
-    removeFolder: async (place, folder) => {
-      const files = (folders[place]?.names ?? []).filter((name) => name.startsWith(`${folder}/`));
-      if (files.length > 0) {
-        const answer = await ask({
-          title: `Delete ${folder}?`,
-          body: `${folder} and the ${files.length} file${files.length === 1 ? "" : "s"} in it go for good.`,
-          confirm: "Delete it",
-          keep: "Keep it",
-          danger: true,
-        });
-        if (!answer.confirmed) return;
-      }
-      for (const file of open.filter((candidate) => within(candidate, place, folder))) {
-        forgetSave(file);
-        closeTab(file);
-      }
-      await app.deleteFolder(place, folder);
-      await loadFolders();
-    },
+    createFile: (file) =>
+      disk.ownWork(file.place, async () => {
+        await app.create(file.place, file.name);
+        await loadFolders();
+        await openFile(file);
+      }),
+    createFolder: (place, folder) =>
+      disk.ownWork(place, async () => {
+        await app.createFolder(place, folder);
+        await loadFolders();
+      }),
+    createScript: (name) =>
+      disk.ownWork("scripts", async () => {
+        const main: FileRef = { place: "scripts", name: `${name}/main.js` };
+        await app.create(main.place, main.name);
+        await loadFolders();
+        await openFile(main);
+      }),
+    rename: (file, to) => disk.ownWork(file.place, () => rename(file, to)),
+    renameFolder: (place, from, to) => disk.ownWork(place, () => renameFolder(place, from, to)),
+    remove: (file) => disk.ownWork(file.place, () => remove(file)),
+    removeFolder: (place, folder) => disk.ownWork(place, () => removeFolder(place, folder)),
     turn: (script, on) => turn(script, on),
     reloadScript: (script) => reloadOne(script),
     copyPath: (place, path) => {
@@ -197,6 +210,50 @@ async function start(): Promise<void> {
       if (dir) void navigator.clipboard.writeText(`${dir}\\${path.replace(/\//g, "\\")}`);
     },
   });
+
+  async function rename(file: FileRef, to: string): Promise<void> {
+    const before = await beforeMoving(file.place);
+    await app.rename(file.place, file.name, to);
+    const went: Moved = (name) => (name === file.name ? to : null);
+    moved(file.place, went);
+    const scripts = !file.name.includes("/") && !to.includes("/") ? [file.name, to].map(scriptName) : null;
+    await afterMoving(file.place, before, went, scripts);
+  }
+
+  async function renameFolder(place: Place, from: string, to: string): Promise<void> {
+    const before = await beforeMoving(place);
+    await app.renameFolder(place, from, to);
+    const went: Moved = (name) => (name.startsWith(`${from}/`) ? to + name.slice(from.length) : null);
+    moved(place, went);
+    await afterMoving(place, before, went, !from.includes("/") && !to.includes("/") ? [from, to] : null);
+  }
+
+  async function remove(file: FileRef): Promise<void> {
+    forgetSave(file);
+    await app.remove(file.place, file.name);
+    closeTab(file);
+    await loadFolders();
+  }
+
+  async function removeFolder(place: Place, folder: string): Promise<void> {
+    const files = (folders[place]?.names ?? []).filter((name) => name.startsWith(`${folder}/`));
+    if (files.length > 0) {
+      const answer = await ask({
+        title: `Delete ${folder}?`,
+        body: `${folder} and the ${files.length} file${files.length === 1 ? "" : "s"} in it go for good.`,
+        confirm: "Delete it",
+        keep: "Keep it",
+        danger: true,
+      });
+      if (!answer.confirmed) return;
+    }
+    for (const file of open.filter((candidate) => within(candidate, place, folder))) {
+      forgetSave(file);
+      closeTab(file);
+    }
+    await app.deleteFolder(place, folder);
+    await loadFolders();
+  }
 
   const monitor = createMonitor(monitorHost, {
     select: (name) => {
@@ -247,19 +304,18 @@ async function start(): Promise<void> {
   /** What the file `fileKey` may import: the files of its own script by a path from it, then the other scripts. */
   function importable(fileKey: string): string[] {
     const slash = fileKey.indexOf("/");
-    const place = fileKey.slice(0, slash);
+    const place = places.find((info) => info.place === fileKey.slice(0, slash))?.place;
     const name = fileKey.slice(slash + 1);
-    const names = folders.scripts?.names ?? [];
-    const scripts = [
-      ...names.filter((file) => !file.includes("/")).map((file) => file.replace(/\.js$/, "")),
-      ...names.filter((file) => /^[^/]+\/main\.js$/.test(file)).map((file) => file.slice(0, file.indexOf("/"))),
-    ];
+    const scripts = scriptPlaces()
+      .flatMap((info) => scriptsOf(folders[info.place] ?? null))
+      .map((script) => script.replace(/\.js$/, ""));
+    const ofScripts = place !== undefined && isScripts(place);
     // A script's own name, which it does not import: its folder, or its file without `.js`.
-    const own = place === "scripts" ? name.split("/")[0]?.replace(/\.js$/, "") : null;
+    const own = ofScripts ? name.split("/")[0]?.replace(/\.js$/, "") : null;
     const files: string[] = [];
-    if (place === "scripts" && name.includes("/")) {
+    if (ofScripts && name.includes("/")) {
       const from = name.split("/").slice(0, -1);
-      for (const file of names) {
+      for (const file of folders[place]?.names ?? []) {
         if (file === name || !file.startsWith(`${from[0]}/`)) continue;
         files.push(relative(from, file.split("/")));
       }
@@ -291,10 +347,10 @@ async function start(): Promise<void> {
   /**
    * Points the imports of every file of `place` where the files that `went` are now, and, for a script at the top of
    * the scripts renamed from `scripts[0]` to `scripts[1]`, the `script:` imports of the scripts and snippets at its
-   * new name. Then reads the folders again.
+   * new name, in whichever folder they are. Then reads the folders again.
    */
   async function afterMoving(place: Place, before: Set<string>, went: Moved, scripts: string[] | null): Promise<void> {
-    const [from, to] = place === "scripts" && scripts !== null ? scripts : [];
+    const [from, to] = isScripts(place) && scripts !== null ? scripts : [];
     const renamed = new Map(from !== undefined && to !== undefined && from !== to ? [[from, to]] : []);
     const updated: string[] = [];
     const follow = async (inPlace: Place, names: Iterable<string>, moves: Moved) => {
@@ -302,20 +358,21 @@ async function start(): Promise<void> {
         const now = moves(was) ?? was;
         const text = await app.read(inPlace, now).catch(() => null);
         if (text === null) continue;
-        const next = followImports(text, was, now, before, moves, renamed, inPlace === "scripts");
+        const next = followImports(text, was, now, before, moves, renamed, isScripts(inPlace));
         for (const file of next.cannot) {
           console_.mark("bad", `${now} imports ${file}, a file of another script now: import it by script: instead`);
         }
         if (next.text === text) continue;
         await app.write(inPlace, now, next.text);
-        disk.seen(key({ place: inPlace, name: now }), next.text);
+        disk.wrote(key({ place: inPlace, name: now }), next.text);
         editor.replace(key({ place: inPlace, name: now }), next.text);
         updated.push(now);
       }
     };
     try {
       await follow(place, before, went);
-      if (renamed.size > 0) await follow("snippets", folders.snippets?.names ?? [], () => null);
+      const others = renamed.size > 0 ? places.filter((info) => info.place !== place) : [];
+      for (const other of others) await follow(other.place, folders[other.place]?.names ?? [], () => null);
     } catch (reason) {
       failed("Not every import was updated")(reason);
     }
@@ -342,9 +399,9 @@ async function start(): Promise<void> {
     const pending = saves.get(key(file));
     if (!pending) return;
     forgetSave(file);
-    await app
-      .write(file.place, file.name, pending.text)
-      .then(() => disk.seen(key(file), pending.text), failed(`${file.name} was not saved`));
+    // Known before it is written: the watch may tell of the write before the write's own answer comes.
+    disk.wrote(key(file), pending.text);
+    await app.write(file.place, file.name, pending.text).catch(failed(`${file.name} was not saved`));
   }
   function forgetSave(file: FileRef): void {
     window.clearTimeout(saves.get(key(file))?.timer);
@@ -355,30 +412,40 @@ async function start(): Promise<void> {
   // Files and tabs
 
   async function loadFolders(): Promise<void> {
-    for (const place of ["snippets", "scripts"] as const) {
+    places = await app.places().catch((reason) => {
+      failed("The folders could not be listed")(reason);
+      return places;
+    });
+    for (const { place } of places) {
       folders[place] = await app.folder(place).catch((reason) => {
         failed(`The ${place} folder could not be read`)(reason);
-        return folders[place];
+        return folders[place] ?? null;
       });
     }
+    // A folder the scripthook no longer takes scripts from is no place any more.
+    for (const place of Object.keys(folders) as Place[]) {
+      if (!places.some((info) => info.place === place)) delete folders[place];
+    }
+    editor.setScriptPlaces(scriptPlaces().map((info) => info.place));
     render();
     await knowScripts();
   }
 
   /** Every script's files, given to the checker, so that what one imports from another is checked and completed. */
   async function knowScripts(): Promise<void> {
-    const names = folders.scripts?.names ?? [];
-    const known = new Set([...names.map((name) => key({ place: "scripts", name })), ...open.map(key)]);
-    editor.keepOnly(known);
-    for (const name of names) {
-      const file: FileRef = { place: "scripts", name };
+    const files = scriptPlaces().flatMap(({ place }) =>
+      (folders[place]?.names ?? []).map((name): FileRef => ({ place, name })),
+    );
+    editor.keepOnly(new Set([...files.map(key), ...open.map(key)]));
+    for (const file of files) {
       // Not read again if open: what is typed there is newer than the file.
       if (open.some((candidate) => same(candidate, file)) || editor.knows(key(file))) continue;
-      const text = await app.read("scripts", name).catch(() => null);
+      const text = await app.read(file.place, file.name).catch(() => null);
       if (text !== null) editor.know(key(file), text);
     }
   }
   async function openFile(file: FileRef): Promise<void> {
+    follow.kept(file);
     if (!open.some((candidate) => same(candidate, file))) {
       const text = await app.read(file.place, file.name).catch(failed(`${file.name} could not be opened`));
       if (text === undefined) return;
@@ -388,6 +455,20 @@ async function start(): Promise<void> {
     } else editor.show(key(file));
     active = file;
     monitorFront = false;
+    render();
+  }
+  /** Opens a file another program wrote, with what it wrote: in front, or behind the file in front. */
+  async function openFromDisk(file: FileRef, text: string, front: boolean): Promise<void> {
+    if (!open.some((candidate) => same(candidate, file))) {
+      open.push(file);
+      disk.seen(key(file), text);
+      if (front) editor.show(key(file), text);
+      else editor.know(key(file), text);
+    } else if (front) editor.show(key(file));
+    if (front) {
+      active = file;
+      monitorFront = false;
+    }
     render();
   }
 
@@ -459,7 +540,7 @@ async function start(): Promise<void> {
 
   /** Ctrl+Enter and the button beside the tabs: a snippet is run, a script is loaded by a reload. */
   /** The script the file open belongs to: its folder at the top of the scripts, or the file itself there. */
-  const scriptOfActive = () => (active?.place === "scripts" ? (active.name.split("/")[0] ?? null) : null);
+  const scriptOfActive = () => (active && isScripts(active.place) ? (active.name.split("/")[0] ?? null) : null);
 
   /** Ctrl+Enter and the button beside the tabs: a snippet is run, a script is loaded again, it alone. */
   async function primaryAction(): Promise<void> {
@@ -496,8 +577,10 @@ async function start(): Promise<void> {
     editor.markError(null);
     console_.mark("run", code.firstLine === 1 ? name : `${name}, from line ${code.firstLine}`);
     render();
+    const started = Date.now();
     const ran = await app.run(code.source, name, RUN_TIMEOUT_MS).catch((reason) => ({
       outcome: "failed" as const,
+      run: null,
       text: String(reason),
       line: null,
       ms: 0,
@@ -509,6 +592,24 @@ async function start(): Promise<void> {
     render();
     // Whether it left something running shows at once, not at the next look at the game.
     await pollState();
+    if (ran.outcome === "running" && ran.run !== null) void awaitResult(ranFile, ran.run, code.firstLine, started);
+  }
+
+  /** What a run that went on past its time comes to, shown in the console as any run's result once it comes. */
+  async function awaitResult(file: FileRef, run: number, firstLine: number, started: number): Promise<void> {
+    for (;;) {
+      await new Promise((done) => setTimeout(done, RESULT_EVERY_MS));
+      const now = await app.runResult(run).catch(() => null);
+      // The game was closed, or its scripthook keeps no results: the console said already that it went on there.
+      if (now === null || now.outcome === "failed" || now.outcome === "no_game") return;
+      // Still going, or the game is paused.
+      if (now.outcome === "running" || now.outcome === "not_ticking") continue;
+      if (now.line !== null && same(active, file)) editor.markError(firstLine + now.line - 1);
+      await caughtUp();
+      console_.result(file.name, { ...now, ms: Date.now() - started }, firstLine);
+      await pollState();
+      return;
+    }
   }
 
   async function reload(): Promise<void> {
@@ -518,7 +619,7 @@ async function start(): Promise<void> {
     // The game loads what is on disk.
     await saveAll();
     // The script of the file open: its folder at the top of the scripts, or the file itself there.
-    const edited = active?.place === "scripts" ? (active.name.split("/")[0] ?? null) : null;
+    const edited = scriptOfActive();
     await app.reload().then(async (scripts) => {
       await caughtUp();
       console_.mark("ok", scripts.length ? `reloaded: ${scripts.join(", ")}` : "reloaded: no scripts");
@@ -534,7 +635,9 @@ async function start(): Promise<void> {
     if (active?.place !== "snippets") return;
     const name = active.name;
     await saveNow(active);
-    const installed = await app.install(name, replace).catch(failed(`${name} was not installed`));
+    const installed = await disk
+      .ownWork("scripts", () => app.install(name, replace))
+      .catch(failed(`${name} was not installed`));
     if (!installed) return;
     if (installed.installed === "exists") {
       const yes = h("button", { class: "text-button", onclick: () => void install(true) }, "Replace it");
@@ -558,8 +661,11 @@ async function start(): Promise<void> {
   async function pollState(): Promise<void> {
     const before = game.state;
     game = await app.gameState().catch((reason) => ({ state: "failed" as const, reason: String(reason) }));
-    // The folders are found through the game.
-    if (game.state === "present" && (before !== "present" || !folders.scripts?.dir)) await loadFolders();
+    // The folders are found through the game, which reads them from its settings again at every reload.
+    const told = game.state === "present" ? JSON.stringify(game.folders) : toldFolders;
+    const changed = told !== toldFolders;
+    toldFolders = told;
+    if (game.state === "present" && (before !== "present" || !folders.scripts?.dir || changed)) await loadFolders();
     console_.setEmpty(
       "No lines yet. What scripts print, and what Ctrl+Enter runs, appears here.",
       game.state !== "present",
@@ -637,12 +743,16 @@ async function start(): Promise<void> {
           },
           icon("x", 13),
         );
-        const apart = hint(file, open);
+        // A place is known to the person by its folder's name, not by the app's name for it (`scripts.1`).
+        const info = places.find((candidate) => candidate.place === file.place);
+        const placed = info ? titleOf(info) : file.place;
+        const told = hint(file, open);
+        const apart = told === file.place ? placed : told;
         return h(
           "div",
           {
-            class: same(file, active) && !monitorFront ? "tab active" : "tab",
-            title: `${file.place}\\${file.name.replace(/\//g, "\\")}`,
+            class: `tab${same(file, active) && !monitorFront ? " active" : ""}${follow.isPreview(file) ? " preview" : ""}`,
+            title: `${info?.dir ?? placed}\\${file.name.replace(/\//g, "\\")}`,
             onclick: () => void openFile(file),
           },
           icon("file"),
@@ -685,6 +795,8 @@ async function start(): Promise<void> {
     const script = scriptOfActive();
     const forScript = script !== null;
     const turnedOff = script !== null && (folders.scripts?.off.includes(script) ?? false);
+    // A script the game does not take from its folder, or takes from an earlier one, is not loaded from here.
+    const out = script !== null && active !== null ? leftOut(places, folders, active.place, script) : null;
     const installButton = h(
       "button",
       {
@@ -700,12 +812,15 @@ async function start(): Promise<void> {
       "button",
       {
         class: "action primary",
-        title: turnedOff
-          ? `${script} is turned off: turn it on from its menu`
-          : forScript
-            ? `Save, and load ${script} again; the other scripts go on`
-            : "Run in the game",
-        disabled: !present || nothing || running || reloading || turnedOff,
+        title:
+          out !== null
+            ? `The game does not load this ${script}: ${out}`
+            : turnedOff
+              ? `${script} is turned off: turn it on from its menu`
+              : forScript
+                ? `Save, and load ${script} again; the other scripts go on`
+                : "Run in the game",
+        disabled: !present || nothing || running || reloading || turnedOff || out !== null,
         onclick: () => void primaryAction(),
       },
       icon(forScript ? "reload" : "play", 13),
@@ -779,17 +894,19 @@ async function start(): Promise<void> {
     diskNoticeOf = now;
     const said = front && disk.notice(front);
     if (said) {
-      notice(said.message, false, ...said.buttons);
+      // With no ×: the file is not saved until one of its buttons is chosen, so it stays until then.
       const glyph = icon(said.state === "deleted" ? "trash" : "warn", 14);
       glyph.classList.add(said.state);
-      noticeBar.prepend(glyph);
+      noticeBar.hidden = false;
+      noticeBar.className = "";
+      fill(noticeBar, glyph, h("span", { class: "message" }, said.message), ...said.buttons);
     } else if (was !== null) notice(null);
   }
 
   function render(): void {
     const running = lasting.flatMap((run) => (run.name === null ? [] : [run.name]));
-    sidebar.render({ folders, active: monitorFront ? null : active, game, running });
-    gameActions.update({ monitorOpen, canReload: game.state === "present" && !reloading });
+    sidebar.render({ places, folders, active: monitorFront ? null : active, game, running });
+    gameActions.update({ following: follow.on(), monitorOpen, canReload: game.state === "present" && !reloading });
     renderTabs();
     renderDiskNotice();
     renderMonitor();

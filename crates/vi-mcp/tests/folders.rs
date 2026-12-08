@@ -5,7 +5,7 @@ use std::{
   thread,
 };
 
-use vi_link::{Answer, Evaluation, Output, Request, Run, Server, Status};
+use vi_link::{Answer, Evaluation, Output, Request, Run, ScriptFolder, Server, Status};
 use vi_mcp::game::Game;
 
 /// The folder the game would have, `mods`, of the test's own: its scripts folder is made in it, empty.
@@ -25,10 +25,6 @@ fn game(
   loaded: &[&str],
   answer: impl Fn(&Request) -> Answer + Send + Sync + 'static,
 ) -> (Game, Arc<Mutex<Vec<Request>>>) {
-  let pipe = format!(r"\\.\pipe\vi-mcp-test-{}-{test}", std::process::id());
-  let server = Server::bind(&pipe).expect("the pipe is free");
-  let asked = Arc::new(Mutex::new(Vec::new()));
-  let kept = asked.clone();
   let status = Status {
     version: "0.1.0".to_owned(),
     protocol: vi_link::PROTOCOL,
@@ -36,7 +32,22 @@ fn game(
     tick: None,
     scripts: loaded.iter().map(|name| (*name).to_owned()).collect(),
     scripts_dir: mods.join("scripts").display().to_string(),
+    folders: Vec::new(),
+    off_dir: String::new(),
   };
+  serve(test, status, answer)
+}
+
+/// A stand-in for the scripthook that tells `status`.
+fn serve(
+  test: &str,
+  status: Status,
+  answer: impl Fn(&Request) -> Answer + Send + Sync + 'static,
+) -> (Game, Arc<Mutex<Vec<Request>>>) {
+  let pipe = format!(r"\\.\pipe\vi-mcp-test-{}-{test}", std::process::id());
+  let server = Server::bind(&pipe).expect("the pipe is free");
+  let asked = Arc::new(Mutex::new(Vec::new()));
+  let kept = asked.clone();
   thread::spawn(move || {
     server.run(move |request| {
       if request == Request::Status {
@@ -217,4 +228,53 @@ fn stopping_a_snippet_stops_every_run_of_it_and_no_other() {
     })
     .collect();
   assert_eq!(stops, [1, 3]);
+}
+
+#[test]
+fn scripts_of_several_folders_are_listed_by_folder_and_turned_off_in_one_list() {
+  let mods = mods("several");
+  let (mine, theirs) = (mods.join("scripts"), mods.join("vi-scripts"));
+  write(&mine.join("hud.js"), "");
+  write(&theirs.join("hud.js"), "");
+  write(&theirs.join("noclip/main.js"), "");
+  write(&theirs.join("unwanted.js"), "");
+  let folder = |dir: &Path, only: Option<&str>| ScriptFolder {
+    dir: dir.display().to_string(),
+    only: only.map(|name| vec![name.to_owned(), "hud".to_owned()]),
+  };
+  let status = Status {
+    version: "0.1.0".to_owned(),
+    protocol: vi_link::PROTOCOL,
+    build: None,
+    tick: None,
+    scripts: vec!["hud.js".to_owned(), "noclip".to_owned()],
+    scripts_dir: mine.display().to_string(),
+    folders: vec![folder(&mine, None), folder(&theirs, Some("noclip"))],
+    off_dir: mods.display().to_string(),
+  };
+  let (game, _) = serve("several", status, |_| Answer::Reload { scripts: Vec::new() });
+
+  let listed = game.scripts().expect("listed");
+  let rows: Vec<&str> = listed.lines().skip(1).collect();
+  let (mine_shown, theirs_shown) = (mine.display().to_string(), theirs.display().to_string());
+  assert_eq!(
+    rows,
+    [
+      format!("{mine_shown}:"),
+      "  hud.js: loaded".to_owned(),
+      format!("{theirs_shown} (only noclip, hud):"),
+      format!("  hud.js: not loaded: {mine_shown} has a script of this name, which is the one loaded"),
+      "  noclip: loaded".to_owned(),
+    ]
+  );
+
+  game.turn("noclip", false).expect("a script of the second folder");
+  assert_eq!(
+    vi_js::turned_off::read(&mods).expect("readable"),
+    ["noclip"],
+    "kept where the scripthook says, not in a folder of scripts"
+  );
+  assert!(!theirs.join(vi_js::turned_off::FILE).exists());
+  let unwanted = game.turn("unwanted.js", false).expect_err("left out by `only`");
+  assert!(unwanted.contains("There is no script unwanted.js"), "{unwanted}");
 }

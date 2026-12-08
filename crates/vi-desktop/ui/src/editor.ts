@@ -13,6 +13,8 @@ const FONT = '"JetBrains Mono"';
 const FONT_SIZE = 13;
 const GRAMMAR_WAIT_MS = 5000;
 const GRAMMAR_LOOK_MS = 20;
+/** How long lines another program changed stay marked. */
+const FLASH_MS = 3000;
 
 self.MonacoEnvironment = {
   getWorker: (_id, label) => (label === "javascript" || label === "typescript" ? new TsWorker() : new EditorWorker()),
@@ -34,6 +36,12 @@ export interface Editor {
   replace(name: string, text: string): void;
   /** What the file `name` holds in the editor, `null` for one it does not know. */
   text(name: string): string | null;
+  /** Marks the lines `from` to `to` of the file shown, if it is `name`, for a few seconds, and scrolls to them. */
+  flash(name: string, from: number, to: number): void;
+  /** Whether the person is typing in the editor now: it has the focus. */
+  focused(): boolean;
+  /** The places scripts are in, in order, by the names their files' keys start with: `scripts`, `scripts.1`. */
+  setScriptPlaces(places: string[]): void;
   /** The selection and the line it starts on, or the whole text from line one. */
   code(): { source: string; firstLine: number } | null;
   markError(line: number | null): void;
@@ -91,19 +99,22 @@ async function colourCalls(): Promise<void> {
 
 export function createEditor(host: HTMLElement, declarations: string, events: EditorEvents): Editor {
   const javascript = monaco.typescript.javascriptDefaults;
-  javascript.setCompilerOptions({
-    target: monaco.typescript.ScriptTarget.ES2020,
-    allowNonTsExtensions: true,
-    allowJs: true,
-    checkJs: true,
-    // No DOM: a script has `console` and `wait`, declared with the commands.
-    lib: ["es2020"],
-    // `script:racing` is the script `racing`: its `main.js`, or a file of that name.
-    module: monaco.typescript.ModuleKind.ESNext,
-    moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
-    baseUrl: "file:///",
-    paths: { "script:*": ["scripts/*/main.js", "scripts/*.js"] },
-  });
+  let scriptPlaces = ["scripts"];
+  /** Tells the checker where a script is looked for: `script:racing` is `racing/main.js` or `racing.js` of a place. */
+  const configure = () =>
+    javascript.setCompilerOptions({
+      target: monaco.typescript.ScriptTarget.ES2020,
+      allowNonTsExtensions: true,
+      allowJs: true,
+      checkJs: true,
+      // No DOM: a script has `console` and `wait`, declared with the commands.
+      lib: ["es2020"],
+      module: monaco.typescript.ModuleKind.ESNext,
+      moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
+      baseUrl: "file:///",
+      paths: { "script:*": scriptPlaces.flatMap((place) => [`${place}/*/main.js`, `${place}/*.js`]) },
+    });
+  configure();
   // Every file to the checker, not the shown one alone: what a file imports is checked against the others.
   javascript.setEagerModelSync(true);
   javascript.setDiagnosticsOptions({ diagnosticCodesToIgnore: NOT_MISTAKES_IN_A_SNIPPET });
@@ -305,6 +316,23 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
       if (view) editor.restoreViewState(view);
     },
     text: (name) => models.get(name)?.getValue() ?? null,
+    flash(name, from, to) {
+      const model = models.get(name);
+      if (!model || shown !== name) return;
+      const range = new monaco.Range(from, 1, Math.max(from, to), 1);
+      const marks = model.deltaDecorations(
+        [],
+        [{ range, options: { isWholeLine: true, className: "changed-line", linesDecorationsClassName: "changed-bar" } }],
+      );
+      editor.revealLinesInCenterIfOutsideViewport(range.startLineNumber, range.endLineNumber);
+      setTimeout(() => model.deltaDecorations(marks, []), FLASH_MS);
+    },
+    focused: () => editor.hasTextFocus(),
+    setScriptPlaces(places) {
+      if (places.join() === scriptPlaces.join()) return;
+      scriptPlaces = places;
+      configure();
+    },
     code() {
       const model = editor.getModel();
       if (!model) return null;

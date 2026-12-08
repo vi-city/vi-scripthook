@@ -1,10 +1,10 @@
 //! The running game, through the scripthook's pipe. Every answer is text for an agent to read, and every failure a
 //! sentence that says what the person has to do.
 
-use std::{path::Path, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
-use vi_js::turned_off;
-use vi_link::{Client, Evaluation, Level, LinkError, LogLine, Output};
+use vi_js::{Folder, Folders, Listed, turned_off};
+use vi_link::{Client, Evaluation, Level, LinkError, LogLine, Output, Status};
 
 const DEFAULT_TIMEOUT_MS: u64 = 10_000;
 const LONGEST_TIMEOUT_MS: u64 = 600_000;
@@ -74,14 +74,15 @@ impl Game {
       Evaluation::Returned { value } => Ok(format!("Returned:\n{value}{logged}")),
       Evaluation::Threw { error } => Err(format!("Threw:\n{error}{logged}")),
       Evaluation::Rejected { reason } => Err(format!("The code does not compile, so nothing ran: {reason}")),
-      Evaluation::Running => {
+      Evaluation::Running { run } => {
         let stop = match name {
           Some(name) => format!("`stop_snippet` with {name} stops it"),
           None => "code that is waiting cannot be stopped short of `reload_scripts`".to_owned(),
         };
+        let told = run.map_or(String::new(), |run| format!(" as run {run}"));
         Ok(format!(
-          "Still running after {timeout_ms} ms. It goes on in the game, and its result will be in the log \
-           (`read_log`); {stop}.{logged}"
+          "Still running after {timeout_ms} ms. It goes on in the game, and what it comes to will be in the log \
+           (`read_log`){told}; {stop}.{logged}"
         ))
       }
       Evaluation::Stopped => Err(format!(
@@ -107,36 +108,79 @@ impl Game {
   /// Each script of the game's folder, and whether it is loaded, failed to load, or is turned off.
   pub fn scripts(&self) -> Result<String, String> {
     let status = self.client.status().map_err(sentence)?;
-    let dir = Path::new(&status.scripts_dir);
-    let (names, off) = folder(dir)?;
-    if names.is_empty() {
-      return Ok(format!("The scripts folder {} has no script.", status.scripts_dir));
+    let folders = folders(&status);
+    let off = off(&folders)?;
+    let listing = folders.scripts();
+    let row = |script: &Listed| {
+      let state = if let Some(first) = &script.shadowed_by {
+        format!(
+          "not loaded: {} has a script of this name, which is the one loaded",
+          first.display()
+        )
+      } else if off.contains(&script.name) {
+        "turned off".to_owned()
+      } else if status.scripts.contains(&script.name) {
+        "loaded".to_owned()
+      } else {
+        "not loaded: it failed, and the log says why".to_owned()
+      };
+      format!("{}: {state}", script.name)
+    };
+    if let [only] = folders.folders.as_slice()
+      && listing.unread.is_empty()
+    {
+      let dir = only.dir.display();
+      let rows: Vec<String> = listing.scripts.iter().map(row).collect();
+      return Ok(match rows.as_slice() {
+        [] => format!("The scripts folder {dir} has no script."),
+        rows => format!(
+          "The scripts of {dir}:
+{}",
+          rows.join(
+            "
+"
+          )
+        ),
+      });
     }
-    let rows: Vec<String> = names
-      .iter()
-      .map(|name| {
-        let state = if off.contains(name) {
-          "turned off"
-        } else if status.scripts.contains(name) {
-          "loaded"
-        } else {
-          "not loaded: it failed, and the log says why"
-        };
-        format!("{name}: {state}")
-      })
-      .collect();
-    Ok(format!("The scripts of {}:\n{}", status.scripts_dir, rows.join("\n")))
+    let mut text =
+      "The scripts, by the folders they are taken from, in the order of the scripthook's settings:".to_owned();
+    for folder in &folders.folders {
+      let only = folder
+        .only
+        .as_ref()
+        .map_or(String::new(), |only| format!(" (only {})", only.join(", ")));
+      text.push_str(&format!(
+        "
+{}{only}:",
+        folder.dir.display()
+      ));
+      if let Some((_, error)) = listing.unread.iter().find(|(dir, _)| *dir == folder.dir) {
+        text.push_str(&format!(
+          "
+  could not be read: {error}"
+        ));
+      }
+      for script in listing.scripts.iter().filter(|script| script.dir == folder.dir) {
+        text.push_str(&format!(
+          "
+  {}",
+          row(script)
+        ));
+      }
+    }
+    Ok(text)
   }
 
   /// Turns the script `name` off or on: at once in the game, and at every start and reload until changed.
   pub fn turn(&self, name: &str, on: bool) -> Result<String, String> {
     let status = self.client.status().map_err(sentence)?;
-    let dir = Path::new(&status.scripts_dir);
-    let (names, _) = folder(dir)?;
+    let folders = folders(&status);
+    let names = names(&folders);
     if !names.iter().any(|script| script == name) {
       return Err(no_script(name, &names));
     }
-    turned_off::set(dir, name, !on)
+    turned_off::set(&folders.off_dir, name, !on)
       .map_err(|error| format!("The list of scripts turned off was not written: {error}."))?;
     if !on {
       self.client.unload(name).map_err(sentence)?;
@@ -155,7 +199,8 @@ impl Game {
   /// Loads the script `name` again from its files; the others go on.
   pub fn reload_script(&self, name: &str) -> Result<String, String> {
     let status = self.client.status().map_err(sentence)?;
-    let (names, off) = folder(Path::new(&status.scripts_dir))?;
+    let folders = folders(&status);
+    let (names, off) = (names(&folders), off(&folders)?);
     if !names.iter().any(|script| script == name) {
       return Err(no_script(name, &names));
     }
@@ -203,18 +248,39 @@ impl Game {
   }
 }
 
-/// The scripts of the folder `dir`, and those of them turned off.
-fn folder(dir: &Path) -> Result<(Vec<String>, Vec<String>), String> {
-  let unreadable = |error| format!("The scripts folder {} could not be read: {error}.", dir.display());
-  Ok((
-    vi_js::script_names(dir).map_err(unreadable)?,
-    turned_off::read(dir).map_err(unreadable)?,
-  ))
+/// The folders the scripthook takes its scripts from, as it told them.
+fn folders(status: &Status) -> Folders {
+  let folders = status.script_folders().into_iter().map(|folder| Folder {
+    dir: PathBuf::from(folder.dir),
+    only: folder.only,
+  });
+  Folders {
+    folders: folders.collect(),
+    off_dir: PathBuf::from(status.turned_off_dir()),
+  }
+}
+
+/// The scripts of the folders that are there to load: the first of each name.
+fn names(folders: &Folders) -> Vec<String> {
+  let listed = folders.scripts().scripts.into_iter();
+  listed
+    .filter(|script| script.shadowed_by.is_none())
+    .map(|script| script.name)
+    .collect()
+}
+
+fn off(folders: &Folders) -> Result<Vec<String>, String> {
+  folders.off().map_err(|error| {
+    format!(
+      "The list of scripts turned off, in {}, could not be read: {error}.",
+      folders.off_dir.display()
+    )
+  })
 }
 
 fn no_script(name: &str, names: &[String]) -> String {
   format!(
-    "There is no script {name}. A script is a .js file of the scripts folder, or a folder of it with a main.js, \
+    "There is no script {name}. A script is a .js file of a scripts folder, or a folder of it with a main.js, \
      named as the file or the folder: {}.",
     names.join(", ")
   )

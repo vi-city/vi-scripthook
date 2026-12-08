@@ -44,6 +44,8 @@ fn status(tick: Option<Tick>) -> Answer {
     tick,
     scripts: vec!["a.js".to_owned(), "b.js".to_owned()],
     scripts_dir: r"E:\Larp\mods\scripts".to_owned(),
+    folders: Vec::new(),
+    off_dir: String::new(),
   })
 }
 
@@ -104,7 +106,7 @@ fn a_run_gives_the_value_with_what_was_logged_meanwhile() {
           "let = ;" => Answer::Eval(Evaluation::Rejected {
             reason: "unexpected token".to_owned(),
           }),
-          "forever" => Answer::Eval(Evaluation::Running),
+          "forever" => Answer::Eval(Evaluation::Running { run: Some(3) }),
           "paused" => Answer::NotTicking,
           _ => Answer::Eval(Evaluation::Returned { value: "42".to_owned() }),
         }

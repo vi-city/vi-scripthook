@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use vi_link::{Client, Costs, Evaluation, LinkError, LogLine, Status};
+use vi_link::{Client, Costs, Evaluation, LinkError, LogLine, ScriptFolder, Status};
 
 /// A tick older than this means the game is not running scripts now: it is loading or paused.
 const TICK_IS_STALE: Duration = Duration::from_secs(2);
@@ -28,7 +28,12 @@ pub enum GameState {
     /// Whether the game ran a script within the last seconds.
     ticking: bool,
     scripts: Vec<String>,
+    /// The first of the folders the scripts are taken from: the one the app edits.
     scripts_dir: String,
+    /// Where the list of the scripts turned off is kept.
+    off_dir: String,
+    /// Every folder the scripts are taken from, in order; the first is `scripts_dir`.
+    folders: Vec<ScriptFolder>,
   },
   Failed {
     reason: String,
@@ -55,6 +60,8 @@ pub enum Outcome {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Run {
   pub outcome: Outcome,
+  /// For a run still going on, the number `result` asks for what it comes to by.
+  pub run: Option<u32>,
   /// The value, the error with its stack, or why it was not run.
   pub text: String,
   /// The line of the code the error is on, counted from one, where it has one.
@@ -98,28 +105,15 @@ impl Game {
   /// Runs `source` in the game. `name` is what the run is called while it lasts: the snippet's file.
   pub fn run(&self, source: &str, name: Option<&str>, timeout: Duration) -> Run {
     let started = Instant::now();
-    let (outcome, text, line) = match self.client.eval(source, name, timeout) {
-      Ok(Evaluation::Returned { value }) => (Outcome::Returned, value, None),
-      Ok(Evaluation::Threw { error }) => {
-        let (text, line) = in_the_codes_own_lines(&error);
-        (Outcome::Threw, text, line)
-      }
-      Ok(Evaluation::Rejected { reason }) => {
-        let (text, line) = in_the_codes_own_lines(&reason);
-        (Outcome::Rejected, text, line)
-      }
-      Ok(Evaluation::Running) => (Outcome::Running, String::new(), None),
-      Ok(Evaluation::Stopped) => (Outcome::Stopped, String::new(), None),
-      Err(LinkError::NoServer) => (Outcome::NoGame, LinkError::NoServer.to_string(), None),
-      Err(LinkError::NotTicking) => (Outcome::NotTicking, LinkError::NotTicking.to_string(), None),
-      Err(error) => (Outcome::Failed, error.to_string(), None),
-    };
-    Run {
-      outcome,
-      text,
-      line,
-      ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-    }
+    let mut run = described(self.client.eval(source, name, timeout));
+    run.ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    run
+  }
+
+  /// What the run numbered `run` came to, which `run` told as still running: `Running` while it still is. Its `ms`
+  /// is none: the time is counted where it was started.
+  pub fn result(&self, run: u32) -> Run {
+    described(self.client.result(run))
   }
 
   /// The scripts that loaded.
@@ -172,11 +166,15 @@ impl Game {
 
 fn present(status: Status) -> GameState {
   let stale = u64::try_from(TICK_IS_STALE.as_millis()).unwrap_or(u64::MAX);
+  let off_dir = status.turned_off_dir().to_owned();
+  let folders = status.script_folders();
   GameState::Present {
     version: status.version,
     build: status.build,
     frame: status.tick.map(|tick| tick.frame),
     ticking: status.tick.is_some_and(|tick| tick.ago_ms < stale),
+    off_dir,
+    folders,
     scripts: status.scripts,
     scripts_dir: status.scripts_dir,
   }
@@ -209,4 +207,30 @@ pub fn in_the_codes_own_lines(error: &str) -> (String, Option<u32>) {
     lines.push(format!("{}line {own}", before.trim_end_matches('(')));
   }
   (lines.join("\n").trim_end().to_owned(), first)
+}
+
+fn described(evaluation: Result<Evaluation, LinkError>) -> Run {
+  let (outcome, text, line, run) = match evaluation {
+    Ok(Evaluation::Returned { value }) => (Outcome::Returned, value, None, None),
+    Ok(Evaluation::Threw { error }) => {
+      let (text, line) = in_the_codes_own_lines(&error);
+      (Outcome::Threw, text, line, None)
+    }
+    Ok(Evaluation::Rejected { reason }) => {
+      let (text, line) = in_the_codes_own_lines(&reason);
+      (Outcome::Rejected, text, line, None)
+    }
+    Ok(Evaluation::Running { run }) => (Outcome::Running, String::new(), None, run),
+    Ok(Evaluation::Stopped) => (Outcome::Stopped, String::new(), None, None),
+    Err(LinkError::NoServer) => (Outcome::NoGame, LinkError::NoServer.to_string(), None, None),
+    Err(LinkError::NotTicking) => (Outcome::NotTicking, LinkError::NotTicking.to_string(), None, None),
+    Err(error) => (Outcome::Failed, error.to_string(), None, None),
+  };
+  Run {
+    outcome,
+    run,
+    text,
+    line,
+    ms: 0,
+  }
 }

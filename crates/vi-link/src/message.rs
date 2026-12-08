@@ -20,6 +20,11 @@ pub enum Request {
   },
   /// The code run on request that is not over: its code has not finished, or a timer of it is still to come.
   Runs,
+  /// What the code `Eval` started under the number `run` came to, when its `Eval` stopped waiting first (`Running`).
+  /// Answered as `Eval`; once told, it is told no more.
+  Result {
+    run: u32,
+  },
   /// Stops every script and loads the scripts folder again.
   Reload,
   /// Loads the script `name` again from its files, or for the first time; the others go on. Answered as `Reload`.
@@ -81,7 +86,45 @@ pub struct Status {
   /// `None` until the game has run a script.
   pub tick: Option<Tick>,
   pub scripts: Vec<String>,
+  /// The first of the folders the scripts are taken from: where new scripts are made, with the snippets beside it.
   pub scripts_dir: String,
+  /// Every folder the scripts are taken from, in order. A scripthook from before there were several says none.
+  #[serde(default)]
+  pub folders: Vec<ScriptFolder>,
+  /// Where the list of the scripts turned off is kept. A scripthook from before it says none: it kept the list in
+  /// `scripts_dir`.
+  #[serde(default)]
+  pub off_dir: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScriptFolder {
+  pub dir: String,
+  /// The scripts taken from it, by name; all of them without.
+  #[serde(default)]
+  pub only: Option<Vec<String>>,
+}
+
+impl Status {
+  /// The folders the scripts are taken from, whichever scripthook answered.
+  pub fn script_folders(&self) -> Vec<ScriptFolder> {
+    if !self.folders.is_empty() {
+      return self.folders.clone();
+    }
+    vec![ScriptFolder {
+      dir: self.scripts_dir.clone(),
+      only: None,
+    }]
+  }
+
+  /// Where the list of the scripts turned off is kept, whichever scripthook answered.
+  pub fn turned_off_dir(&self) -> &str {
+    if self.off_dir.is_empty() {
+      &self.scripts_dir
+    } else {
+      &self.off_dir
+    }
+  }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,8 +147,11 @@ pub enum Evaluation {
   Rejected {
     reason: String,
   },
-  /// Not finished in the time asked for. It goes on in the game, and its result goes to the log.
-  Running,
+  /// Not finished in the time asked for. It goes on in the game; `Result` with `run` tells what it comes to.
+  Running {
+    #[serde(default)]
+    run: Option<u32>,
+  },
   /// A reload, or whoever asked for it to stop, ended it before it finished.
   Stopped,
 }

@@ -8,15 +8,15 @@ use std::{
 };
 
 use tracing::{error, info, warn};
-use vi_link::MCP_PORT;
 use vi_process::child;
 
 const PROGRAM: &str = "vi-mcp.exe";
-/// What the server logs, beside the scripthook's own log.
+/// What the server logs, in the folder of the scripthook's own log.
 const LOG_FILE: &str = "vi_mcp.log";
 
-/// Starts the server found beside `scripthook`, the path of this DLL. Without it the scripthook does all the rest.
-pub fn start(scripthook: &Path) {
+/// Starts the server found beside `scripthook`, the path of this DLL, at `port`, a client of the link at `pipe`,
+/// logging into `log_dir`. Without it the scripthook does all the rest.
+pub fn start(scripthook: &Path, port: u16, pipe: &str, log_dir: &Path) {
   let program = scripthook.with_file_name(PROGRAM);
   if !program.is_file() {
     info!(program = %program.display(), "no MCP server beside the scripthook");
@@ -24,13 +24,13 @@ pub fn start(scripthook: &Path) {
   }
   let mut command = Command::new(&program);
   command
-    .args(["--http", &MCP_PORT.to_string()])
+    .args(["--http", &port.to_string(), "--pipe", pipe])
     .stdin(Stdio::null())
     .stdout(Stdio::null())
-    .stderr(log(&scripthook.with_file_name(LOG_FILE)));
+    .stderr(log(&log_dir.join(LOG_FILE)));
   // Known limit: a server that ends at once, its port being taken, is not noticed here. Its log says so.
   match child::spawn_bound(&mut command) {
-    Ok(process) => info!(process, url = %format_args!("http://127.0.0.1:{MCP_PORT}/mcp"), "MCP server started"),
+    Ok(process) => info!(process, url = %format_args!("http://127.0.0.1:{port}/mcp"), "MCP server started"),
     Err(error) => error!(%error, "MCP server not started"),
   }
 }

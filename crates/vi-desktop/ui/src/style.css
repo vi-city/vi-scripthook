@@ -1553,3 +1553,69 @@ body.dragging-row * {
 .monaco-editor .monaco-hover .hover-copy-button {
   display: none;
 }
+
+/* Following what other programs write: the lines they changed, a note of it, and the tab following opened last. */
+
+.monaco-editor .changed-line {
+  background: #3dd68c14;
+}
+
+.monaco-editor .changed-bar {
+  width: 3px !important;
+  margin-left: 3px;
+  background: var(--ok);
+}
+
+.changed-note {
+  position: absolute;
+  top: 12px;
+  right: 24px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  box-shadow: 0 6px 16px #00000080;
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.changed-note[hidden] {
+  display: none;
+}
+
+.changed-note .live {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.changed-note .key {
+  color: var(--text-faint);
+  font: 10.5px var(--font-mono);
+}
+
+.tab.preview .name {
+  font-style: italic;
+}
+
+/* Several folders of scripts: where a folder after the first is, and the scripts of it the game does not load. */
+
+.tree .row.place-head .where {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree .row.left-out > :not(.marks) {
+  opacity: 0.55;
+}

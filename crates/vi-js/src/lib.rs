@@ -5,6 +5,8 @@ mod console;
 pub mod declare;
 mod eval;
 mod exchange;
+mod folders;
+pub mod keys;
 mod marshal;
 mod meter;
 mod modules;
@@ -27,8 +29,8 @@ use rquickjs::{Ctx, Exception, Value};
 use tracing::error;
 
 pub use crate::{
+  folders::{Folder, Folders, Listed, Listing},
   meter::{CommandCost, Costs, Run, ScriptCost, Timers},
-  scripts::script_names,
 };
 use crate::{
   modules::Modules,
@@ -96,7 +98,13 @@ impl Engine {
   /// Runs every script of `dir`: each `.js` file, and each folder with a `main.js`, in name order but for the
   /// scripts another imports, which come before it. Returns the names of those loaded; the others are logged.
   pub fn run_dir(&self, dir: &Path, now: Instant) -> io::Result<Vec<String>> {
-    scripts::load_dir(&self.registry, dir, now)?;
+    self.run_folders(&Folders::one(dir), now)
+  }
+
+  /// Runs the scripts of several folders, as `run_dir` those of one: in the folders' order, the first folder to
+  /// have a name keeping it.
+  pub fn run_folders(&self, folders: &Folders, now: Instant) -> io::Result<Vec<String>> {
+    scripts::load_all(&self.registry, folders, now)?;
     Ok(self.loaded())
   }
 
@@ -112,7 +120,7 @@ impl Engine {
     self.registry.unload(name)
   }
 
-  /// Loads the script `name` of the folder `run_dir` ran again, from its files as they are now; or for the first
+  /// Loads the script `name` of the folders that were run again, from its files as they are now; or for the first
   /// time, as when it is turned on.
   pub fn reload_script(&self, name: &str, now: Instant) -> Result<(), ScriptError> {
     self.registry.reload(name, now)

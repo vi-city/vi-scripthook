@@ -31,8 +31,8 @@ Run JavaScript in the running game and get its value, with the log lines written
 of an async function (`const ped = natives.playerPedId(); return natives.getEntityCoords(ped, true);`) or a single \
 expression (`natives.getClockHours()`). It sees `natives` (every command as a function, see `search_natives`), \
 `wait(ms)` (a promise; `await wait(0)` yields to the next frame), `setTimeout`, `setInterval` and `setTick` with \
-their `clear` functions and `console` (written to the log). It runs in an engine of its own, apart from the \
-loaded scripts, and calls what a script exports with `(await import(\"script:<name>\")).<function>(...)`. \
+their `clear` functions, `keys` and `mouse` (`keys.isDown(\"F6\")`, `keys.pressed(\"Mouse1\")`, `mouse.wheel()`: the keyboard and the mouse while the game is in front) and `console` (written to \
+the log). It runs in an engine of its own, apart from the loaded scripts, and calls what a script exports with `(await import(\"script:<name>\")).<function>(...)`. \
 This changes the person's game: ask before anything that moves, spawns, deletes or saves.";
 
 #[derive(Deserialize, schemars::JsonSchema)]

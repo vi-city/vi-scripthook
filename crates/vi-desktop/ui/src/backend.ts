@@ -15,6 +15,8 @@ export type GameState =
       ticking: boolean;
       scripts: string[];
       scripts_dir: string;
+      off_dir: string;
+      folders: { dir: string; only: string[] | null }[];
     }
   | { state: "failed"; reason: string };
 
@@ -28,14 +30,21 @@ export type Outcome =
   | "no_game"
   | "failed";
 
-export type Run = { outcome: Outcome; text: string; line: number | null; ms: number };
+/** `run`, for one still running, is the number `runResult` asks for what it comes to by. */
+export type Run = { outcome: Outcome; run: number | null; text: string; line: number | null; ms: number };
 
 export type Level = "error" | "warn" | "info" | "debug" | "trace";
 export type LogLine = { number: number; level: Level; source: string; text: string };
 export type Log = { lines: LogLine[]; lost: boolean; last: number };
 
-/** One of the two folders of `.js` files: what is run on request, and what the game loads. */
-export type Place = "snippets" | "scripts";
+/**
+ * A folder of `.js` files the app edits: what is run on request, the first folder the game loads its scripts from
+ * (the person's own), and each folder of scripts after it, by its place in the scripthook's list.
+ */
+export type Place = "snippets" | "scripts" | `scripts.${number}`;
+
+/** A place and where it is, once that is known; `only` are the scripts the game takes from it, all without. */
+export type PlaceInfo = { place: Place; dir: string | null; only: string[] | null };
 
 /** `names` are the files and `folders` every folder, empty ones too, by paths with `/`; `off` the scripts turned off. */
 export type Folder = { dir: string | null; names: string[]; folders: string[]; off: string[] };
@@ -97,11 +106,15 @@ export interface Backend {
   log(after: number): Promise<Log | null>;
   /** `name` is what the run is called while it lasts, where the costs are shown: the snippet's file. */
   run(source: string, name: string | null, timeoutMs: number): Promise<Run>;
+  /** What a run told as `running` came to: `running` still while it is; its `ms` is none. */
+  runResult(run: number): Promise<Run>;
   /** Stops code run on request by its number. Whether there was such a run, not over yet. */
   stopRun(run: number): Promise<boolean>;
   /** The code run on request that is not over. None while the game is not there, or not running scripts. */
   runs(): Promise<Lasting[]>;
   reload(): Promise<string[]>;
+  /** Every place: the snippets, then the folders of scripts in the scripthook's order. */
+  places(): Promise<PlaceInfo[]>;
   folder(place: Place): Promise<Folder>;
   read(place: Place, name: string): Promise<string>;
   write(place: Place, name: string, content: string): Promise<void>;
@@ -139,9 +152,11 @@ const tauri: Backend = {
   monitor: (seconds, detail, ask) => invoke("monitor", { seconds, detail, ask }),
   log: (after) => invoke("log", { after }),
   run: (source, name, timeoutMs) => invoke("run", { source, name, timeoutMs }),
+  runResult: (run) => invoke("run_result", { run }),
   stopRun: (run) => invoke("run_stop", { run }),
   runs: () => invoke("runs"),
   reload: () => invoke("reload"),
+  places: () => invoke("places"),
   folder: (place) => invoke("folder", { place }),
   read: (place, name) => invoke("file_read", { place, name }),
   write: (place, name, content) => invoke("file_write", { place, name, content }),

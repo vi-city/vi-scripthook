@@ -2,16 +2,23 @@
 
 use std::{
   fs, io,
-  path::{Path, PathBuf},
+  path::PathBuf,
   sync::Arc,
   time::{Duration, Instant},
 };
 
 use parking_lot::Mutex;
 use rquickjs::{CatchResultExt, Ctx, Function, Module, Object, Value, object::Property};
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
-use crate::{ScriptError, describe, drain, exchange::Copied, meter::Meter, modules::Modules, realm::Realm, turned_off};
+use crate::{
+  ScriptError, describe, drain,
+  exchange::Copied,
+  folders::{Folders, Listed},
+  meter::Meter,
+  modules::Modules,
+  realm::Realm,
+};
 
 /// The file of a script that is a folder, the one that runs.
 pub const MAIN: &str = "main.js";
@@ -41,58 +48,33 @@ impl Entry {
   }
 }
 
-/// The names of the scripts of `dir`, turned off or not, in name order: each `.js` file, and each folder with a
-/// `main.js` in it.
-pub fn script_names(dir: &Path) -> io::Result<Vec<String>> {
-  let mut names = Vec::new();
-  for item in fs::read_dir(dir)? {
-    let item = item?;
-    let name = item.file_name().to_string_lossy().into_owned();
-    let script = if item.file_type()?.is_dir() {
-      item.path().join(MAIN).is_file()
-    } else {
-      name.ends_with(".js")
-    };
-    if script {
-      names.push(name);
-    }
+/// The script `listed`, read from its folder.
+fn entry_of(listed: &Listed) -> io::Result<Entry> {
+  let name = listed.name.clone();
+  let path = listed.dir.join(&name);
+  if !path.is_dir() {
+    return Ok(Entry {
+      module: name.clone(),
+      source: fs::read_to_string(&path)?,
+      folder: None,
+      name,
+    });
   }
-  names.sort();
-  Ok(names)
-}
-
-/// The scripts of `dir`, in name order, but for those turned off.
-pub fn entries(dir: &Path) -> io::Result<Vec<Entry>> {
-  let off = turned_off::read(dir)?;
-  script_names(dir)?
-    .into_iter()
-    .filter(|name| !off.contains(name))
-    .map(|name| {
-      let path = dir.join(&name);
-      if !path.is_dir() {
-        return Ok(Entry {
-          module: name.clone(),
-          source: fs::read_to_string(&path)?,
-          folder: None,
-          name,
-        });
-      }
-      Ok(Entry {
-        module: format!("{name}/{MAIN}"),
-        source: fs::read_to_string(path.join(MAIN))?,
-        folder: Some((format!("{name}/"), path)),
-        name,
-      })
-    })
-    .collect()
+  Ok(Entry {
+    module: format!("{name}/{MAIN}"),
+    source: fs::read_to_string(path.join(MAIN))?,
+    folder: Some((format!("{name}/"), path)),
+    name,
+  })
 }
 
 pub struct Registry {
   budget: Duration,
   /// The scripts count time from here.
   started: Instant,
-  /// The scripts folder, once one is run: where a script that another imports is found if it is not loaded yet.
-  dir: Mutex<Option<PathBuf>>,
+  /// The folders the scripts are of, once they are run: where a script that another imports is found if it is not
+  /// loaded yet.
+  folders: Mutex<Option<Folders>>,
   loaded: Mutex<Vec<Arc<Realm>>>,
   /// The scripts being loaded, outermost first: one that imports another of them imports in a circle.
   loading: Mutex<Vec<String>>,
@@ -104,7 +86,7 @@ impl Registry {
     Arc::new(Self {
       budget,
       started: Instant::now(),
-      dir: Mutex::new(None),
+      folders: Mutex::new(None),
       loaded: Mutex::new(Vec::new()),
       loading: Mutex::new(Vec::new()),
       meter: Meter::default(),
@@ -123,8 +105,8 @@ impl Registry {
     &self.meter
   }
 
-  pub fn set_dir(&self, dir: &Path) {
-    *self.dir.lock() = Some(dir.to_owned());
+  pub fn set_folders(&self, folders: &Folders) {
+    *self.folders.lock() = Some(folders.clone());
   }
 
   pub fn names(&self) -> Vec<String> {
@@ -209,25 +191,27 @@ impl Registry {
     realm.enter(self.micros(Instant::now()), false, None, function_names)?
   }
 
-  /// The script `name` of the scripts folder, not loaded yet.
+  /// The script `name` of the folders, not loaded yet.
   fn entry(&self, name: &str) -> Result<Entry, String> {
-    let dir = self
-      .dir
+    let folders = self
+      .folders
       .lock()
       .clone()
       .ok_or_else(|| format!("there is no script {name}"))?;
     let wanted = format!("{name}.js");
-    let off = turned_off::read(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    let off = folders
+      .off()
+      .map_err(|error| format!("{}: {error}", folders.off_dir.display()))?;
     if off.iter().any(|listed| *listed == name || *listed == wanted) {
       return Err(format!("{name} is turned off"));
     }
-    let entries = entries(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
-    let mut found = entries
+    let listed = folders
+      .scripts()
+      .scripts
       .into_iter()
-      .filter(|entry| entry.name == name || entry.name == wanted);
-    found
-      .next()
-      .ok_or_else(|| format!("there is no script {name} in {}", dir.display()))
+      .find(|listed| listed.shadowed_by.is_none() && (listed.name == name || listed.name == wanted))
+      .ok_or_else(|| format!("there is no script {name} in {}", shown(&folders)))?;
+    entry_of(&listed).map_err(|error| format!("{}: {error}", listed.dir.display()))
   }
 
   /// Calls the function `export` of the script `name` with `args`, inside that script, and stops it at `deadline`:
@@ -303,15 +287,52 @@ fn function_names(ctx: &Ctx<'_>) -> Result<Vec<String>, String> {
   Ok(names)
 }
 
-/// Loads every script of `dir`, each with the scripts it imports, and logs what did not load.
-pub fn load_dir(registry: &Arc<Registry>, dir: &Path, now: Instant) -> io::Result<()> {
-  registry.set_dir(dir);
-  for entry in entries(dir)? {
-    let name = entry.name.clone();
-    if let Err(error) = registry.load(&entry, now) {
-      // Under the target of what scripts write, so that it shows with their lines.
-      error!(target: "script", script = %name, "not loaded: {error}");
+/// The folders, as an error names them.
+fn shown(folders: &Folders) -> String {
+  let dirs: Vec<String> = folders
+    .folders
+    .iter()
+    .map(|folder| folder.dir.display().to_string())
+    .collect();
+  dirs.join(", ")
+}
+
+/// Loads every script of `folders` that is not turned off, each with the scripts it imports, and logs what did not
+/// load and why: a folder that is not there, a name an earlier folder has, a script that failed. `Err` when the
+/// list of the scripts turned off cannot be read: nothing is loaded then, rather than what was turned off.
+pub fn load_all(registry: &Arc<Registry>, folders: &Folders, now: Instant) -> io::Result<()> {
+  registry.set_folders(folders);
+  let off = folders.off()?;
+  let listing = folders.scripts();
+  for (dir, error) in &listing.unread {
+    if error.kind() == io::ErrorKind::NotFound {
+      info!(dir = %dir.display(), "no such scripts folder: nothing to run from it");
+    } else {
+      warn!(dir = %dir.display(), %error, "a scripts folder could not be read");
     }
   }
+  for listed in listing.scripts.iter().filter(|listed| !off.contains(&listed.name)) {
+    load_listed(registry, listed, now);
+  }
   Ok(())
+}
+
+/// Loads one script of the folders, or logs why not, under the target of what scripts write, so that it shows with
+/// their lines.
+fn load_listed(registry: &Arc<Registry>, listed: &Listed, now: Instant) {
+  let name = &listed.name;
+  if let Some(first) = &listed.shadowed_by {
+    let (dir, first) = (listed.dir.display(), first.display());
+    warn!(
+      target: "script", script = %name,
+      "not loaded from {dir}: {first} has a script of this name, which is the one loaded"
+    );
+    return;
+  }
+  let loaded = entry_of(listed)
+    .map_err(|error| ScriptError(error.to_string()))
+    .and_then(|entry| registry.load(&entry, now));
+  if let Err(error) = loaded {
+    error!(target: "script", script = %name, "not loaded: {error}");
+  }
 }

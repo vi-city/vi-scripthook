@@ -230,6 +230,10 @@
   width: 76px;
 }
 
+.cell.number.wide {
+  width: 96px;
+}
+
 .cell.share {
   gap: 9px;
   width: 104px;
@@ -351,7 +355,7 @@
   flex: none;
   flex-direction: column;
   gap: 18px;
-  width: 340px;
+  width: 352px;
   padding: 18px 20px 16px;
   overflow-y: auto;
   border-left: 1px solid var(--border);
@@ -383,6 +387,18 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.detail-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detail-section-head .note {
+  color: var(--text-faint);
+  font-size: 11px;
 }
 
 .split {
@@ -446,12 +462,12 @@
 }
 
 .command .track {
-  width: 48px;
+  width: 36px;
   height: 3px;
 }
 
 .command .calls {
-  width: 44px;
+  width: 72px;
   color: var(--text-faint);
   font: 11.5px var(--font-mono);
   text-align: right;
@@ -577,8 +593,13 @@
   display: none;
 }
 
+/* Gives way before the name does. */
 .monitor-row .script .tag {
-  flex: none;
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-faint);
   font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

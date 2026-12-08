@@ -1,14 +1,17 @@
-import type { Folder, GameState, Place } from "./backend";
+import type { Folder, GameState, Place, PlaceInfo } from "./backend";
 import { ask } from "./dialog";
 import { type Child, fill, h, icon } from "./dom";
 import { type Dragged, destination, treeDragging } from "./drag";
 import { type MenuItem, showMenu } from "./menu";
+import { type Folders, isScripts, leftOut, titleOf, whereOf } from "./places";
 
 /** A file of one of the two folders, named by its path in it with `/`: `racing/track/layout.js`. */
 export type FileRef = { place: Place; name: string };
 
 export type SidebarView = {
-  folders: Record<Place, Folder | null>;
+  /** The places in the tree's order: the snippets, then each folder of scripts. */
+  places: PlaceInfo[];
+  folders: Folders;
   active: FileRef | null;
   game: GameState;
   /** The snippets that left something running in the game. */
@@ -41,7 +44,6 @@ type Editing =
 
 type Branch = { folders: Map<string, Branch>; files: string[] };
 
-const PLACES: Place[] = ["snippets", "scripts"];
 /** The file of a script that is a folder, the one the game runs. */
 const MAIN = "main.js";
 /** The left padding of a place's own row, `snippets` or `scripts`. */
@@ -149,7 +151,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     }
     const file = { place, name: path };
     if (isMain(file) && !(await mainMayGo(path.split("/")[0] ?? "", "Move"))) return;
-    if (place === "scripts" && !path.includes("/") && into !== "" && !(await scriptMayJoin(path, into))) return;
+    if (isScripts(place) && !path.includes("/") && into !== "" && !(await scriptMayJoin(path, into))) return;
     await attempt(place, events.rename(file, to));
   }
 
@@ -168,7 +170,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     return answer.confirmed;
   }
   const isMain = (file: FileRef) =>
-    file.place === "scripts" && file.name.split("/").length === 2 && baseName(file.name) === MAIN;
+    isScripts(file.place) && file.name.split("/").length === 2 && baseName(file.name) === MAIN;
 
   function nameInput(
     place: Place,
@@ -252,17 +254,19 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     ];
   }
 
-  function scriptItems(script: string, folder: Folder): MenuItem[] {
+  /** Turning a script off and on and loading it again; none of it for a script the game does not take. */
+  function scriptItems(place: Place, script: string, folder: Folder): MenuItem[] {
+    if (leftOut(view.places, view.folders, place, script) !== null) return [];
     const off = folder.off.includes(script);
     return [
       off
-        ? { icon: "power", label: "Turn on", run: () => void attempt("scripts", events.turn(script, true)) }
-        : { icon: "power", label: "Turn off", run: () => void attempt("scripts", events.turn(script, false)) },
+        ? { icon: "power", label: "Turn on", run: () => void attempt(place, events.turn(script, true)) }
+        : { icon: "power", label: "Turn off", run: () => void attempt(place, events.turn(script, false)) },
       {
         icon: "reload",
         label: `Reload ${script}`,
         disabled: off || view.game.state !== "present",
-        run: () => void attempt("scripts", events.reloadScript(script)),
+        run: () => void attempt(place, events.reloadScript(script)),
       },
       "separator",
     ];
@@ -301,11 +305,16 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       );
     }
     const isActive = view.active?.place === place && view.active.name === name;
-    // A file at the top of the scripts is a script of its own.
-    const isScript = place === "scripts" && !name.includes("/");
+    // A file at the top of a folder of scripts is a script of its own.
+    const isScript = isScripts(place) && !name.includes("/");
+    const out = isScript ? leftOut(view.places, view.folders, place, name) : null;
     const row = h(
       "div",
-      { class: isActive ? "row file active" : "row file", title: baseName(name), onclick: () => events.open(file) },
+      {
+        class: `row file${isActive ? " active" : ""}${out === null ? "" : " left-out"}`,
+        title: baseName(name),
+        onclick: () => events.open(file),
+      },
       noChevron(),
       icon("file"),
       h("span", { class: "name" }, baseName(name)),
@@ -313,7 +322,8 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
         isScript && scriptCost(name),
         place === "snippets" && scriptCost(`snippet:${name}`),
         place === "snippets" && view.running.includes(name) && h("span", { class: "dot", title: "Still running in the game" }),
-        isScript && scriptMark(name, folder),
+        out !== null && h("span", { class: "note" }, out),
+        isScript && out === null && scriptMark(name, folder),
       ),
     );
     row.setAttribute("role", "button");
@@ -321,7 +331,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     row.dataset.file = name;
     row.dataset.drag = "";
     const items = (): MenuItem[] => [
-      ...(isScript ? scriptItems(name, folder) : []),
+      ...(isScript ? scriptItems(place, name, folder) : []),
       { icon: "pencil", label: "Rename", key: "F2", run: () => void renameFile(file) },
       { icon: "copy", label: "Copy path", run: () => events.copyPath(place, name) },
       "separator",
@@ -339,13 +349,14 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     }
     const empty = below.files.length === 0 && below.folders.size === 0;
     const open = !empty && !folded.has(`${place}/${path}/`);
-    const atTop = place === "scripts" && depth === 1;
+    const atTop = isScripts(place) && depth === 1;
     const isScript = atTop && below.files.includes(`${path}/${MAIN}`);
-    const note = empty ? "empty" : atTop && !isScript ? `no ${MAIN}: not run` : null;
+    const out = isScript ? leftOut(view.places, view.folders, place, name) : null;
+    const note = out ?? (empty ? "empty" : atTop && !isScript ? `no ${MAIN}: not run` : null);
     const row = h(
       "div",
       {
-        class: "row folder-row nested",
+        class: out === null ? "row folder-row nested" : "row folder-row nested left-out",
         title: isScript ? `The script ${name}: the game runs its ${MAIN}` : name,
         onclick: () => {
           if (open) folded.add(`${place}/${path}/`);
@@ -359,7 +370,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       marks(
         note !== null && h("span", { class: "note" }, note),
         isScript && scriptCost(name),
-        isScript && scriptMark(name, folder),
+        isScript && out === null && scriptMark(name, folder),
       ),
     );
     row.setAttribute("role", "button");
@@ -368,7 +379,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     // A script that is a folder stays at the top: anywhere else it would be a folder and no longer a script.
     if (!isScript) row.dataset.drag = "";
     const items = (): MenuItem[] => [
-      ...(isScript ? scriptItems(name, folder) : []),
+      ...(isScript ? scriptItems(place, name, folder) : []),
       ...creating(place, `${path}/`),
       "separator",
       { icon: "pencil", label: "Rename", key: "F2", run: () => edit({ kind: "rename", place, path, folder: true }) },
@@ -411,8 +422,11 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     return rows;
   }
 
-  function placeRows(place: Place): HTMLElement[] {
-    const folder = view.folders[place];
+  function placeRows(info: PlaceInfo): HTMLElement[] {
+    const place = info.place;
+    const folder = view.folders[place] ?? null;
+    // A folder of scripts after the first is called by its own name, with where it is beside it.
+    const more = place !== "snippets" && place !== "scripts";
     const open = !folded.has(`${place}/`);
     const plus = h(
       "button",
@@ -435,7 +449,8 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       { class: "row folder-row place-head", title: folder?.dir ?? "", onclick: toggle },
       icon(open ? "chevronDown" : "chevronRight", 14),
       icon(open ? "folderOpen" : "folder", 14),
-      h("span", { class: "name" }, place),
+      h("span", { class: "name" }, titleOf(info)),
+      more && h("span", { class: "where" }, whereOf(info)),
       h("span", { class: "folder-actions" }, plus),
     );
     head.setAttribute("role", "button");
@@ -461,7 +476,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
   const dragging = treeDragging(tree, (dragged, into) => void moveTo(dragged, into));
 
   function render() {
-    fill(tree, ...PLACES.flatMap(placeRows));
+    fill(tree, ...view.places.flatMap(placeRows));
     paintCosts();
     dragging.paint();
   }

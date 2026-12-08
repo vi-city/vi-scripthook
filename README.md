@@ -30,6 +30,10 @@ them, and an MCP server through which an AI agent can look up commands and run c
 
 To remove it, delete those three files. The zip's `README.txt` says the same, with the examples and the desktop app.
 
+The scripthook's settings are in `Larp\mods\vi_scripthook_conf.toml`, which it writes with the defaults the first time
+the game starts: the folders the scripts are taken from (a cloned repository of scripts is a folder as it is), the
+reload key, how long a script may run in a frame, the log, and whether the MCP server starts and on which port.
+
 The DLL that loads the scripthook takes the place of a system DLL, which is how mods get into a game, and none of
 the files is signed: an antivirus may flag them. They are built from this repository by its release workflow.
 

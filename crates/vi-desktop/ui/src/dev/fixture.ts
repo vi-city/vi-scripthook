@@ -1,6 +1,6 @@
 // A stand-in for the app's Rust half, for looking at the window in Vite's dev server without the app or the game.
 // It is loaded only there (`backend.ts`), and the status bar says it is in use. `?game=off` is the window without
-// the game; `?run=threw` makes Run throw.
+// the game; `?run=threw` makes Run throw, and `?run=slow` runs past its time and returns a while later.
 
 import type { Backend, FilesChanged, GameState, LogLine, Place, Run } from "../backend";
 
@@ -114,9 +114,20 @@ const scripts = new Map<string, string>([
   ["hud/main.js", 'import { lap } from "script:racing";\n\nconsole.log(`lap ${lap(4)}`);\n'],
   ["drift/notes.js", "// Not a script: this folder has no main.js.\n"],
 ]);
-const files: Record<Place, Map<string, string>> = { snippets, scripts };
+/** A second folder of scripts, as a cloned repository: the game takes `noclip` and `hud` from it, not `weather.js`. */
+const more = new Map<string, string>([
+  ["noclip/main.js", "export function toggle() {\n  return 'noclip on';\n}\n"],
+  ["hud/main.js", "// The first folder has a hud too: that one is loaded.\n"],
+  ["weather.js", "// Not among the folder's `only`: the game leaves it.\n"],
+]);
+const MORE_DIR = "E:\\gta6\\projects\\vi-scripts";
+const files: Record<Place, Map<string, string>> = { snippets, scripts, "scripts.1": more };
 /** Folders with no file in them. */
-const emptyFolders: Record<Place, Set<string>> = { snippets: new Set(), scripts: new Set(["racing/audio"]) };
+const emptyFolders: Record<Place, Set<string>> = {
+  snippets: new Set(),
+  scripts: new Set(["racing/audio"]),
+  "scripts.1": new Set(),
+};
 const off = new Set(["position.js"]);
 /** As the game would: the files at the top and the folders with a main.js, but those turned off and one that does
  * not parse. */
@@ -125,6 +136,7 @@ const loaded = () =>
     .filter((name) => !name.includes("/") || /^[^/]+\/main\.js$/.test(name))
     .map((name) => name.replace(/\/main\.js$/, ""))
     .filter((name) => name !== "broken.js" && !off.has(name))
+    .concat(off.has("noclip") ? [] : ["noclip"])
     .sort();
 /** Every folder of `place`: those of its files, and the empty ones. */
 const foldersOf = (place: Place) => {
@@ -159,6 +171,11 @@ export const fixture: Backend = {
       ticking: true,
       scripts: loaded(),
       scripts_dir: "E:\\gta6\\Larp\\mods\\scripts",
+      off_dir: "E:\\gta6\\Larp\\mods",
+      folders: [
+        { dir: "E:\\gta6\\Larp\\mods\\scripts", only: null },
+        { dir: MORE_DIR, only: ["noclip", "hud"] },
+      ],
     };
   },
   async monitor(seconds, detail) {
@@ -213,22 +230,42 @@ export const fixture: Backend = {
   },
   async run(): Promise<Run> {
     if (gameOff) {
-      return { outcome: "no_game", text: "the game is not running, or the scripthook is not loaded in it", line: null, ms: 0 };
+      return { outcome: "no_game", run: null, text: "the game is not running, or the scripthook is not loaded in it", line: null, ms: 0 };
     }
     print("info", "at -261.4, 1469.0, 4.1");
     await pause(531);
     if (query.get("run") === "threw") {
-      return { outcome: "threw", text: "ReferenceError: pedd is not defined\n    at anonymous line 9", line: 9, ms: 516 };
+      return { outcome: "threw", run: null, text: "ReferenceError: pedd is not defined\n    at anonymous line 9", line: 9, ms: 516 };
+    }
+    if (query.get("run") === "slow") {
+      slowUntil = Date.now() + 3000;
+      return { outcome: "running", run: 12, text: "", line: null, ms: 10_000 };
     }
     const value = { at: { x: -261.396240234375, y: 1469.039794921875, z: 4.138449668884277 }, heading: 4.110237121582031, health: 171 };
-    return { outcome: "returned", text: JSON.stringify(value, null, 2), line: null, ms: 531 };
+    return { outcome: "returned", run: null, text: JSON.stringify(value, null, 2), line: null, ms: 531 };
+  },
+  async runResult(run) {
+    if (run !== 12 || slowUntil === 0) {
+      return { outcome: "failed", run: null, text: `there is no result of run ${run} to tell`, line: null, ms: 0 };
+    }
+    if (Date.now() < slowUntil) return { outcome: "running", run, text: "", line: null, ms: 0 };
+    slowUntil = 0;
+    return { outcome: "returned", run: null, text: '"the player is now cs_vicki"', line: null, ms: 0 };
   },
   async reload() {
     return loaded();
   },
+  async places() {
+    const mods = gameOff ? null : "E:\\gta6\\Larp\\mods\\";
+    return [
+      { place: "snippets", dir: mods && `${mods}snippets`, only: null },
+      { place: "scripts", dir: mods && `${mods}scripts`, only: null },
+      { place: "scripts.1", dir: mods && MORE_DIR, only: ["noclip", "hud"] },
+    ];
+  },
   async folder(place) {
-    const dir = `E:\\gta6\\Larp\\mods\\${place}`;
-    return { dir, names: [...files[place].keys()].sort(), folders: foldersOf(place), off: place === "scripts" ? [...off] : [] };
+    const dir = place === "scripts.1" ? MORE_DIR : `E:\\gta6\\Larp\\mods\\${place}`;
+    return { dir, names: [...files[place].keys()].sort(), folders: foldersOf(place), off: place === "snippets" ? [] : [...off] };
   },
   async createFolder(place, folder) {
     if (foldersOf(place).includes(folder)) throw new Error(`there is a ${folder} already`);
@@ -261,18 +298,22 @@ export const fixture: Backend = {
   },
   async write(place, name, content) {
     files[place].set(name, content);
+    told(place, [name]);
   },
   async create(place, name) {
     if (files[place].has(name)) throw new Error(`there is a ${name} already`);
     files[place].set(name, "");
+    told(place, [name]);
   },
   async rename(place, from, to) {
     if (files[place].has(to)) throw new Error(`there is a ${to} already`);
     files[place].set(to, files[place].get(from) ?? "");
     files[place].delete(from);
+    told(place, [from, to]);
   },
   async remove(place, name) {
     files[place].delete(name);
+    told(place, [name]);
   },
   async install(name, replace) {
     if (scripts.has(name) && !replace) return { installed: "exists" };
@@ -299,6 +340,10 @@ export const fixture: Backend = {
 };
 
 let filesChanged: (change: FilesChanged) => void = () => {};
+/** When the slow run of `?run=slow` comes to its value. */
+let slowUntil = 0;
+/** As the app's watch does: what the window wrote itself is told too, a while after (`watch.rs`). */
+const told = (place: Place, names: string[]) => setTimeout(() => filesChanged({ place, names }), 250);
 
 /** Changes made as another editor would, from the browser's console: `viDisk.write("snippets", "a.js", "1")`. */
 Object.assign(window, {

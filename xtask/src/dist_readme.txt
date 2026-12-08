@@ -17,6 +17,15 @@ INSTALL
 
 To remove it, delete those three files.
 
+SETTINGS
+
+The first time the game starts with it, the scripthook writes Larp\mods\vi_scripthook_conf.toml: the folders
+the scripts are taken from, the key that reloads them (F11), how long a script may run in a frame, the log file and
+how much it says, and whether the MCP server starts and on which port. Each setting says what it does. The
+folders of scripts are read again at every reload, so one added there needs no restart of the game; the rest is
+read when the game starts. Delete the file to have the defaults written again. This package carries none, so an
+update keeps yours.
+
 SCRIPTS
 
 Scripts are .js files in Larp\mods\scripts (make the folder), or folders there with a main.js that imports the
