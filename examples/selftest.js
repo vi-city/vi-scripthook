@@ -1,8 +1,6 @@
 // Checks the script engine and a handful of commands against the running game. It only reads: nothing in the game
 // is changed. The results go to vi_scripthook.log, one line a check and a summary at the end.
 
-const { clock, entity, misc, player, water } = natives;
-
 let passed = 0;
 let failed = 0;
 
@@ -44,86 +42,86 @@ const throwsTypeError = (call) => {
 console.log("selftest: waiting for the world");
 let ped = null;
 for (let steady = 0; steady < 20; steady++) {
-  const now = player.playerPedId();
-  if (now !== ped || !now || !entity.doesEntityExist(now)) steady = 0;
+  const now = natives.playerPedId();
+  if (now !== ped || !now || !natives.doesEntityExist(now)) steady = 0;
   ped = now;
   await wait(100);
 }
 
 // The engine and the tick.
 {
-  const frame = misc.getFrameCount();
+  const frame = natives.getFrameCount();
   await wait(0);
-  check("wait(0) resumes in a later frame", () => expect(misc.getFrameCount() > frame, misc.getFrameCount() - frame));
+  check("wait(0) resumes in a later frame", () => expect(natives.getFrameCount() > frame, natives.getFrameCount() - frame));
 
   const turns = 30;
-  const before = misc.getFrameCount();
+  const before = natives.getFrameCount();
   for (let turn = 0; turn < turns; turn++) await wait(0);
-  const frames = misc.getFrameCount() - before;
+  const frames = natives.getFrameCount() - before;
   check("a script has one turn a frame", () => expect(frames === turns, `${turns} turns in ${frames} frames`));
 
-  const timer = misc.getGameTimer();
+  const timer = natives.getGameTimer();
   const started = Date.now();
   await wait(500);
   const real = Date.now() - started;
   check("wait(500) takes at least half a second", () => expect(real >= 500, `${real} ms`));
-  check("the game timer runs", () => expect(misc.getGameTimer() > timer, `${misc.getGameTimer() - timer} ms`));
-  check("the frame time is a fraction of a second", () => expect(between(misc.getFrameTime(), 0.0001, 1), misc.getFrameTime()));
+  check("the game timer runs", () => expect(natives.getGameTimer() > timer, `${natives.getGameTimer() - timer} ms`));
+  check("the frame time is a fraction of a second", () => expect(between(natives.getFrameTime(), 0.0001, 1), natives.getFrameTime()));
 }
 
 // Numbers out.
 check("the clock is a time of day", () => {
-  const time = [clock.getClockHours(), clock.getClockMinutes(), clock.getClockSeconds()];
+  const time = [natives.getClockHours(), natives.getClockMinutes(), natives.getClockSeconds()];
   return expect(between(time[0], 0, 23) && between(time[1], 0, 59) && between(time[2], 0, 59), time.join(":"));
 });
 
 // Entities in, values of every kind out.
 check("the player is an entity handle", () => expect(/^[0-9A-F]{32}$/.test(ped), ped));
-check("the player exists", () => entity.doesEntityExist(ped) === true);
-check("no entity does not exist", () => entity.doesEntityExist(null) === false);
-check("the same handle comes back each time", () => player.playerPedId() === ped);
+check("the player exists", () => natives.doesEntityExist(ped) === true);
+check("no entity does not exist", () => natives.doesEntityExist(null) === false);
+check("the same handle comes back each time", () => natives.playerPedId() === ped);
 
-const at = entity.getEntityCoords(ped, true);
+const at = natives.getEntityCoords(ped, true);
 check("the player is somewhere", () => expect(isVector(at), at));
-check("the player has health", () => expect(Number.isInteger(entity.getEntityHealth(ped)), entity.getEntityHealth(ped)));
-check("the player is alive", () => entity.isEntityDead(ped) === false);
-check("the player faces a direction", () => expect(between(entity.getEntityHeading(ped), 0, 360), entity.getEntityHeading(ped)));
+check("the player has health", () => expect(Number.isInteger(natives.getEntityHealth(ped)), natives.getEntityHealth(ped)));
+check("the player is alive", () => natives.isEntityDead(ped) === false);
+check("the player faces a direction", () => expect(between(natives.getEntityHeading(ped), 0, 360), natives.getEntityHeading(ped)));
 
 // A 64-bit value out and back in, and vectors written through pointers.
-const model = entity.getEntityModel(ped);
+const model = natives.getEntityModel(ped);
 check("the player's model is a 64-bit hash", () => expect(typeof model === "bigint" && model !== 0n, model));
 check("the model has dimensions", () => {
-  const [minimum, maximum] = misc.getModelDimensions(model);
+  const [minimum, maximum] = natives.getModelDimensions(model);
   const ordered = minimum.x < maximum.x && minimum.y < maximum.y && minimum.z < maximum.z;
   return expect(isVector(minimum) && isVector(maximum) && ordered, { minimum, maximum });
 });
 
 // A string in.
 check("a string is hashed", () => {
-  const hash = misc.getHashKey("adder");
-  return expect(Number.isInteger(hash) && hash !== 0 && hash === misc.getHashKey("adder"), `0x${hash.toString(16)}`);
+  const hash = natives.getHashKey("adder");
+  return expect(Number.isInteger(hash) && hash !== 0 && hash === natives.getHashKey("adder"), `0x${hash.toString(16)}`);
 });
-check("different strings hash differently", () => misc.getHashKey("adder") !== misc.getHashKey("zentorno"));
+check("different strings hash differently", () => natives.getHashKey("adder") !== natives.getHashKey("zentorno"));
 
 // A result together with values written through pointers.
 check("the water height comes with whether there is water", () => {
-  const [found, height] = water.getWaterHeight(at);
+  const [found, height] = natives.getWaterHeight(at);
   return expect(typeof found === "boolean" && Number.isFinite(height), { found, height });
 });
 check("a water probe says what it met", () => {
-  const [met, height] = water.testVerticalProbeAgainstAllWater(at, 0);
+  const [met, height] = natives.testVerticalProbeAgainstAllWater(at, 0);
   return expect(between(met, 0, 2) && Number.isFinite(height), { met, height });
 });
 check("the weather is two types and a blend", () => {
-  const [from, to, blend] = misc.getCurrWeatherState();
+  const [from, to, blend] = natives.getCurrWeatherState();
   return expect(Number.isInteger(from) && Number.isInteger(to) && between(blend, 0, 1), { from, to, blend });
 });
 
 // Calls the engine refuses before the game is asked.
-check("a wrong type is a TypeError", () => throwsTypeError(() => entity.getEntityCoords(ped, "yes")));
-check("a missing argument is a TypeError", () => throwsTypeError(() => entity.getEntityCoords(ped)));
-check("an argument too many is a TypeError", () => throwsTypeError(() => clock.getClockHours(1)));
+check("a wrong type is a TypeError", () => throwsTypeError(() => natives.getEntityCoords(ped, "yes")));
+check("a missing argument is a TypeError", () => throwsTypeError(() => natives.getEntityCoords(ped)));
+check("an argument too many is a TypeError", () => throwsTypeError(() => natives.getClockHours(1)));
 // Its fifth parameter is a raw pointer: four arguments get the call that far.
-check("a raw pointer is a TypeError", () => throwsTypeError(() => natives.aicoverpoint.taskEnterCover(0n, 0n, 0n, 0n)));
+check("a raw pointer is a TypeError", () => throwsTypeError(() => natives.taskEnterCover(0n, 0n, 0n, 0n)));
 
 console[failed ? "error" : "log"](`selftest: ${passed} passed, ${failed} failed`);

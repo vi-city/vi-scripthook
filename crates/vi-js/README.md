@@ -11,9 +11,9 @@ loaded in name order during the first tick, once the game's own scripts run.
 ```js
 // Logs where the player stands, once a second.
 while (true) {
-  const ped = natives.player.playerPedId();
+  const ped = natives.playerPedId();
   if (ped) {
-    const at = natives.entity.getEntityCoords(ped, true);
+    const at = natives.getEntityCoords(ped, true);
     console.log(`player at ${at.x.toFixed(1)} ${at.y.toFixed(1)} ${at.z.toFixed(1)}`);
   }
   await wait(1000);
@@ -35,7 +35,7 @@ while (true) {
 | ---------- | -------------------------------------------------------------------------------------------------- |
 | `console`  | `log`, `info`, `warn` and `error`, written to `vi_scripthook.log`. Arguments are joined as strings. |
 | `wait(ms)` | A promise that resolves in the first tick at least `ms` later, and never in the same tick.         |
-| `natives`  | The game's commands, by namespace: `natives.entity.getEntityCoords(ped, true)`.                    |
+| `natives`  | The game's commands, each a function: `natives.getEntityCoords(ped, true)`.                 |
 
 `await wait(0)` yields until the next frame, which makes `while (true) { …; await wait(0); }` a loop that runs once
 a frame.
@@ -44,10 +44,17 @@ There is nothing else: no `setTimeout`, and no `import` of one script by another
 
 ### Names
 
-Every command the native catalog knows by name is there. A namespace is the catalog's in small letters
-(`PED` is `natives.ped`, `_UNNAMED` is `natives.unnamed`), and a command is its name in camel case without leading
-underscores: `GET_ENTITY_COORDS` is `getEntityCoords`, `_GET_PED_IN_TRANSPORT_SEAT` is `getPedInTransportSeat`,
-`GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD` is `getGroundZAndNormalFor3dCoord`.
+Every command of the native catalog is there, directly on `natives`. One the catalog has a name for is that name in
+camel case without leading underscores: `GET_ENTITY_COORDS` is `natives.getEntityCoords`,
+`_GET_PED_IN_TRANSPORT_SEAT` is `natives.getPedInTransportSeat`, `GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD` is
+`natives.getGroundZAndNormalFor3dCoord`.
+
+About two commands in three are known only by their hash. Such a command is the catalog's name for it as it stands,
+`natives._0x0207ADBAA8BE3B91(…)`. Nobody has worked out what it does, and its parameters are the catalog's guess,
+the least checked there is: a call with the wrong values can crash the game.
+
+The catalog's namespaces (`PED`, `ENTITY`) are not part of a name. No two commands share one; were a catalog to
+bring two that do, the engine would refuse to start and say which.
 
 ### Values
 
@@ -76,8 +83,8 @@ A command that answers through pointers returns an array: its own result first, 
 parameter holds after the call, in the order of the parameters.
 
 ```js
-const [minimum, maximum] = natives.misc.getModelDimensions(model);
-const [found, height] = natives.water.getWaterHeight({ x: 0, y: 0, z: 100 });
+const [minimum, maximum] = natives.getModelDimensions(model);
+const [found, height] = natives.getWaterHeight({ x: 0, y: 0, z: 100 });
 ```
 
 What a script passes for a pointer parameter depends on what is known about it:

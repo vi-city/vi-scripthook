@@ -96,10 +96,10 @@ fn a_script_calls_commands_with_its_own_values_and_gets_theirs() {
     (GET_ENTITY_COORDS, &position),
   ]);
   let script = r#"
-    const ped = natives.player.playerPedId();
-    const at = natives.entity.getEntityCoords(ped, true);
+    const ped = natives.playerPedId();
+    const at = natives.getEntityCoords(ped, true);
     const same = ped === "000000000000AAAA000000000000BBBB" && at.y === -2;
-    natives.clock.setClockTime(natives.clock.getClockHours(), at.x * 2, at.z, same);
+    natives.setClockTime(natives.getClockHours(), at.x * 2, at.z, same);
   "#;
   engine
     .run("values.js", script, Instant::now())
@@ -113,8 +113,7 @@ fn a_script_calls_commands_with_its_own_values_and_gets_theirs() {
 fn a_wait_resumes_the_script_in_a_later_tick_and_not_before() {
   let engine = engine(&[]);
   let start = Instant::now();
-  let script =
-    "natives.clock.setClockTime(1, 0, 0, false); await wait(100); natives.clock.setClockTime(2, 0, 0, false);";
+  let script = "natives.setClockTime(1, 0, 0, false); await wait(100); natives.setClockTime(2, 0, 0, false);";
   engine.run("wait.js", script, start).expect("the script loads");
   assert_eq!(shown(), [[1, 0, 0, 0]]);
   engine.tick(start + Duration::from_millis(50));
@@ -127,7 +126,7 @@ fn a_wait_resumes_the_script_in_a_later_tick_and_not_before() {
 fn a_wait_of_nothing_still_yields_to_the_next_tick() {
   let engine = engine(&[]);
   let start = Instant::now();
-  let script = "for (let i = 0; ; i++) { natives.clock.setClockTime(i, 0, 0, false); await wait(0); }";
+  let script = "for (let i = 0; ; i++) { natives.setClockTime(i, 0, 0, false); await wait(0); }";
   engine.run("loop.js", script, start).expect("the script loads");
   engine.tick(start);
   engine.tick(start + Duration::from_millis(1));
@@ -138,11 +137,11 @@ fn a_wait_of_nothing_still_yields_to_the_next_tick() {
 fn strings_go_in_and_what_a_command_writes_through_pointers_comes_back() {
   let engine = engine(&[]);
   let script = r#"
-    const length = natives.misc.getHashKey("adder");
-    const [minimum, maximum] = natives.misc.getModelDimensions(0x1234n);
-    natives.clock.setClockTime(length, minimum.y, maximum.z, false);
-    const [month, day, hour, minute] = natives.clock.getPosixTime(0, 0, 10, 40, null);
-    natives.clock.setClockTime(month, day, hour, minute === 40);
+    const length = natives.getHashKey("adder");
+    const [minimum, maximum] = natives.getModelDimensions(0x1234n);
+    natives.setClockTime(length, minimum.y, maximum.z, false);
+    const [month, day, hour, minute] = natives.getPosixTime(0, 0, 10, 40, null);
+    natives.setClockTime(month, day, hour, minute === 40);
   "#;
   engine
     .run("pointers.js", script, Instant::now())
@@ -155,17 +154,17 @@ fn a_call_a_script_gets_wrong_is_an_error_it_can_catch() {
   let engine = engine(&[]);
   let script = r#"
     const wrong = [
-      () => natives.clock.setClockTime("noon", 0, 0, false),
-      () => natives.clock.setClockTime(12),
-      () => natives.clock.getClockHours(12),
-      () => natives.entity.getEntityCoords("not an entity", true),
-      () => natives.aicoverpoint.taskEnterCover(0n, 0n, 0n, 0n, 0n),
+      () => natives.setClockTime("noon", 0, 0, false),
+      () => natives.setClockTime(12),
+      () => natives.getClockHours(12),
+      () => natives.getEntityCoords("not an entity", true),
+      () => natives.taskEnterCover(0n, 0n, 0n, 0n, 0n),
     ];
     let caught = 0;
     for (const call of wrong) {
       try { call(); } catch (error) { if (error instanceof TypeError) caught++; }
     }
-    natives.clock.setClockTime(caught, 0, 0, false);
+    natives.setClockTime(caught, 0, 0, false);
   "#;
   engine
     .run("wrong.js", script, Instant::now())
@@ -185,7 +184,7 @@ fn a_script_that_does_not_load_says_why_and_the_engine_goes_on() {
   engine
     .run(
       "fine.js",
-      "console.log('still', 'here', 1); natives.clock.setClockTime(9, 0, 0, false);",
+      "console.log('still', 'here', 1); natives.setClockTime(9, 0, 0, false);",
       now,
     )
     .expect("loads");
@@ -201,11 +200,7 @@ fn a_script_that_never_yields_is_stopped_and_the_others_go_on() {
     .run("late.js", "await wait(0); while (true) {}", start)
     .expect("it yields once");
   engine
-    .run(
-      "fine.js",
-      "await wait(0); natives.clock.setClockTime(3, 0, 0, false);",
-      start,
-    )
+    .run("fine.js", "await wait(0); natives.setClockTime(3, 0, 0, false);", start)
     .expect("the script loads");
   // The tick's time is spent on the script that spins. The other one has its turn in the next.
   engine.tick(start + Duration::from_millis(1));
@@ -222,7 +217,7 @@ fn scripts_are_modules_with_scopes_of_their_own_and_no_imports_or_timers() {
   engine
     .run("first.js", "const mine = 1; globalThis.shared = 5;", now)
     .expect("the script loads");
-  let script = "natives.clock.setClockTime(typeof mine === 'undefined' ? 1 : 0, shared, typeof setTimeout === 'undefined' ? 1 : 0, false);";
+  let script = "natives.setClockTime(typeof mine === 'undefined' ? 1 : 0, shared, typeof setTimeout === 'undefined' ? 1 : 0, false);";
   engine.run("second.js", script, now).expect("the script loads");
   assert_eq!(shown(), [[1, 5, 1, 0]]);
   assert!(engine.run("import.js", "import other from './first.js';", now).is_err());
@@ -264,15 +259,14 @@ fn the_position_example_reports_every_second() {
 fn replacing_the_engine_stops_its_scripts_and_starts_clean() {
   let first = engine(&[]);
   let start = Instant::now();
-  let script =
-    "globalThis.kept = 7; for (let i = 0; ; i++) { natives.clock.setClockTime(i, 0, 0, false); await wait(0); }";
+  let script = "globalThis.kept = 7; for (let i = 0; ; i++) { natives.setClockTime(i, 0, 0, false); await wait(0); }";
   first.run("loop.js", script, start).expect("the script loads");
   first.tick(start + Duration::from_millis(1));
   assert_eq!(shown(), [[0, 0, 0, 0], [1, 0, 0, 0]]);
 
   drop(first);
   let second = Engine::new(Duration::from_millis(200)).expect("the engine starts");
-  let script = "natives.clock.setClockTime(typeof kept === 'undefined' ? 100 : 0, 0, 0, false);";
+  let script = "natives.setClockTime(typeof kept === 'undefined' ? 100 : 0, 0, 0, false);";
   second.run("fresh.js", script, start).expect("the script loads");
   second.tick(start + Duration::from_millis(2));
   assert_eq!(shown(), [[100, 0, 0, 0]]);
@@ -282,7 +276,7 @@ fn replacing_the_engine_stops_its_scripts_and_starts_clean() {
 fn an_engine_goes_on_from_another_thread() {
   let engine = engine(&[]);
   let start = Instant::now();
-  let script = "for (let i = 0; ; i++) { natives.clock.setClockTime(i, 0, 0, false); await wait(0); }";
+  let script = "for (let i = 0; ; i++) { natives.setClockTime(i, 0, 0, false); await wait(0); }";
   engine.run("loop.js", script, start).expect("the script loads");
   assert_eq!(shown(), [[0, 0, 0, 0]]);
 
@@ -306,9 +300,9 @@ fn code_run_on_request_gives_its_value_or_what_it_threw() {
     engine.eval_result(id).expect("it finished at once")
   };
   // An expression, statements with a return, and values JSON has no word for.
-  assert_eq!(run("natives.clock.getClockHours() + 1"), Ok("15".to_owned()));
+  assert_eq!(run("natives.getClockHours() + 1"), Ok("15".to_owned()));
   assert_eq!(
-    run("const hours = natives.clock.getClockHours(); return { hours };"),
+    run("const hours = natives.getClockHours(); return { hours };"),
     Ok(
       "{
   \"hours\": 14
@@ -337,4 +331,23 @@ fn code_run_on_request_can_wait_and_shares_the_scripts_globals() {
   engine.tick(start + Duration::from_millis(150));
   assert_eq!(engine.eval_result(id), Some(Ok("42".to_owned())));
   assert_eq!(engine.eval_result(id), None, "a result is taken once");
+}
+
+#[test]
+fn every_command_is_on_natives_under_a_name_of_its_own() {
+  let engine = engine(&[]);
+  let id = engine
+    .eval("Object.keys(natives).length", Instant::now())
+    .expect("the code compiles");
+  let commands = vi_natives::NATIVES.len().to_string();
+  assert_eq!(engine.eval_result(id), Some(Ok(commands)));
+
+  let by_hash = vi_natives::NATIVES
+    .iter()
+    .find(|native| native.name.starts_with("_0x"))
+    .expect("the catalog has commands known only by their hash");
+  let id = engine
+    .eval(&format!("typeof natives.{}", by_hash.name), Instant::now())
+    .expect("the code compiles");
+  assert_eq!(engine.eval_result(id), Some(Ok("\"function\"".to_owned())));
 }

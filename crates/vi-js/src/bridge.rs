@@ -1,4 +1,4 @@
-//! `natives`: every wrapped command as a function, `natives.entity.getEntityCoords(ped, true)`.
+//! `natives`: every wrapped command as a function, `natives.getEntityCoords(ped, true)`.
 //!
 //! A script passes a command's parameters in order, leaving out those the command only writes through a pointer. A
 //! command with pointer parameters returns an array: its result, if it has one, then what each pointer holds after
@@ -11,6 +11,7 @@
 use std::ffi::CString;
 
 use rquickjs::{Array, Ctx, Exception, Function, Object, Value, function::Rest};
+use tracing::error;
 use vi_natives::{
   NativeInfo, VmString,
   signature::{Access, Param},
@@ -21,25 +22,31 @@ use crate::marshal::{self, Cells};
 pub fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
   let natives = Object::new(ctx.clone())?;
   for native in vi_natives::NATIVES {
-    let namespace_name = native.namespace.trim_start_matches('_').to_ascii_lowercase();
-    let namespace = match natives.get::<_, Option<Object<'js>>>(namespace_name.as_str())? {
-      Some(namespace) => namespace,
-      None => {
-        let namespace = Object::new(ctx.clone())?;
-        natives.set(namespace_name.as_str(), namespace.clone())?;
-        namespace
-      }
-    };
+    let name = camel_case(native.name);
+    // A command is named without its namespace, so no two may share a name, nor take one every object has.
+    if natives.contains_key(name.as_str())? {
+      error!(
+        command = native.name,
+        namespace = native.namespace,
+        "the name {name} is taken already"
+      );
+      return Err(Exception::throw_type(ctx, &format!("two commands are named {name}")));
+    }
     let function = Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
       call(&ctx, native, args.0)
     })?;
-    namespace.set(camel_case(native.name), function)?;
+    natives.set(name, function)?;
   }
   ctx.globals().set("natives", natives)
 }
 
-/// `GET_ENTITY_COORDS` as `getEntityCoords`.
-fn camel_case(command: &str) -> String {
+/// `GET_ENTITY_COORDS` as `getEntityCoords`. A command known only by its hash keeps the catalog's name for it,
+/// `_0x0207ADBAA8BE3B91`.
+pub(crate) fn camel_case(command: &str) -> String {
+  let hash = command.strip_prefix("_0x");
+  if hash.is_some_and(|digits| digits.bytes().all(|digit| digit.is_ascii_hexdigit())) {
+    return command.to_owned();
+  }
   let mut words = command.split('_').filter(|word| !word.is_empty());
   let mut name = words.next().unwrap_or_default().to_ascii_lowercase();
   for word in words {
