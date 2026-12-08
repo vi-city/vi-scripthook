@@ -136,6 +136,20 @@ pub unsafe fn stop_fire_in_range(coords: crate::Vector3, radius: f32) {
   unsafe { crate::invoke(0x42BDE8F724C70DB8, &mut __args, &mut []) };
 }
 
+/// `_0x49C2A82A199DB28E` (`0x49C2A82A199DB28E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x49c2a82a199db28e(i0: i32, i1: i32) -> bool {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x49C2A82A199DB28E, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `START_ENTITY_FIRE` (`0x5BB297DD3B238BE7`). Catalog confidence: `corroborated`.
 ///
 /// # Safety

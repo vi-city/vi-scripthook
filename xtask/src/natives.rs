@@ -16,8 +16,9 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   let patches = catalog.with_file_name("native-patches.json");
   let read = |path: &Path| fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()));
   let patches_text = if patches.exists() { Some(read(&patches)?) } else { None };
-  let files = vi_natives_gen::generate(&read(&catalog)?, patches_text.as_deref())
+  let generated = vi_natives_gen::generate(&read(&catalog)?, patches_text.as_deref())
     .map_err(|error| format!("{}: {error}", catalog.display()))?;
+  let files = generated.files;
 
   // Written and formatted outside the source tree, then copied in where they differ. Formatting them in place
   // failed now and then, with editors and scanners watching the files it had just created.
@@ -40,6 +41,13 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   let names: HashSet<OsString> = files.iter().map(|file| OsString::from(&file.name)).collect();
   let changed = install(&staging, &dir, &names).map_err(fail(&dir))?;
   println!("{} files in {}, {changed} changed", files.len(), dir.display());
+  for (hash, error) in &generated.skipped {
+    println!("no wrapper for 0x{hash:016X}: {error}");
+  }
+  println!(
+    "{} commands known only by their hash have no wrapper",
+    generated.skipped.len()
+  );
   Ok(())
 }
 

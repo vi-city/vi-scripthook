@@ -100,6 +100,18 @@ pub unsafe fn get_posix_time(month: &mut i32, day: &mut i32, hour: &mut i32, min
   *minute = __p3[0];
 }
 
+/// `_0x61BC3587F75FBDFC` (`0x61BC3587F75FBDFC`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x61bc3587f75fbdfc(i0: i32, i1: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x61BC3587F75FBDFC, &mut __args, &mut []) };
+}
+
 /// `PAUSE_CLOCK` (`0x6D40C881B2E5A6F3`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -243,6 +255,18 @@ pub unsafe fn set_milliseconds_per_game_minute(ms: i32) {
   let mut __args = [i64::from(ms) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB7253097FB1124C7, &mut __args, &mut []) };
+}
+
+/// `_0xB8D92EFD5703A770` (`0xB8D92EFD5703A770`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb8d92efd5703a770(f0: f32, b1: bool) {
+  let mut __args = [u64::from(f0.to_bits()), u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB8D92EFD5703A770, &mut __args, &mut []) };
 }
 
 /// `VI_GET_CLOCK_EPOCH_SECONDS` (`0xED1BC94D87027417`). Catalog confidence: `verified-descriptive`.

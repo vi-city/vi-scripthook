@@ -42,6 +42,20 @@ pub unsafe fn unlock_is_visible(unlock_hash: u32, i1: i32) -> bool {
   __ret[0] != 0
 }
 
+/// `_0xA690DB2A8556E584` (`0xA690DB2A8556E584`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa690db2a8556e584(hash0: u32, i1: i32) -> bool {
+  let mut __args = [u64::from(hash0), i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA690DB2A8556E584, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `_UNLOCK_IS_LOOTABLE` (`0xF99FAF219940E681`). Catalog confidence: `guide`.
 ///
 /// # Safety

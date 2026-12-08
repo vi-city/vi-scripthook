@@ -100,6 +100,20 @@ pub unsafe fn get_key_for_entity_in_room(entity: crate::Entity) -> u32 {
   __ret[0] as u32
 }
 
+/// `_0x6C2584EC05513F56` (`0x6C2584EC05513F56`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6c2584ec05513f56(i0: i32, any1: u64) -> Option<crate::Entity> {
+  let mut __args = [i64::from(i0) as u64, any1];
+  let mut __ret = [0u64; 2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6C2584EC05513F56, &mut __args, &mut __ret) };
+  crate::Entity::from_cells(__ret)
+}
+
 /// `UNPIN_INTERIOR` (`0x7EB09FAAF802E5F4`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -183,6 +197,20 @@ pub unsafe fn get_interior_from_entity(entity: crate::Entity) -> crate::Interior
   crate::Interior::from_cell(__ret[0])
 }
 
+/// `_0xABBC7BD3B2060572` (`0xABBC7BD3B2060572`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xabbc7bd3b2060572(ref0: *mut ::core::ffi::c_void) -> i32 {
+  let mut __args = [ref0 as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xABBC7BD3B2060572, &mut __args, &mut __ret) };
+  __ret[0] as i32
+}
+
 /// `IS_COLLISION_MARKED_OUTSIDE` (`0xAE81DA4D0D6EC694`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -226,6 +254,20 @@ pub unsafe fn force_room_for_entity(entity: crate::Entity, interior: crate::Inte
   unsafe { crate::invoke(0xB36896BA43D65676, &mut __args, &mut []) };
 }
 
+/// `_0xB5AD4707FB5E74A2` (`0xB5AD4707FB5E74A2`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb5ad4707fb5e74a2(i0: i32) -> Option<crate::Entity> {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB5AD4707FB5E74A2, &mut __args, &mut __ret) };
+  crate::Entity::from_cells(__ret)
+}
+
 /// `GET_INTERIOR_LOCATION_AND_NAMEHASH` (`0xC3D4FD797BAE1782`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -263,6 +305,20 @@ pub unsafe fn get_interior_from_collision(coords: crate::Vector3) -> crate::Inte
   crate::Interior::from_cell(__ret[0])
 }
 
+/// `_0xE06C2F161AC98A65` (`0xE06C2F161AC98A65`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe06c2f161ac98a65(i0: i32, any1: u64) -> bool {
+  let mut __args = [i64::from(i0) as u64, any1];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE06C2F161AC98A65, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `IS_INTERIOR_ENTITY_SET_ACTIVE` (`0xEDA0A7BDCD7EF35D`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -292,6 +348,19 @@ pub unsafe fn activate_interior_entity_set(interior: crate::Interior, entity_set
   ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xEE3128C6E8B2F554, &mut __args, &mut []) };
+}
+
+/// `_0xF2EDD71C5A9AE9B1` (`0xF2EDD71C5A9AE9B1`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf2edd71c5a9ae9b1() -> i32 {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF2EDD71C5A9AE9B1, &mut [], &mut __ret) };
+  __ret[0] as i32
 }
 
 /// `DEACTIVATE_INTERIOR_ENTITY_SET` (`0xF85AE000CC47E5D3`). Catalog confidence: `corroborated`.

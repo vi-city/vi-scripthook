@@ -99,6 +99,18 @@ pub unsafe fn ui_prompt_set_register_horizontal_orientation() -> u32 {
   __ret[0] as u32
 }
 
+/// `_0x1B95E258670B3C14` (`0x1B95E258670B3C14`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1b95e258670b3c14(b0: bool) {
+  let mut __args = [u64::from(b0)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1B95E258670B3C14, &mut __args, &mut []) };
+}
+
 /// `_UI_PROMPT_SET_ATTRIBUTE` (`0x1D1E7FC0A9F1892A`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -153,6 +165,19 @@ pub unsafe fn ui_prompt_is_valid(prompt: crate::Prompt) -> bool {
   __ret[0] != 0
 }
 
+/// `_0x2DC925CBECF754D5` (`0x2DC925CBECF754D5`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2dc925cbecf754d5(i0: i32, entity1: crate::Entity) {
+  let __p1 = entity1.to_cells();
+  let mut __args = [i64::from(i0) as u64, __p1[0], __p1[1]];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2DC925CBECF754D5, &mut __args, &mut []) };
+}
+
 /// `_UI_PROMPT_SET_PRIORITY` (`0x2F2E9D7635DB0AD7`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -201,6 +226,21 @@ pub unsafe fn is_waypoint_active() -> bool {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3954A11BDFD4E440, &mut [], &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x3CC4FD795B03AF0A` (`0x3CC4FD795B03AF0A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x3cc4fd795b03af0a(ped0: crate::Ped) -> i32 {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x3CC4FD795B03AF0A, &mut __args, &mut __ret) };
+  __ret[0] as i32
 }
 
 /// `GET_BLIP_FROM_ENTITY` (`0x4292902F92D3BE57`). Catalog confidence: `corroborated`.
@@ -253,6 +293,23 @@ pub unsafe fn ui_prompt_is_enabled(prompt: crate::Prompt) -> bool {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4A7480D7F2FF1220, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x5A802FD298FC7A2C` (`0x5A802FD298FC7A2C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x5a802fd298fc7a2c(i0: i32, i1: i32, i2: i32, i3: i32) {
+  let mut __args = [
+    i64::from(i0) as u64,
+    i64::from(i1) as u64,
+    i64::from(i2) as u64,
+    i64::from(i3) as u64,
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x5A802FD298FC7A2C, &mut __args, &mut []) };
 }
 
 /// `_UI_PROMPT_REGISTER_END` (`0x5DD527460855D969`). Catalog confidence: `guide`.
@@ -531,6 +588,20 @@ pub unsafe fn ui_prompt_delete(prompt: crate::Prompt) {
   unsafe { crate::invoke(0xB2EC30A6FF121772, &mut __args, &mut []) };
 }
 
+/// `_0xB4FE99E6417FB9C0` (`0xB4FE99E6417FB9C0`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb4fe99e6417fb9c0(i0: i32, b1: bool) -> bool {
+  let mut __args = [i64::from(i0) as u64, u64::from(b1)];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB4FE99E6417FB9C0, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `REMOVE_BLIP` (`0xB8555AB50D3C3625`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -583,6 +654,33 @@ pub unsafe fn does_blip_exist(blip: crate::Blip) -> bool {
   __ret[0] != 0
 }
 
+/// `_0xC0DFB7B3685F237B` (`0xC0DFB7B3685F237B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc0dfb7b3685f237b(ped0: crate::Ped, ref1: *mut ::core::ffi::c_void) -> bool {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], ref1 as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC0DFB7B3685F237B, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xC153EA3E71DE8BD8` (`0xC153EA3E71DE8BD8`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc153ea3e71de8bd8(b0: bool) {
+  let mut __args = [u64::from(b0)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC153EA3E71DE8BD8, &mut __args, &mut []) };
+}
+
 /// `TRIGGER_SONAR_BLIP` (`0xC3203F118D22BCD0`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -610,6 +708,21 @@ pub unsafe fn ui_prompt_set_enabled(prompt: crate::Prompt, toggle: bool) {
   let mut __args = [prompt.to_cell(), u64::from(toggle)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC59CF2DE75F04B2F, &mut __args, &mut []) };
+}
+
+/// `_0xC6FC12853E50A12C` (`0xC6FC12853E50A12C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc6fc12853e50a12c(vehicle0: crate::Vehicle) -> i32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC6FC12853E50A12C, &mut __args, &mut __ret) };
+  __ret[0] as i32
 }
 
 /// `_UI_PROMPT_SET_HOLD_AUTO_FILL_MODE` (`0xC83EBA29C316CD18`). Catalog confidence: `guide`.
@@ -667,6 +780,18 @@ pub unsafe fn set_text_render_id(render_id: i32) {
   unsafe { crate::invoke(0xD72A98A81AAF321E, &mut __args, &mut []) };
 }
 
+/// `_0xD914996C71387FF6` (`0xD914996C71387FF6`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xd914996c71387ff6(i0: i32, hash1: u32) {
+  let mut __args = [i64::from(i0) as u64, u64::from(hash1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xD914996C71387FF6, &mut __args, &mut []) };
+}
+
 /// `TEXT_BLOCK_IS_LOADED` (`0xDBAB40D05DCF1C47`). Catalog confidence: `inferred-high`.
 ///
 /// # Safety
@@ -718,6 +843,19 @@ pub unsafe fn unlock_minimap_angle() {
   unsafe { crate::invoke(0xE8643D5FAC8C2171, &mut [], &mut []) };
 }
 
+/// `_0xEA9D86AA43C6E811` (`0xEA9D86AA43C6E811`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xea9d86aa43c6e811(ped0: crate::Ped, i1: i32) {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xEA9D86AA43C6E811, &mut __args, &mut []) };
+}
+
 /// `_UI_PROMPT_SET_MASH_INDEFINITELY_MODE` (`0xED8D8D8B8499176C`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -739,6 +877,18 @@ pub unsafe fn ui_prompt_set_mash_indefinitely_mode(prompt: crate::Prompt) {
 pub unsafe fn busyspinner_off() {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF157B2F9A70BBE46, &mut [], &mut []) };
+}
+
+/// `_0xF55FE44ED5868091` (`0xF55FE44ED5868091`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf55fe44ed5868091(f0: f32) {
+  let mut __args = [u64::from(f0.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF55FE44ED5868091, &mut __args, &mut []) };
 }
 
 /// `_UI_PROMPT_SET_URGENT_PULSING_ENABLED` (`0xF70580D33A0BD711`). Catalog confidence: `guide`.

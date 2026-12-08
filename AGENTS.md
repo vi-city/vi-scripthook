@@ -30,7 +30,9 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   the DLL loads `mods\vi_scripthook.dll`. It does nothing else.
 - `crates/vi-natives-gen` (`vi-natives-gen`): turns the native catalog into Rust source — reads the catalog and its
   patches (`catalog`), decides how each value is passed (`kind`), names things (`names`) and writes one `unsafe fn`
-  per named command (`emit`). A type it does not know stops the generation. No game, no operating system.
+  per command (`emit`), named `_0x…` where the catalog knows only the hash. A type it does not know stops the
+  generation, except in a command known only by its hash, which is left out and reported. No game, no operating
+  system.
 - `crates/vi-natives` (`vi-natives`): the generated wrappers, one module per namespace (`ped::`, `vehicle::`), with
   what they need at run time: the handle types (`handles`), the VM string (`text`) and the invoker a host sets
   (`invoker`). The wrappers are the files of `generated/`, written by `cargo xtask natives`, whose `mod.rs` also

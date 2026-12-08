@@ -58,6 +58,20 @@ pub unsafe fn inventory_get_item_from_collection_index(
   __ret[0] != 0
 }
 
+/// `_0x370F26D5ED02CF31` (`0x370F26D5ED02CF31`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x370f26d5ed02cf31(i0: i32, i1: i32) -> i32 {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x370F26D5ED02CF31, &mut __args, &mut __ret) };
+  __ret[0] as i32
+}
+
 /// `INVENTORY_GET_INVENTORY_ITEM` (`0x3B546F7668FF1710`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -80,6 +94,21 @@ pub unsafe fn inventory_get_inventory_item(
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3B546F7668FF1710, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x406BB357E4B54984` (`0x406BB357E4B54984`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x406bb357e4b54984(object0: crate::Object) -> i32 {
+  let __p0 = object0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x406BB357E4B54984, &mut __args, &mut __ret) };
+  __ret[0] as i32
 }
 
 /// `_INVENTORY_USE_MISSION_INVENTORY` (`0x439300A7595560A9`). Catalog confidence: `guide`.
@@ -217,6 +246,20 @@ pub unsafe fn inventory_equip_item_with_guid(
   __ret[0] as i32
 }
 
+/// `_0x8F1FD60C134D4A0C` (`0x8F1FD60C134D4A0C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x8f1fd60c134d4a0c(i0: i32) -> i32 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x8F1FD60C134D4A0C, &mut __args, &mut __ret) };
+  __ret[0] as i32
+}
+
 /// `_INVENTORY_GET_INVENTORY_ITEM_FIT_SLOT` (`0x90507B02466E01E9`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -314,6 +357,21 @@ pub unsafe fn inventory_get_inventory_item_child(
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD4C7C4BB3265B7A0, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0xE4281958371DFEEC` (`0xE4281958371DFEEC`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe4281958371dfeec(vehicle0: crate::Vehicle) -> i32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE4281958371DFEEC, &mut __args, &mut __ret) };
+  __ret[0] as i32
 }
 
 /// `_INVENTORY_SWAP_INVENTORY_ITEM` (`0xE4325CEB0D8AC296`). Catalog confidence: `guide`.

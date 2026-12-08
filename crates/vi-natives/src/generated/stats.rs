@@ -112,6 +112,20 @@ pub unsafe fn chal_mission_is_goal_complete(mission_hash: u32, goal_hash: u32) -
   __ret[0] != 0
 }
 
+/// `_0xA2198AE3A7ABEE4B` (`0xA2198AE3A7ABEE4B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa2198ae3a7abee4b(any0: u64, ref1: *mut ::core::ffi::c_void) -> bool {
+  let mut __args = [any0, ref1 as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA2198AE3A7ABEE4B, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `STAT_IS_PLAYER_VEHICLE_ABOVE_OCEAN` (`0xA9D50FC8EDC2D109`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -177,4 +191,16 @@ pub unsafe fn stat_id_increment_int(stat_id: *mut ::core::ffi::c_void, value: i3
   let mut __args = [stat_id as u64, i64::from(value) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFB320DA195FE7B16, &mut __args, &mut []) };
+}
+
+/// `_0xFE12A1B36E5B0A71` (`0xFE12A1B36E5B0A71`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xfe12a1b36e5b0a71(any0: u64, i1: i32) {
+  let mut __args = [any0, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xFE12A1B36E5B0A71, &mut __args, &mut []) };
 }

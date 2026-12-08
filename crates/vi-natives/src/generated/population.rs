@@ -67,6 +67,21 @@ pub unsafe fn add_ambient_avoidance_restriction(
   unsafe { crate::invoke(0x6B1BD1794A92BE59, &mut __args, &mut []) };
 }
 
+/// `_0xA95B3C2418E398C3` (`0xA95B3C2418E398C3`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa95b3c2418e398c3(vehicle0: crate::Vehicle) -> u32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA95B3C2418E398C3, &mut __args, &mut __ret) };
+  __ret[0] as u32
+}
+
 /// `_SET_PED_SHOULD_IGNORE_AVOIDANCE_VOLUMES` (`0xBFE6D77B08B1ECB0`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -92,6 +107,19 @@ pub unsafe fn get_ped_model_name_in_population_set(pop_set_hash: u32, index: i32
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xCC48EC61C1505E3A, &mut __args, &mut __ret) };
   __ret[0]
+}
+
+/// `_0xD619914E19AA62DD` (`0xD619914E19AA62DD`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xd619914e19aa62dd() -> i32 {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xD619914E19AA62DD, &mut [], &mut __ret) };
+  __ret[0] as i32
 }
 
 /// `_REMOVE_AMBIENT_AVOIDANCE_RESTRICTION` (`0xF4D6BEFD8B3D4C23`). Catalog confidence: `guide`.

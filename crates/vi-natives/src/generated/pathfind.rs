@@ -69,6 +69,19 @@ pub unsafe fn is_vehicle_node_id_valid(vehicle_node_id: i32) -> bool {
   __ret[0] != 0
 }
 
+/// `_0x0DA33E45F301059F` (`0x0DA33E45F301059F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x0da33e45f301059f() -> i32 {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x0DA33E45F301059F, &mut [], &mut __ret) };
+  __ret[0] as i32
+}
+
 /// `_NAVMESH_REQUESTED_PATH_QUERY_STATUS` (`0x11DD6E37C5F07D09`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -95,6 +108,20 @@ pub unsafe fn get_approx_height_for_point(x: f32, y: f32) -> f32 {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x12754704D63DB404, &mut __args, &mut __ret) };
   f32::from_bits(__ret[0] as u32)
+}
+
+/// `_0x1460DCEE7DFF25A3` (`0x1460DCEE7DFF25A3`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1460dcee7dff25a3(i0: i32) -> i32 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1460DCEE7DFF25A3, &mut __args, &mut __ret) };
+  __ret[0] as i32
 }
 
 /// `GET_VEHICLE_NODE_IS_SWITCHED_OFF` (`0x2083D368D7ACC242`). Catalog confidence: `corroborated`.
@@ -159,6 +186,18 @@ pub unsafe fn get_closest_vehicle_node_with_heading(
   __ret[0] != 0
 }
 
+/// `_0x34F86AE695B4F660` (`0x34F86AE695B4F660`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x34f86ae695b4f660(i0: i32, any1: u64) {
+  let mut __args = [i64::from(i0) as u64, any1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x34F86AE695B4F660, &mut __args, &mut []) };
+}
+
 /// `_REMOVE_NAVMESH_BLOCKING_VOLUME` (`0x3846911DD3783C1E`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -169,6 +208,20 @@ pub unsafe fn remove_navmesh_blocking_volume(volume: crate::Volume) {
   let mut __args = [volume.to_cell()];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3846911DD3783C1E, &mut __args, &mut []) };
+}
+
+/// `_0x38C1AF6813EE286F` (`0x38C1AF6813EE286F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x38c1af6813ee286f(i0: i32) -> Option<crate::Entity> {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x38C1AF6813EE286F, &mut __args, &mut __ret) };
+  crate::Entity::from_cells(__ret)
 }
 
 /// `ADD_NAVMESH_REQUIRED_REGION` (`0x3C5403F730DEC5A0`). Catalog confidence: `inferred-high`.
@@ -198,6 +251,21 @@ pub unsafe fn get_gps_blip_route_found() -> bool {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x41605FF979625534, &mut [], &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x48F99BB6E9DD9D4D` (`0x48F99BB6E9DD9D4D`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x48f99bb6e9dd9d4d(entity0: crate::Entity) -> u32 {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x48F99BB6E9DD9D4D, &mut __args, &mut __ret) };
+  __ret[0] as u32
 }
 
 /// `GET_STREET_NAME_AT_COORD` (`0x4B3E1B3FD14BEF8D`). Catalog confidence: `corroborated`.
@@ -230,6 +298,20 @@ pub unsafe fn navmesh_requested_path_waypoint_by_index(path: i32, waypoint_index
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x51A93756BCF07CE6, &mut __args, &mut __ret) };
   crate::Vector3::from_cells(__ret)
+}
+
+/// `_0x53C4A60D683DA651` (`0x53C4A60D683DA651`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x53c4a60d683da651(i0: i32) -> u64 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x53C4A60D683DA651, &mut __args, &mut __ret) };
+  __ret[0]
 }
 
 /// `_SIMULATED_ROUTE_CREATE` (`0x547C02B702A44CA5`). Catalog confidence: `guide`.
@@ -394,6 +476,46 @@ pub unsafe fn simulated_route_get_eta(p0: i32) -> f32 {
   f32::from_bits(__ret[0] as u32)
 }
 
+/// `_0x619D2A7C39F89B95` (`0x619D2A7C39F89B95`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x619d2a7c39f89b95() -> i32 {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x619D2A7C39F89B95, &mut [], &mut __ret) };
+  __ret[0] as i32
+}
+
+/// `_0x6220A49297974C21` (`0x6220A49297974C21`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6220a49297974c21(i0: i32) -> Option<crate::Entity> {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6220A49297974C21, &mut __args, &mut __ret) };
+  crate::Entity::from_cells(__ret)
+}
+
+/// `_0x6803B06A9E424E19` (`0x6803B06A9E424E19`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6803b06a9e424e19() -> bool {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6803B06A9E424E19, &mut [], &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `REMOVE_NAVMESH_BLOCKING_OBJECT` (`0x6A6A83F1B9C66587`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -404,6 +526,21 @@ pub unsafe fn remove_navmesh_blocking_object(p0: *mut ::core::ffi::c_void) {
   let mut __args = [p0 as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x6A6A83F1B9C66587, &mut __args, &mut []) };
+}
+
+/// `_0x70B3F63F7CD86634` (`0x70B3F63F7CD86634`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x70b3f63f7cd86634(vec0: crate::Vector3) -> u64 {
+  let __p0 = vec0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x70B3F63F7CD86634, &mut __args, &mut __ret) };
+  __ret[0]
 }
 
 /// `_SIMULATED_ROUTE_EXISTS` (`0x7280A1F49A57E694`). Catalog confidence: `guide`.
@@ -437,6 +574,19 @@ pub unsafe fn get_position_by_side_of_road(coords: crate::Vector3, p3: i32, out_
   __ret[0] != 0
 }
 
+/// `_0x749C90C786F9A031` (`0x749C90C786F9A031`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x749c90c786f9a031() -> i32 {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x749C90C786F9A031, &mut [], &mut __ret) };
+  __ret[0] as i32
+}
+
 /// `GET_SAFE_COORD_FOR_PED` (`0x75BE663549E37178`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -463,6 +613,73 @@ pub unsafe fn get_safe_coord_for_ped(
   unsafe { crate::invoke(0x75BE663549E37178, &mut __args, &mut __ret) };
   *out_position = crate::Vector3::from_lanes(__p2);
   __ret[0] != 0
+}
+
+/// `_0x7B50C4B17652077A` (`0x7B50C4B17652077A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x7b50c4b17652077a(entity0: crate::Entity, any1: u64) -> Option<crate::Entity> {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], any1];
+  let mut __ret = [0u64; 2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x7B50C4B17652077A, &mut __args, &mut __ret) };
+  crate::Entity::from_cells(__ret)
+}
+
+/// `_0x7D0EAC92549AC8DD` (`0x7D0EAC92549AC8DD`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x7d0eac92549ac8dd() -> u64 {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x7D0EAC92549AC8DD, &mut [], &mut __ret) };
+  __ret[0]
+}
+
+/// `_0x84A07D673D6789C5` (`0x84A07D673D6789C5`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x84a07d673d6789c5(i0: i32, i1: i32, i2: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64, i64::from(i2) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x84A07D673D6789C5, &mut __args, &mut []) };
+}
+
+/// `_0x8CAFBB99DFF17B5F` (`0x8CAFBB99DFF17B5F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x8cafbb99dff17b5f(i0: i32, i1: i32, b2: bool) -> u64 {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64, u64::from(b2)];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x8CAFBB99DFF17B5F, &mut __args, &mut __ret) };
+  __ret[0]
+}
+
+/// `_0x8F82310ED7195F38` (`0x8F82310ED7195F38`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x8f82310ed7195f38() -> u64 {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x8F82310ED7195F38, &mut [], &mut __ret) };
+  __ret[0]
 }
 
 /// `ADD_NAVMESH_BLOCKING_OBJECT` (`0x91AFD0A5032A371F`). Catalog confidence: `corroborated`.
@@ -493,6 +710,18 @@ pub unsafe fn add_navmesh_blocking_object(
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x91AFD0A5032A371F, &mut __args, &mut __ret) };
   __ret[0] as i32
+}
+
+/// `_0x95A9533DC8877A64` (`0x95A9533DC8877A64`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x95a9533dc8877a64(i0: i32, i1: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x95A9533DC8877A64, &mut __args, &mut []) };
 }
 
 /// `GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION` (`0x9F9D0EB5D053DCA5`). Catalog confidence: `corroborated`.
@@ -557,6 +786,20 @@ pub unsafe fn get_spawn_data_for_road_node(
   *heading = __p3[0];
 }
 
+/// `_0xAEC2F0891F05374F` (`0xAEC2F0891F05374F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xaec2f0891f05374f(i0: i32, i1: i32, b2: bool) -> u64 {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64, u64::from(b2)];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xAEC2F0891F05374F, &mut __args, &mut __ret) };
+  __ret[0]
+}
+
 /// `GET_APPROX_FLOOR_FOR_POINT` (`0xB0D1AE7ACC9AEE5C`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -569,6 +812,20 @@ pub unsafe fn get_approx_floor_for_point(x: f32, y: f32) -> f32 {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB0D1AE7ACC9AEE5C, &mut __args, &mut __ret) };
   f32::from_bits(__ret[0] as u32)
+}
+
+/// `_0xB2D3D1F420EDAE03` (`0xB2D3D1F420EDAE03`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb2d3d1f420edae03(i0: i32) -> u64 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB2D3D1F420EDAE03, &mut __args, &mut __ret) };
+  __ret[0]
 }
 
 /// `GET_VEHICLE_NODE_IS_GPS_ALLOWED` (`0xB3A68B1C60FDF6F6`). Catalog confidence: `inferred-medium`.
@@ -585,6 +842,20 @@ pub unsafe fn get_vehicle_node_is_gps_allowed(node_id: i32) -> bool {
   __ret[0] != 0
 }
 
+/// `_0xB444D69D74E254E2` (`0xB444D69D74E254E2`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb444d69d74e254e2(i0: i32) -> u64 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB444D69D74E254E2, &mut __args, &mut __ret) };
+  __ret[0]
+}
+
 /// `DOES_NAVMESH_BLOCKING_OBJECT_EXIST` (`0xB4ECDC66F1514F24`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -597,6 +868,20 @@ pub unsafe fn does_navmesh_blocking_object_exist(p0: i32) -> bool {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB4ECDC66F1514F24, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0xB735284B7A23BA3C` (`0xB735284B7A23BA3C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb735284b7a23ba3c(i0: i32, b1: bool) -> u64 {
+  let mut __args = [i64::from(i0) as u64, u64::from(b1)];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB735284B7A23BA3C, &mut __args, &mut __ret) };
+  __ret[0]
 }
 
 /// `_NAVMESH_REQUESTED_PATH_WAYPOINTS_FOUND` (`0xBEF1499677FF8891`). Catalog confidence: `guide`.
@@ -701,6 +986,19 @@ pub unsafe fn simulated_route_is_loaded(p0: i32) -> bool {
   __ret[0] != 0
 }
 
+/// `_0xD095E8D9E0EB8FBE` (`0xD095E8D9E0EB8FBE`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xd095e8d9e0eb8fbe() -> bool {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xD095E8D9E0EB8FBE, &mut [], &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `_ADD_NAVMESH_BLOCKING_VOLUME` (`0xD0DD7829E638A982`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -729,6 +1027,33 @@ pub unsafe fn get_vehicle_node_position(node_id: i32, out_position: &mut crate::
   *out_position = crate::Vector3::from_lanes(__p1);
 }
 
+/// `_0xDD2D3F7F25C4288A` (`0xDD2D3F7F25C4288A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xdd2d3f7f25c4288a() -> u64 {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xDD2D3F7F25C4288A, &mut [], &mut __ret) };
+  __ret[0]
+}
+
+/// `_0xE3FF9B99DC3C21A1` (`0xE3FF9B99DC3C21A1`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe3ff9b99dc3c21a1(i0: i32) -> u64 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE3FF9B99DC3C21A1, &mut __args, &mut __ret) };
+  __ret[0]
+}
+
 /// `ARE_ALL_NAVMESH_REGIONS_LOADED` (`0xE6B5C5157BEA26A4`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -742,6 +1067,18 @@ pub unsafe fn are_all_navmesh_regions_loaded() -> bool {
   __ret[0] != 0
 }
 
+/// `_0xEA14A239DDF47B1B` (`0xEA14A239DDF47B1B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xea14a239ddf47b1b(i0: i32, i1: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xEA14A239DDF47B1B, &mut __args, &mut []) };
+}
+
 /// `_NAVMESH_IS_SWAP_ACTIVE` (`0xEA91A0BBA53F6BB3`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -753,6 +1090,32 @@ pub unsafe fn navmesh_is_swap_active(name: *const ::core::ffi::c_void) -> bool {
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xEA91A0BBA53F6BB3, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xF138ABC713B17A4C` (`0xF138ABC713B17A4C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf138abc713b17a4c() -> i32 {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF138ABC713B17A4C, &mut [], &mut __ret) };
+  __ret[0] as i32
+}
+
+/// `_0xF4F166391FF105CB` (`0xF4F166391FF105CB`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf4f166391ff105cb() -> bool {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF4F166391FF105CB, &mut [], &mut __ret) };
   __ret[0] != 0
 }
 

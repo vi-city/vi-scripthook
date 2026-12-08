@@ -20,6 +20,21 @@ pub unsafe fn decor_set_string(entity: crate::Entity, property_name: i32, value:
   __ret[0] != 0
 }
 
+/// `_0x3B4DC664B99D2889` (`0x3B4DC664B99D2889`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x3b4dc664b99d2889(entity0: crate::Entity, i1: i32) -> i32 {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x3B4DC664B99D2889, &mut __args, &mut __ret) };
+  __ret[0] as i32
+}
+
 /// `DECOR_IS_REGISTERED_AS_TYPE` (`0x3F960D8D8DCAAD87`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -32,6 +47,17 @@ pub unsafe fn decor_is_registered_as_type(property_name: i32, type_: i32) -> boo
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3F960D8D8DCAAD87, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x59921BFD86FE1993` (`0x59921BFD86FE1993`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x59921bfd86fe1993() {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x59921BFD86FE1993, &mut [], &mut []) };
 }
 
 /// `DECOR_SET_BOOL` (`0x64E3C88D01D91B9F`). Catalog confidence: `guide-order-conflict`.
@@ -47,6 +73,21 @@ pub unsafe fn decor_set_bool(entity: crate::Entity, property_name: i32, value: b
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x64E3C88D01D91B9F, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x6B9D823F6721FBB8` (`0x6B9D823F6721FBB8`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6b9d823f6721fbb8(entity0: crate::Entity, i1: i32) -> u64 {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6B9D823F6721FBB8, &mut __args, &mut __ret) };
+  __ret[0]
 }
 
 /// `_DECOR_REGISTER_NETWORKED` (`0x7748093DBA78C8B0`). Catalog confidence: `guide`.
@@ -151,6 +192,17 @@ pub unsafe fn decor_register(property_name: i32, type_: i32) {
   let mut __args = [i64::from(property_name) as u64, i64::from(type_) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB1C3C94CF4DAC29B, &mut __args, &mut []) };
+}
+
+/// `_0xB6D82EB7FC834996` (`0xB6D82EB7FC834996`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb6d82eb7fc834996() {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB6D82EB7FC834996, &mut [], &mut []) };
 }
 
 /// `DECOR_EXIST_ON` (`0xCB9B2320262E3240`). Catalog confidence: `corroborated`.

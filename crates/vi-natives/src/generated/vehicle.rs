@@ -14,6 +14,19 @@ pub unsafe fn get_vehicle_model_number_of_seats(model_hash: u64) -> i32 {
   __ret[0] as i32
 }
 
+/// `_0x00D76C63BC94B752` (`0x00D76C63BC94B752`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x00d76c63bc94b752(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x00D76C63BC94B752, &mut __args, &mut []) };
+}
+
 /// `GET_LAST_PED_IN_VEHICLE_SEAT` (`0x011502588BA7C4E6`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -55,6 +68,19 @@ pub unsafe fn set_vehicle_influences_wanted_level(vehicle: crate::Vehicle, toggl
   unsafe { crate::invoke(0x02AFE25D3E7BD0BF, &mut __args, &mut []) };
 }
 
+/// `_0x039B66B0C22181AA` (`0x039B66B0C22181AA`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x039b66b0c22181aa(vehicle0: crate::Vehicle, i1: i32, b2: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x039B66B0C22181AA, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME` (`0x03D84ECC9F9C8B14`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -82,6 +108,19 @@ pub unsafe fn is_vehicle_in_burnout(vehicle: crate::Vehicle) -> bool {
   __ret[0] != 0
 }
 
+/// `_0x045FA25F3C663376` (`0x045FA25F3C663376`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x045fa25f3c663376(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x045FA25F3C663376, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_DOORS_LOCKED_FOR_PLAYER` (`0x047290F0CA65715E`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -107,6 +146,19 @@ pub unsafe fn get_vehicle_tyres_can_burst(vehicle: crate::Vehicle) -> bool {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x04A118052839F2CC, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x04EAE2A0D72C38BF` (`0x04EAE2A0D72C38BF`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x04eae2a0d72c38bf(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x04EAE2A0D72C38BF, &mut __args, &mut []) };
 }
 
 /// `IS_VEHICLE_TYRE_BURST` (`0x0522993D57192214`). Catalog confidence: `inferred-medium`.
@@ -137,6 +189,76 @@ pub unsafe fn set_vehicle_ai_can_use_exclusive_seats(vehicle: crate::Vehicle, to
   unsafe { crate::invoke(0x0598EEF1F76C2504, &mut __args, &mut []) };
 }
 
+/// `_0x05FF605F3F8037EC` (`0x05FF605F3F8037EC`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x05ff605f3f8037ec(i0: i32) {
+  let mut __args = [i64::from(i0) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x05FF605F3F8037EC, &mut __args, &mut []) };
+}
+
+/// `_0x065EEE33E7F82B83` (`0x065EEE33E7F82B83`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x065eee33e7f82b83(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x065EEE33E7F82B83, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x066BB7701A1F08A3` (`0x066BB7701A1F08A3`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x066bb7701a1f08a3(vehicle0: crate::Vehicle, i1: i32, b2: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x066BB7701A1F08A3, &mut __args, &mut []) };
+}
+
+/// `_0x070E39257F4E0EF0` (`0x070E39257F4E0EF0`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x070e39257f4e0ef0(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x070E39257F4E0EF0, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x07B4887FF02E094C` (`0x07B4887FF02E094C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x07b4887ff02e094c(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x07B4887FF02E094C, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `SET_VEHICLE_FRICTION_OVERRIDE` (`0x080B82B65DBB2DCF`). Catalog confidence: `inferred-high`.
 ///
 /// # Safety
@@ -163,6 +285,21 @@ pub unsafe fn set_train_speed(train: crate::Vehicle, speed: f32) {
   unsafe { crate::invoke(0x0833504420459440, &mut __args, &mut []) };
 }
 
+/// `_0x08DEC77710F86AAA` (`0x08DEC77710F86AAA`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x08dec77710f86aaa(vehicle0: crate::Vehicle) -> f32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x08DEC77710F86AAA, &mut __args, &mut __ret) };
+  f32::from_bits(__ret[0] as u32)
+}
+
 /// `SET_SPECIAL_FLIGHT_MODE_RATIO` (`0x097595D7B800F25D`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -176,6 +313,34 @@ pub unsafe fn set_special_flight_mode_ratio(vehicle: crate::Vehicle, ratio: f32)
   unsafe { crate::invoke(0x097595D7B800F25D, &mut __args, &mut []) };
 }
 
+/// `_0x098A5D55219FEBD4` (`0x098A5D55219FEBD4`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x098a5d55219febd4(vehicle0: crate::Vehicle, i1: i32) -> f32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x098A5D55219FEBD4, &mut __args, &mut __ret) };
+  f32::from_bits(__ret[0] as u32)
+}
+
+/// `_0x09BC1070B32D8BD9` (`0x09BC1070B32D8BD9`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x09bc1070b32d8bd9(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x09BC1070B32D8BD9, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_INTERIORLIGHT` (`0x0A0EB658A09199B2`). Catalog confidence: `inferred-high`.
 ///
 /// # Safety
@@ -187,6 +352,21 @@ pub unsafe fn set_vehicle_interiorlight(vehicle: crate::Vehicle, toggle: bool) {
   let mut __args = [__p0[0], __p0[1], u64::from(toggle)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0A0EB658A09199B2, &mut __args, &mut []) };
+}
+
+/// `_0x0B586D9EFBE0BE69` (`0x0B586D9EFBE0BE69`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x0b586d9efbe0be69(vehicle0: crate::Vehicle) -> u32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x0B586D9EFBE0BE69, &mut __args, &mut __ret) };
+  __ret[0] as u32
 }
 
 /// `IS_ENTRY_POINT_FOR_SEAT_CLEAR` (`0x0B5C14A87F22334D`). Catalog confidence: `corroborated`.
@@ -247,6 +427,31 @@ pub unsafe fn set_vehicle_body_health(vehicle: crate::Vehicle, value: f32) {
   unsafe { crate::invoke(0x0D73985FAA33551B, &mut __args, &mut []) };
 }
 
+/// `_0x0E6AB09603F21411` (`0x0E6AB09603F21411`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x0e6ab09603f21411(f0: f32) {
+  let mut __args = [u64::from(f0.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x0E6AB09603F21411, &mut __args, &mut []) };
+}
+
+/// `_0x0EF09C0BCE05C4AD` (`0x0EF09C0BCE05C4AD`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x0ef09c0bce05c4ad(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x0EF09C0BCE05C4AD, &mut __args, &mut []) };
+}
+
 /// `_SET_ALL_VEHICLE_GENERATORS_DISABLED_FOR_VOLUME` (`0x0F2D2B4ABDB00346`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -257,6 +462,78 @@ pub unsafe fn set_all_vehicle_generators_disabled_for_volume(volume: crate::Volu
   let mut __args = [volume.to_cell(), u64::from(b1), u64::from(toggle)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0F2D2B4ABDB00346, &mut __args, &mut []) };
+}
+
+/// `_0x0F456975F69039B3` (`0x0F456975F69039B3`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x0f456975f69039b3(entity0: crate::Entity, i1: i32, b2: bool) {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x0F456975F69039B3, &mut __args, &mut []) };
+}
+
+/// `_0x0FD8AD026B6D9320` (`0x0FD8AD026B6D9320`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x0fd8ad026b6d9320(entity0: crate::Entity) -> bool {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x0FD8AD026B6D9320, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x0FF237CD046BCD0F` (`0x0FF237CD046BCD0F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x0ff237cd046bcd0f(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x0FF237CD046BCD0F, &mut __args, &mut []) };
+}
+
+/// `_0x0FFFB09603F21411` (`0x0FFFB09603F21411`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x0fffb09603f21411() {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x0FFFB09603F21411, &mut [], &mut []) };
+}
+
+/// `_0x10BB3CFC3250A9D5` (`0x10BB3CFC3250A9D5`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x10bb3cfc3250a9d5(vehicle0: crate::Vehicle, b1: bool, b2: bool, b3: bool, b4: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    u64::from(b1),
+    u64::from(b2),
+    u64::from(b3),
+    u64::from(b4),
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x10BB3CFC3250A9D5, &mut __args, &mut []) };
 }
 
 /// `SET_VEHICLE_ACTIVE_FOR_PED_NAVIGATION` (`0x10F7701F2CDFDC59`). Catalog confidence: `inferred-medium`.
@@ -272,6 +549,19 @@ pub unsafe fn set_vehicle_active_for_ped_navigation(vehicle: crate::Vehicle, tog
   unsafe { crate::invoke(0x10F7701F2CDFDC59, &mut __args, &mut []) };
 }
 
+/// `_0x112FE25D2FF11EC7` (`0x112FE25D2FF11EC7`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x112fe25d2ff11ec7(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x112FE25D2FF11EC7, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_DIRT_LEVEL` (`0x116EA2F58A73CB9F`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -283,6 +573,19 @@ pub unsafe fn set_vehicle_dirt_level(vehicle: crate::Vehicle, dirt_level: f32) {
   let mut __args = [__p0[0], __p0[1], u64::from(dirt_level.to_bits())];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x116EA2F58A73CB9F, &mut __args, &mut []) };
+}
+
+/// `_0x119635536CC86D8E` (`0x119635536CC86D8E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x119635536cc86d8e(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x119635536CC86D8E, &mut __args, &mut []) };
 }
 
 /// `IS_ENTITY_ATTACHED_TO_HANDLER_FRAME` (`0x1248DF544D54C642`). Catalog confidence: `inferred-medium`.
@@ -361,6 +664,81 @@ pub unsafe fn explode_vehicle(vehicle: crate::Vehicle, is_audible: bool, is_invi
   unsafe { crate::invoke(0x13A896288A231261, &mut __args, &mut []) };
 }
 
+/// `_0x13BA7A0C119878CD` (`0x13BA7A0C119878CD`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x13ba7a0c119878cd(entity0: crate::Entity, entity1: crate::Entity, f2: f32, f3: f32) {
+  let __p0 = entity0.to_cells();
+  let __p1 = entity1.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    __p1[0],
+    __p1[1],
+    u64::from(f2.to_bits()),
+    u64::from(f3.to_bits()),
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x13BA7A0C119878CD, &mut __args, &mut []) };
+}
+
+/// `_0x13D369A3CA56FC2B` (`0x13D369A3CA56FC2B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x13d369a3ca56fc2b(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x13D369A3CA56FC2B, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x13F607AA1635F0E1` (`0x13F607AA1635F0E1`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x13f607aa1635f0e1(ped0: crate::Ped, f1: f32) {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x13F607AA1635F0E1, &mut __args, &mut []) };
+}
+
+/// `_0x1440C81C22EFF31E` (`0x1440C81C22EFF31E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1440c81c22eff31e(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1440C81C22EFF31E, &mut __args, &mut []) };
+}
+
+/// `_0x148D253A58F70D6A` (`0x148D253A58F70D6A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x148d253a58f70d6a(vehicle0: crate::Vehicle, i1: i32, b2: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x148D253A58F70D6A, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_DOOR_LATCHED` (`0x14CED5C3F9075DFD`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -379,6 +757,21 @@ pub unsafe fn set_vehicle_door_latched(vehicle: crate::Vehicle, door_id: i32, p2
   ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x14CED5C3F9075DFD, &mut __args, &mut []) };
+}
+
+/// `_0x14E5F2782BB15189` (`0x14E5F2782BB15189`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x14e5f2782bb15189(vehicle0: crate::Vehicle, i1: i32, i2: i32) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, i64::from(i2) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x14E5F2782BB15189, &mut __args, &mut __ret) };
+  __ret[0] != 0
 }
 
 /// `IS_VEHICLE_STOLEN` (`0x14E9193CDDCCA2CF`). Catalog confidence: `inferred-medium`.
@@ -409,6 +802,48 @@ pub unsafe fn set_vehicle_indicator_lights(vehicle: crate::Vehicle, turn_signal:
   unsafe { crate::invoke(0x1561A233A564614A, &mut __args, &mut []) };
 }
 
+/// `_0x1595C752D7F33290` (`0x1595C752D7F33290`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1595c752d7f33290(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1595C752D7F33290, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x15A8D414E7A35DC4` (`0x15A8D414E7A35DC4`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x15a8d414e7a35dc4(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x15A8D414E7A35DC4, &mut __args, &mut []) };
+}
+
+/// `_0x15E60C8CAACBDB32` (`0x15E60C8CAACBDB32`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x15e60c8caacbdb32(i0: i32) -> bool {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x15E60C8CAACBDB32, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `SET_VEHICLE_STEER_BIAS` (`0x1611B03C7B2551EE`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -433,6 +868,48 @@ pub unsafe fn set_train_cruise_speed(train: crate::Vehicle, speed: f32) {
   let mut __args = [__p0[0], __p0[1], u64::from(speed.to_bits())];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x169486C3FEFDE14D, &mut __args, &mut []) };
+}
+
+/// `_0x1721E2C44D50D142` (`0x1721E2C44D50D142`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1721e2c44d50d142(vehicle0: crate::Vehicle, b1: bool) -> f32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1721E2C44D50D142, &mut __args, &mut __ret) };
+  f32::from_bits(__ret[0] as u32)
+}
+
+/// `_0x175210AED6D16017` (`0x175210AED6D16017`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x175210aed6d16017(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x175210AED6D16017, &mut __args, &mut []) };
+}
+
+/// `_0x1782B2A3176DB5F1` (`0x1782B2A3176DB5F1`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1782b2a3176db5f1(entity0: crate::Entity, entity1: crate::Entity) {
+  let __p0 = entity0.to_cells();
+  let __p1 = entity1.to_cells();
+  let mut __args = [__p0[0], __p0[1], __p1[0], __p1[1]];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1782B2A3176DB5F1, &mut __args, &mut []) };
 }
 
 /// `SET_DISABLE_RANDOM_TRAINS_THIS_FRAME` (`0x178990082BD779FC`). Catalog confidence: `corroborated`.
@@ -501,6 +978,61 @@ pub unsafe fn get_number_of_vehicle_doors(vehicle: crate::Vehicle) -> i32 {
   __ret[0] as i32
 }
 
+/// `_0x1A7C08EC2F2AD549` (`0x1A7C08EC2F2AD549`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1a7c08ec2f2ad549(entity0: crate::Entity, entity1: crate::Entity) -> bool {
+  let __p0 = entity0.to_cells();
+  let __p1 = entity1.to_cells();
+  let mut __args = [__p0[0], __p0[1], __p1[0], __p1[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1A7C08EC2F2AD549, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x1AE2DB228675D0A9` (`0x1AE2DB228675D0A9`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1ae2db228675d0a9(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1AE2DB228675D0A9, &mut __args, &mut []) };
+}
+
+/// `_0x1B34698A7F7E8794` (`0x1B34698A7F7E8794`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1b34698a7f7e8794(vehicle0: crate::Vehicle, i1: i32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1B34698A7F7E8794, &mut __args, &mut []) };
+}
+
+/// `_0x1B9107B9A2DDFF65` (`0x1B9107B9A2DDFF65`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1b9107b9a2ddff65(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1B9107B9A2DDFF65, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_CAN_BE_USED_BY_FLEEING_PEDS` (`0x1BB2A2C634077DA9`). Catalog confidence: `inferred-high`.
 ///
 /// # Safety
@@ -525,6 +1057,21 @@ pub unsafe fn set_vehicle_petrol_tank_health(vehicle: crate::Vehicle, health: f3
   let mut __args = [__p0[0], __p0[1], u64::from(health.to_bits())];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x1C4136B3954D6E71, &mut __args, &mut []) };
+}
+
+/// `_0x1CCF9BB8A9653CFA` (`0x1CCF9BB8A9653CFA`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x1ccf9bb8a9653cfa(vehicle0: crate::Vehicle, i1: i32) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x1CCF9BB8A9653CFA, &mut __args, &mut __ret) };
+  __ret[0] != 0
 }
 
 /// `SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP` (`0x1F7F88DEDC5C5479`). Catalog confidence: `corroborated`.
@@ -565,6 +1112,88 @@ pub unsafe fn set_enable_vehicle_slipstreaming(toggle: bool) {
   unsafe { crate::invoke(0x20D901CF8C0E1B09, &mut __args, &mut []) };
 }
 
+/// `_0x214452E3787C9FCD` (`0x214452E3787C9FCD`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x214452e3787c9fcd(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x214452E3787C9FCD, &mut __args, &mut []) };
+}
+
+/// `_0x219079AB3CB207EC` (`0x219079AB3CB207EC`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x219079ab3cb207ec(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x219079AB3CB207EC, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x2190BED3ECEB9AE7` (`0x2190BED3ECEB9AE7`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2190bed3eceb9ae7(ped0: crate::Ped, f1: f32, b2: bool) {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits()), u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2190BED3ECEB9AE7, &mut __args, &mut []) };
+}
+
+/// `_0x22975C2F98FC759A` (`0x22975C2F98FC759A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x22975c2f98fc759a(i0: i32, i1: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x22975C2F98FC759A, &mut __args, &mut []) };
+}
+
+/// `_0x22DE892D5313DC2E` (`0x22DE892D5313DC2E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x22de892d5313dc2e(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x22DE892D5313DC2E, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x23ABD12A62A2B452` (`0x23ABD12A62A2B452`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x23abd12a62a2b452(any0: u64) -> u64 {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x23ABD12A62A2B452, &mut __args, &mut __ret) };
+  __ret[0]
+}
+
 /// `_SET_EMERGENCY_VEHICLE_SIREN_STATE` (`0x23E82748BCEE97B8`). Catalog confidence: `vi-natives`.
 ///
 /// # Safety
@@ -584,6 +1213,45 @@ pub unsafe fn set_emergency_vehicle_siren_state(vehicle0: crate::Vehicle, i1: i3
   unsafe { crate::invoke(0x23E82748BCEE97B8, &mut __args, &mut []) };
 }
 
+/// `_0x2476D3254738006C` (`0x2476D3254738006C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2476d3254738006c(entity0: crate::Entity, i1: i32) {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2476D3254738006C, &mut __args, &mut []) };
+}
+
+/// `_0x251E01C350C5B397` (`0x251E01C350C5B397`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x251e01c350c5b397(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x251E01C350C5B397, &mut __args, &mut []) };
+}
+
+/// `_0x25E1A7CCE49C0CF5` (`0x25E1A7CCE49C0CF5`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x25e1a7cce49c0cf5(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x25E1A7CCE49C0CF5, &mut __args, &mut []) };
+}
+
 /// `SET_DISABLE_SUPERDUMMY` (`0x2646BDFDE8E92878`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -597,6 +1265,31 @@ pub unsafe fn set_disable_superdummy(vehicle: crate::Vehicle, p1: bool) {
   unsafe { crate::invoke(0x2646BDFDE8E92878, &mut __args, &mut []) };
 }
 
+/// `_0x266536A8D986F4B2` (`0x266536A8D986F4B2`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x266536a8d986f4b2(any0: u64) {
+  let mut __args = [any0];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x266536A8D986F4B2, &mut __args, &mut []) };
+}
+
+/// `_0x26C8AB6462ED073B` (`0x26C8AB6462ED073B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x26c8ab6462ed073b(vehicle0: crate::Vehicle, i1: i32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x26C8AB6462ED073B, &mut __args, &mut []) };
+}
+
 /// `ROLL_DOWN_WINDOW` (`0x295C2A6C00FD3840`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -608,6 +1301,20 @@ pub unsafe fn roll_down_window(vehicle: crate::Vehicle, window_index: i32) {
   let mut __args = [__p0[0], __p0[1], i64::from(window_index) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x295C2A6C00FD3840, &mut __args, &mut []) };
+}
+
+/// `_0x295D8BE7A3545C70` (`0x295D8BE7A3545C70`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x295d8be7a3545c70(any0: u64) -> u32 {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x295D8BE7A3545C70, &mut __args, &mut __ret) };
+  __ret[0] as u32
 }
 
 /// `_SET_VEHICLE_ROAD_LINK_FORCED` (`0x29FD7AC33D19D987`). Catalog confidence: `guide`.
@@ -625,6 +1332,21 @@ pub unsafe fn set_vehicle_road_link_forced(vehicle: crate::Vehicle, start: crate
   unsafe { crate::invoke(0x29FD7AC33D19D987, &mut __args, &mut []) };
 }
 
+/// `_0x2A7DC0588CE58015` (`0x2A7DC0588CE58015`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2a7dc0588ce58015(entity0: crate::Entity) -> bool {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2A7DC0588CE58015, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `_HAS_TRAIN_LOADED` (`0x2AF6DFA142C3B5D1`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -640,6 +1362,19 @@ pub unsafe fn has_train_loaded(train: crate::Vehicle) -> bool {
   __ret[0] != 0
 }
 
+/// `_0x2B88CDD863B13AF6` (`0x2B88CDD863B13AF6`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2b88cdd863b13af6(ped0: crate::Ped, i1: i32) {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2B88CDD863B13AF6, &mut __args, &mut []) };
+}
+
 /// `IS_VEHICLE_SIREN_ON` (`0x2BD8340A7E0612F6`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -653,6 +1388,46 @@ pub unsafe fn is_vehicle_siren_on(vehicle: crate::Vehicle) -> bool {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x2BD8340A7E0612F6, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x2BDACD959D4223F0` (`0x2BDACD959D4223F0`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2bdacd959d4223f0(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2BDACD959D4223F0, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x2C292C22B1BE19CE` (`0x2C292C22B1BE19CE`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2c292c22b1be19ce(i0: i32) {
+  let mut __args = [i64::from(i0) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2C292C22B1BE19CE, &mut __args, &mut []) };
+}
+
+/// `_0x2CA2B25AA4F2F072` (`0x2CA2B25AA4F2F072`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2ca2b25aa4f2f072(vehicle0: crate::Vehicle) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2CA2B25AA4F2F072, &mut __args, &mut []) };
 }
 
 /// `SUPPRESS_NEONS_ON_VEHICLE` (`0x2D3301DFFC5A2B99`). Catalog confidence: `inferred-medium`.
@@ -681,6 +1456,31 @@ pub unsafe fn reset_vehicle_wheels(vehicle: crate::Vehicle, toggle: bool) {
   unsafe { crate::invoke(0x2D591A002FDD2F1D, &mut __args, &mut []) };
 }
 
+/// `_0x2EC822AA99C53D68` (`0x2EC822AA99C53D68`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2ec822aa99c53d68(vehicle0: crate::Vehicle, i1: i32, b2: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2EC822AA99C53D68, &mut __args, &mut []) };
+}
+
+/// `_0x2FD5AD18F566B6A4` (`0x2FD5AD18F566B6A4`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x2fd5ad18f566b6a4(i0: i32, i1: i32, i2: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64, i64::from(i2) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x2FD5AD18F566B6A4, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON` (`0x313396396BBC68B5`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -692,6 +1492,26 @@ pub unsafe fn set_vehicle_act_as_if_has_siren_on(vehicle: crate::Vehicle, p1: bo
   let mut __args = [__p0[0], __p0[1], u64::from(p1)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x313396396BBC68B5, &mut __args, &mut []) };
+}
+
+/// `_0x322DBCF7D628E999` (`0x322DBCF7D628E999`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x322dbcf7d628e999(vehicle0: crate::Vehicle, i1: i32, b2: bool, i3: i32, i4: i32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    i64::from(i1) as u64,
+    u64::from(b2),
+    i64::from(i3) as u64,
+    i64::from(i4) as u64,
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x322DBCF7D628E999, &mut __args, &mut []) };
 }
 
 /// `GET_VEHICLE_PLATE_TYPE` (`0x326D86CE4371B078`). Catalog confidence: `inferred-medium`.
@@ -852,6 +1672,51 @@ pub unsafe fn set_vehicle_handbrake(vehicle: crate::Vehicle, toggle: bool) {
   unsafe { crate::invoke(0x3B1668EF6E41AE51, &mut __args, &mut []) };
 }
 
+/// `_0x3B8DE6D73078E050` (`0x3B8DE6D73078E050`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x3b8de6d73078e050(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x3B8DE6D73078E050, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x3C606152DC93FBC2` (`0x3C606152DC93FBC2`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x3c606152dc93fbc2(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x3C606152DC93FBC2, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x3C78FFBE0EB10A9B` (`0x3C78FFBE0EB10A9B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x3c78ffbe0eb10a9b(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x3C78FFBE0EB10A9B, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `_GET_TRAIN_CARRIAGE_TRAILER_NUMBER` (`0x3CED96829F482E23`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -865,6 +1730,32 @@ pub unsafe fn get_train_carriage_trailer_number(train: crate::Vehicle) -> i32 {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3CED96829F482E23, &mut __args, &mut __ret) };
   __ret[0] as i32
+}
+
+/// `_0x3D4DCE627CB666A2` (`0x3D4DCE627CB666A2`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x3d4dce627cb666a2(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x3D4DCE627CB666A2, &mut __args, &mut []) };
+}
+
+/// `_0x3DF58423E9949391` (`0x3DF58423E9949391`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x3df58423e9949391(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x3DF58423E9949391, &mut __args, &mut []) };
 }
 
 /// `IS_THIS_MODEL_A_TRAIN` (`0x3E120E8B03F73707`). Catalog confidence: `corroborated`.
@@ -896,6 +1787,57 @@ pub unsafe fn is_vehicle_wrecked(vehicle: crate::Vehicle) -> bool {
   __ret[0] != 0
 }
 
+/// `_0x40522ACF0F6C96B9` (`0x40522ACF0F6C96B9`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x40522acf0f6c96b9(b0: bool) {
+  let mut __args = [u64::from(b0)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x40522ACF0F6C96B9, &mut __args, &mut []) };
+}
+
+/// `_0x40A1B1F0CA052032` (`0x40A1B1F0CA052032`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x40a1b1f0ca052032(i0: i32) -> i32 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x40A1B1F0CA052032, &mut __args, &mut __ret) };
+  __ret[0] as i32
+}
+
+/// `_0x422CD0CBFB0FA862` (`0x422CD0CBFB0FA862`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x422cd0cbfb0fa862(vehicle0: crate::Vehicle) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x422CD0CBFB0FA862, &mut __args, &mut []) };
+}
+
+/// `_0x4234BF4A3F9303AB` (`0x4234BF4A3F9303AB`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x4234bf4a3f9303ab(i0: i32, i1: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x4234BF4A3F9303AB, &mut __args, &mut []) };
+}
+
 /// `IS_VEHICLE_A_CONVERTIBLE` (`0x4393C2F18484220C`). Catalog confidence: `inferred-high`.
 ///
 /// # Safety
@@ -909,6 +1851,40 @@ pub unsafe fn is_vehicle_a_convertible(vehicle: crate::Vehicle, p1: bool) -> boo
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4393C2F18484220C, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x44910DF88ADCA835` (`0x44910DF88ADCA835`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x44910df88adca835(vehicle0: crate::Vehicle, i1: i32, f2: f32, f3: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    i64::from(i1) as u64,
+    u64::from(f2.to_bits()),
+    u64::from(f3.to_bits()),
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x44910DF88ADCA835, &mut __args, &mut []) };
+}
+
+/// `_0x44C7D18B3358FD04` (`0x44C7D18B3358FD04`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x44c7d18b3358fd04(vehicle0: crate::Vehicle) -> f32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x44C7D18B3358FD04, &mut __args, &mut __ret) };
+  f32::from_bits(__ret[0] as u32)
 }
 
 /// `GET_VEHICLE_NUM_OF_BROKEN_LOOSEN_PARTS` (`0x44D7211106D733B8`). Catalog confidence: `inferred-medium`.
@@ -960,6 +1936,63 @@ pub unsafe fn set_vehicle_door_control(vehicle: crate::Vehicle, door_id: i32, sp
   unsafe { crate::invoke(0x457EB1302A80EF14, &mut __args, &mut []) };
 }
 
+/// `_0x482590AB1FA75036` (`0x482590AB1FA75036`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x482590ab1fa75036(vehicle0: crate::Vehicle) -> Option<crate::Entity> {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x482590AB1FA75036, &mut __args, &mut __ret) };
+  crate::Entity::from_cells(__ret)
+}
+
+/// `_0x48E24B3273B0167D` (`0x48E24B3273B0167D`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x48e24b3273b0167d(f0: f32) {
+  let mut __args = [u64::from(f0.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x48E24B3273B0167D, &mut __args, &mut []) };
+}
+
+/// `_0x49332DB0E89E355E` (`0x49332DB0E89E355E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x49332db0e89e355e(vehicle0: crate::Vehicle, i1: i32) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x49332DB0E89E355E, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x4A445400B6B64704` (`0x4A445400B6B64704`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x4a445400b6b64704(vehicle0: crate::Vehicle, ref1: *mut ::core::ffi::c_void) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], ref1 as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x4A445400B6B64704, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `_POP_VOLUME_COMPONENT_TYPE_C2` (`0x4AF6ED37F0E84EF1`). Catalog confidence: `scout-high`.
 ///
 /// # Safety
@@ -987,6 +2020,18 @@ pub unsafe fn set_vehicle_can_break(vehicle: crate::Vehicle, toggle: bool) {
   unsafe { crate::invoke(0x4B9B99EE3A1262A6, &mut __args, &mut []) };
 }
 
+/// `_0x4B9F42360C260690` (`0x4B9F42360C260690`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x4b9f42360c260690(b0: bool) {
+  let mut __args = [u64::from(b0)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x4B9F42360C260690, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_CAN_BE_TARGETTED` (`0x4BB523E9FADAB45F`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1000,6 +2045,94 @@ pub unsafe fn set_vehicle_can_be_targetted(vehicle: crate::Vehicle, state: bool)
   unsafe { crate::invoke(0x4BB523E9FADAB45F, &mut __args, &mut []) };
 }
 
+/// `_0x4BBD850EEB898E4A` (`0x4BBD850EEB898E4A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x4bbd850eeb898e4a(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x4BBD850EEB898E4A, &mut __args, &mut []) };
+}
+
+/// `_0x4CA90C91B5999C20` (`0x4CA90C91B5999C20`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x4ca90c91b5999c20(entity0: crate::Entity) -> bool {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x4CA90C91B5999C20, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x4F5D183C846CFE99` (`0x4F5D183C846CFE99`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x4f5d183c846cfe99(vehicle0: crate::Vehicle, i1: i32, i2: i32, i3: i32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    i64::from(i1) as u64,
+    i64::from(i2) as u64,
+    i64::from(i3) as u64,
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x4F5D183C846CFE99, &mut __args, &mut []) };
+}
+
+/// `_0x4F69C0F97CCD0A35` (`0x4F69C0F97CCD0A35`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x4f69c0f97ccd0a35(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x4F69C0F97CCD0A35, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x50A8695BA4DD157D` (`0x50A8695BA4DD157D`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x50a8695ba4dd157d(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x50A8695BA4DD157D, &mut __args, &mut []) };
+}
+
+/// `_0x50DA6AD7E0691AF6` (`0x50DA6AD7E0691AF6`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x50da6ad7e0691af6(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x50DA6AD7E0691AF6, &mut __args, &mut []) };
+}
+
 /// `STOP_PLAYBACK_RECORDED_VEHICLE` (`0x528B413D75A2E3E8`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -1011,6 +2144,99 @@ pub unsafe fn stop_playback_recorded_vehicle(vehicle: crate::Vehicle) {
   let mut __args = [__p0[0], __p0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x528B413D75A2E3E8, &mut __args, &mut []) };
+}
+
+/// `_0x52D51748927C61DD` (`0x52D51748927C61DD`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x52d51748927c61dd(vehicle0: crate::Vehicle) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x52D51748927C61DD, &mut __args, &mut []) };
+}
+
+/// `_0x5339989DC27B1523` (`0x5339989DC27B1523`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x5339989dc27b1523(i0: i32) -> u64 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x5339989DC27B1523, &mut __args, &mut __ret) };
+  __ret[0]
+}
+
+/// `_0x535078529427C5E3` (`0x535078529427C5E3`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x535078529427c5e3(any0: u64) -> bool {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x535078529427C5E3, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x53852E42645E00E9` (`0x53852E42645E00E9`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x53852e42645e00e9(any0: u64) -> bool {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x53852E42645E00E9, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x545A532061BB3115` (`0x545A532061BB3115`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x545a532061bb3115(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x545A532061BB3115, &mut __args, &mut []) };
+}
+
+/// `_0x5500241FDEFFE663` (`0x5500241FDEFFE663`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x5500241fdeffe663(f0: f32) {
+  let mut __args = [u64::from(f0.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x5500241FDEFFE663, &mut __args, &mut []) };
+}
+
+/// `_0x5575CDEB38C8B5A0` (`0x5575CDEB38C8B5A0`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x5575cdeb38c8b5a0(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x5575CDEB38C8B5A0, &mut __args, &mut []) };
 }
 
 /// `SET_TRAIN_STOPS_FOR_STATIONS` (`0x55E0FF6EBE7D3FC8`). Catalog confidence: `corroborated`.
@@ -1067,6 +2293,31 @@ pub unsafe fn is_heli_part_broken(vehicle: crate::Vehicle, p1: bool, p2: bool, p
   __ret[0] != 0
 }
 
+/// `_0x5860304CCB943C5F` (`0x5860304CCB943C5F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x5860304ccb943c5f(any0: u64) {
+  let mut __args = [any0];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x5860304CCB943C5F, &mut __args, &mut []) };
+}
+
+/// `_0x587DBD5A922CB14D` (`0x587DBD5A922CB14D`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x587dbd5a922cb14d(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x587DBD5A922CB14D, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_GRAVITY` (`0x588ADBCC60B33179`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -1117,6 +2368,19 @@ pub unsafe fn lower_forklift_forks(forklift: crate::Vehicle) {
   let mut __args = [__p0[0], __p0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5B0D1BD10525D76C, &mut __args, &mut []) };
+}
+
+/// `_0x5B8FBCE89C08F648` (`0x5B8FBCE89C08F648`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x5b8fbce89c08f648(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x5B8FBCE89C08F648, &mut __args, &mut []) };
 }
 
 /// `SET_VEHICLE_DOOR_OPEN` (`0x5B98DBEDAAF31C6D`). Catalog confidence: `corroborated`.
@@ -1220,6 +2484,20 @@ pub unsafe fn set_vehicle_door_broken(vehicle: crate::Vehicle, door_id: i32, del
   unsafe { crate::invoke(0x5E39287F699930DF, &mut __args, &mut []) };
 }
 
+/// `_0x5FC35E2C773B430B` (`0x5FC35E2C773B430B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x5fc35e2c773b430b(entity0: crate::Entity, entity1: crate::Entity) {
+  let __p0 = entity0.to_cells();
+  let __p1 = entity1.to_cells();
+  let mut __args = [__p0[0], __p0[1], __p1[0], __p1[1]];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x5FC35E2C773B430B, &mut __args, &mut []) };
+}
+
 /// `SET_BOAT_SINKS_WHEN_WRECKED` (`0x5FEE15E29D592CE8`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1308,6 +2586,20 @@ pub unsafe fn bring_vehicle_to_halt(vehicle: crate::Vehicle, distance: f32, dura
   unsafe { crate::invoke(0x61CD95DFD9F4170F, &mut __args, &mut []) };
 }
 
+/// `_0x6241EB3F464A92E9` (`0x6241EB3F464A92E9`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6241eb3f464a92e9(any0: u64) -> bool {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6241EB3F464A92E9, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_AREA` (`0x62AF3F33444ECB04`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1325,6 +2617,143 @@ pub unsafe fn set_all_vehicle_generators_active_in_area(
   let mut __args = [__p0[0], __p0[1], __p1[0], __p1[1], u64::from(toggle), u64::from(p7)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x62AF3F33444ECB04, &mut __args, &mut []) };
+}
+
+/// `_0x62DC67671EB57C32` (`0x62DC67671EB57C32`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x62dc67671eb57c32(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x62DC67671EB57C32, &mut __args, &mut []) };
+}
+
+/// `_0x644FAD83099BCA80` (`0x644FAD83099BCA80`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x644fad83099bca80(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x644FAD83099BCA80, &mut __args, &mut []) };
+}
+
+/// `_0x656F4E4D7BF52DB0` (`0x656F4E4D7BF52DB0`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x656f4e4d7bf52db0(vehicle0: crate::Vehicle, b1: bool, b2: bool, b3: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1), u64::from(b2), u64::from(b3)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x656F4E4D7BF52DB0, &mut __args, &mut []) };
+}
+
+/// `_0x664FF060F67AC7ED` (`0x664FF060F67AC7ED`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x664ff060f67ac7ed(i0: i32, i1: i32, i2: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64, i64::from(i2) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x664FF060F67AC7ED, &mut __args, &mut []) };
+}
+
+/// `_0x67096786675FFCB9` (`0x67096786675FFCB9`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x67096786675ffcb9(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x67096786675FFCB9, &mut __args, &mut []) };
+}
+
+/// `_0x6740619AD7787698` (`0x6740619AD7787698`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6740619ad7787698(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6740619AD7787698, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x67DBA2EBEC606795` (`0x67DBA2EBEC606795`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x67dba2ebec606795(vehicle0: crate::Vehicle) -> f32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x67DBA2EBEC606795, &mut __args, &mut __ret) };
+  f32::from_bits(__ret[0] as u32)
+}
+
+/// `_0x68495DFA15517D68` (`0x68495DFA15517D68`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x68495dfa15517d68(any0: u64, i1: i32) -> bool {
+  let mut __args = [any0, i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x68495DFA15517D68, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x698DDFF64BCF35EE` (`0x698DDFF64BCF35EE`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x698ddff64bcf35ee(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x698DDFF64BCF35EE, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x6A27F4C73C40C1A5` (`0x6A27F4C73C40C1A5`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6a27f4c73c40c1a5(ped0: crate::Ped, vec1: crate::Vector3) {
+  let __p0 = ped0.to_cells();
+  let __p1 = vec1.to_cells();
+  let mut __args = [__p0[0], __p0[1], __p1[0], __p1[1]];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6A27F4C73C40C1A5, &mut __args, &mut []) };
 }
 
 /// `SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED` (`0x6A33BF09560E28AE`). Catalog confidence: `corroborated`.
@@ -1358,6 +2787,32 @@ pub unsafe fn set_vehicle_lights(vehicle: crate::Vehicle, state: i32) {
   unsafe { crate::invoke(0x6AD351829D60F5F1, &mut __args, &mut []) };
 }
 
+/// `_0x6B5AE56CDDA2D72A` (`0x6B5AE56CDDA2D72A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6b5ae56cdda2d72a(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6B5AE56CDDA2D72A, &mut __args, &mut []) };
+}
+
+/// `_0x6B7AB5B6B0A7B729` (`0x6B7AB5B6B0A7B729`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6b7ab5b6b0a7b729(ped0: crate::Ped, hash1: u32, hash2: u32) {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(hash1), u64::from(hash2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6B7AB5B6B0A7B729, &mut __args, &mut []) };
+}
+
 /// `IS_VEHICLE_STUCK_TIMER_UP` (`0x6C6AFC3AE54568AC`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1370,6 +2825,21 @@ pub unsafe fn is_vehicle_stuck_timer_up(vehicle: crate::Vehicle, p1: i32, ms: i3
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x6C6AFC3AE54568AC, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x6CD4873A6CEDFAC5` (`0x6CD4873A6CEDFAC5`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x6cd4873a6cedfac5(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6CD4873A6CEDFAC5, &mut __args, &mut __ret) };
   __ret[0] != 0
 }
 
@@ -1467,6 +2937,49 @@ pub unsafe fn set_vehicle_provides_cover(vehicle: crate::Vehicle, b1: bool, togg
   unsafe { crate::invoke(0x70E8DE0B9AD8EDB8, &mut __args, &mut []) };
 }
 
+/// `_0x71BAF6DA5F71A88F` (`0x71BAF6DA5F71A88F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x71baf6da5f71a88f(any0: u64, ref1: *mut ::core::ffi::c_void, ref2: *mut ::core::ffi::c_void) -> bool {
+  let mut __args = [any0, ref1 as u64, ref2 as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x71BAF6DA5F71A88F, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x72108D977846C5D0` (`0x72108D977846C5D0`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x72108d977846c5d0(vehicle0: crate::Vehicle, b1: bool) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x72108D977846C5D0, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x7279FD16F3057A70` (`0x7279FD16F3057A70`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x7279fd16f3057a70(any0: u64) -> u32 {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x7279FD16F3057A70, &mut __args, &mut __ret) };
+  __ret[0] as u32
+}
+
 /// `IS_VEHICLE_SPRAYABLE` (`0x72A056E47F0055EC`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -1480,6 +2993,31 @@ pub unsafe fn is_vehicle_sprayable(vehicle: crate::Vehicle) -> bool {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x72A056E47F0055EC, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0x72BB4D8B509D51E6` (`0x72BB4D8B509D51E6`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x72bb4d8b509d51e6(i0: i32, b1: bool, b2: bool, b3: bool) {
+  let mut __args = [i64::from(i0) as u64, u64::from(b1), u64::from(b2), u64::from(b3)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x72BB4D8B509D51E6, &mut __args, &mut []) };
+}
+
+/// `_0x73406ED11F4030B6` (`0x73406ED11F4030B6`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x73406ed11f4030b6(entity0: crate::Entity, f1: f32) {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x73406ED11F4030B6, &mut __args, &mut []) };
 }
 
 /// `DELETE_VEHICLE` (`0x73B58F071DF56F62`). Catalog confidence: `corroborated`.
@@ -1521,6 +3059,33 @@ pub unsafe fn request_vehicle_high_detail_model(vehicle: crate::Vehicle) {
   unsafe { crate::invoke(0x742DDCA87B47E108, &mut __args, &mut []) };
 }
 
+/// `_0x745232A5EAF4CDBF` (`0x745232A5EAF4CDBF`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x745232a5eaf4cdbf(i0: i32) -> u64 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x745232A5EAF4CDBF, &mut __args, &mut __ret) };
+  __ret[0]
+}
+
+/// `_0x7467DC6EF5A16C74` (`0x7467DC6EF5A16C74`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x7467dc6ef5a16c74(entity0: crate::Entity, b1: bool) {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x7467DC6EF5A16C74, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_ENGINE_HEALTH` (`0x74B9AB107423A466`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1534,6 +3099,33 @@ pub unsafe fn set_vehicle_engine_health(vehicle: crate::Vehicle, health: f32) {
   unsafe { crate::invoke(0x74B9AB107423A466, &mut __args, &mut []) };
 }
 
+/// `_0x75184D8663916D1F` (`0x75184D8663916D1F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x75184d8663916d1f(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x75184D8663916D1F, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x76FFD428E41FDC9E` (`0x76FFD428E41FDC9E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x76ffd428e41fdc9e(i0: i32, b1: bool) {
+  let mut __args = [i64::from(i0) as u64, u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x76FFD428E41FDC9E, &mut __args, &mut []) };
+}
+
 /// `SET_ALL_VEHICLE_GENERATORS_ACTIVE` (`0x775FD3DBC2A69191`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1543,6 +3135,19 @@ pub unsafe fn set_vehicle_engine_health(vehicle: crate::Vehicle, health: f32) {
 pub unsafe fn set_all_vehicle_generators_active() {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x775FD3DBC2A69191, &mut [], &mut []) };
+}
+
+/// `_0x778A1EDA835E6355` (`0x778A1EDA835E6355`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x778a1eda835e6355(entity0: crate::Entity, b1: bool) {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x778A1EDA835E6355, &mut __args, &mut []) };
 }
 
 /// `SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE` (`0x79114035708A6BE3`). Catalog confidence: `corroborated`.
@@ -1568,6 +3173,19 @@ pub unsafe fn set_vehicle_model_is_suppressed(model: u64, suppressed: bool) {
   let mut __args = [model, u64::from(suppressed)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x7991D342A806DA20, &mut __args, &mut []) };
+}
+
+/// `_0x79C3A6DD968D5E7B` (`0x79C3A6DD968D5E7B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x79c3a6dd968d5e7b(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x79C3A6DD968D5E7B, &mut __args, &mut []) };
 }
 
 /// `DELETE_ALL_TRAINS` (`0x7A0E80085CEDF5EC`). Catalog confidence: `corroborated`.
@@ -1596,6 +3214,60 @@ pub unsafe fn is_vehicle_stuck_on_roof(vehicle: crate::Vehicle) -> bool {
   __ret[0] != 0
 }
 
+/// `_0x7A846B2858D4E40C` (`0x7A846B2858D4E40C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x7a846b2858d4e40c(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x7A846B2858D4E40C, &mut __args, &mut []) };
+}
+
+/// `_0x7B709051A1569264` (`0x7B709051A1569264`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x7b709051a1569264(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x7B709051A1569264, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x7B82813A5F4CB43F` (`0x7B82813A5F4CB43F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x7b82813a5f4cb43f(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x7B82813A5F4CB43F, &mut __args, &mut []) };
+}
+
+/// `_0x7DC679BC88D6D0F1` (`0x7DC679BC88D6D0F1`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x7dc679bc88d6d0f1(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x7DC679BC88D6D0F1, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_TYRE_BURST` (`0x7EBEF0D1E7E88C8D`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -1613,6 +3285,49 @@ pub unsafe fn set_vehicle_tyre_burst(vehicle: crate::Vehicle, index: i32, on_rim
   ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x7EBEF0D1E7E88C8D, &mut __args, &mut []) };
+}
+
+/// `_0x80FEFC7717285E68` (`0x80FEFC7717285E68`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x80fefc7717285e68(entity0: crate::Entity) -> crate::Vector3 {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x80FEFC7717285E68, &mut __args, &mut __ret) };
+  crate::Vector3::from_cells(__ret)
+}
+
+/// `_0x81289C2011ED8A5D` (`0x81289C2011ED8A5D`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x81289c2011ed8a5d(vehicle0: crate::Vehicle, b1: bool) -> Option<crate::Entity> {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  let mut __ret = [0u64; 2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x81289C2011ED8A5D, &mut __args, &mut __ret) };
+  crate::Entity::from_cells(__ret)
+}
+
+/// `_0x815106AA134B48C1` (`0x815106AA134B48C1`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x815106aa134b48c1(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x815106AA134B48C1, &mut __args, &mut []) };
 }
 
 /// `IS_VEHICLE_WEAPON_DISABLED` (`0x8153E3B13D5ED0D2`). Catalog confidence: `inferred-medium`.
@@ -1657,6 +3372,45 @@ pub unsafe fn get_vehicle_body_health(vehicle: crate::Vehicle) -> f32 {
   f32::from_bits(__ret[0] as u32)
 }
 
+/// `_0x82C5FC3BCF4C3D2F` (`0x82C5FC3BCF4C3D2F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x82c5fc3bcf4c3d2f(i0: i32, b1: bool) {
+  let mut __args = [i64::from(i0) as u64, u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x82C5FC3BCF4C3D2F, &mut __args, &mut []) };
+}
+
+/// `_0x8534B36C6846E0EF` (`0x8534B36C6846E0EF`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x8534b36c6846e0ef(i0: i32, i1: i32) -> bool {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x8534B36C6846E0EF, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x8604DA1A956F997C` (`0x8604DA1A956F997C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x8604da1a956f997c(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x8604DA1A956F997C, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP` (`0x8654434E3B9D386C`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1696,6 +3450,21 @@ pub unsafe fn track_vehicle_visibility(vehicle: crate::Vehicle) {
   unsafe { crate::invoke(0x868063AAEC38E430, &mut __args, &mut []) };
 }
 
+/// `_0x8753EB13DE77F4FC` (`0x8753EB13DE77F4FC`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x8753eb13de77f4fc(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x8753EB13DE77F4FC, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `GET_VEHICLE_NUMBER_OF_PASSENGERS` (`0x8832864DA60C0E9A`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1711,6 +3480,19 @@ pub unsafe fn get_vehicle_number_of_passengers(vehicle: crate::Vehicle) -> i32 {
   __ret[0] as i32
 }
 
+/// `_0x88638E3B8C6873BA` (`0x88638E3B8C6873BA`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x88638e3b8c6873ba(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x88638E3B8C6873BA, &mut __args, &mut []) };
+}
+
 /// `_SET_TRAIN_LEAVE_STATION` (`0x88B978908781BCB8`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -1722,6 +3504,35 @@ pub unsafe fn set_train_leave_station(train: crate::Vehicle) {
   let mut __args = [__p0[0], __p0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x88B978908781BCB8, &mut __args, &mut []) };
+}
+
+/// `_0x88EA2F09E464074E` (`0x88EA2F09E464074E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x88ea2f09e464074e(entity0: crate::Entity, entity1: crate::Entity, b2: bool) {
+  let __p0 = entity0.to_cells();
+  let __p1 = entity1.to_cells();
+  let mut __args = [__p0[0], __p0[1], __p1[0], __p1[1], u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x88EA2F09E464074E, &mut __args, &mut []) };
+}
+
+/// `_0x88F0FDBEF5048BA8` (`0x88F0FDBEF5048BA8`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x88f0fdbef5048ba8(entity0: crate::Entity) -> u64 {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x88F0FDBEF5048BA8, &mut __args, &mut __ret) };
+  __ret[0]
 }
 
 /// `_IS_BOAT_GROUNDED` (`0x89DD2F14CF2794D4`). Catalog confidence: `guide`.
@@ -1780,6 +3591,50 @@ pub unsafe fn is_vehicle_stopped(vehicle: crate::Vehicle) -> bool {
   __ret[0] != 0
 }
 
+/// `_0x8CFC4B146284F076` (`0x8CFC4B146284F076`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x8cfc4b146284f076(ped0: crate::Ped, f1: f32) -> bool {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x8CFC4B146284F076, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x8E42F445123DFA25` (`0x8E42F445123DFA25`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x8e42f445123dfa25(vehicle0: crate::Vehicle, i1: i32) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x8E42F445123DFA25, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x8EA42ED715E314E3` (`0x8EA42ED715E314E3`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x8ea42ed715e314e3(any0: u64) -> u32 {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x8EA42ED715E314E3, &mut __args, &mut __ret) };
+  __ret[0] as u32
+}
+
 /// `SET_VEHICLE_UNDRIVEABLE` (`0x8EC5D56B9177B454`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1821,6 +3676,19 @@ pub unsafe fn set_wheelie_enabled(vehicle: crate::Vehicle, enabled: bool) {
   unsafe { crate::invoke(0x8FB505306D7A104C, &mut __args, &mut []) };
 }
 
+/// `_0x900563B76B45FEF7` (`0x900563B76B45FEF7`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x900563b76b45fef7(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x900563B76B45FEF7, &mut __args, &mut []) };
+}
+
 /// `_SET_VEHICLE_WET_LEVEL` (`0x9042E078A5544F60`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -1832,6 +3700,62 @@ pub unsafe fn set_vehicle_wet_level(vehicle: crate::Vehicle, wet_level: f32) {
   let mut __args = [__p0[0], __p0[1], u64::from(wet_level.to_bits())];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9042E078A5544F60, &mut __args, &mut []) };
+}
+
+/// `_0x90DCE48DDC4A0657` (`0x90DCE48DDC4A0657`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x90dce48ddc4a0657(vehicle0: crate::Vehicle) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x90DCE48DDC4A0657, &mut __args, &mut []) };
+}
+
+/// `_0x9189233313C710AC` (`0x9189233313C710AC`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9189233313c710ac(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9189233313C710AC, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0x9226881282A84EA0` (`0x9226881282A84EA0`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9226881282a84ea0(any0: u64) -> u64 {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9226881282A84EA0, &mut __args, &mut __ret) };
+  __ret[0]
+}
+
+/// `_0x925CCED065F1D275` (`0x925CCED065F1D275`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x925cced065f1d275(any0: u64) -> u64 {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x925CCED065F1D275, &mut __args, &mut __ret) };
+  __ret[0]
 }
 
 /// `GET_VEHICLE_PETROL_TANK_HEALTH` (`0x92AF6741E1A564CA`). Catalog confidence: `corroborated`.
@@ -1849,6 +3773,41 @@ pub unsafe fn get_vehicle_petrol_tank_health(vehicle: crate::Vehicle) -> f32 {
   f32::from_bits(__ret[0] as u32)
 }
 
+/// `_0x92D2F165D48A28BA` (`0x92D2F165D48A28BA`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x92d2f165d48a28ba(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x92D2F165D48A28BA, &mut __args, &mut []) };
+}
+
+/// `_0x9399B76927E69743` (`0x9399B76927E69743`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9399b76927e69743(
+  entity0: crate::Entity,
+  b1: bool,
+  entity2: crate::Entity,
+  any3: u64,
+  any4: u64,
+) -> bool {
+  let __p0 = entity0.to_cells();
+  let __p2 = entity2.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1), __p2[0], __p2[1], any3, any4];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9399B76927E69743, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `SET_VEHICLE_IS_CONSIDERED_BY_PLAYER` (`0x93A7DA1AAB7FF2C7`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -1862,6 +3821,32 @@ pub unsafe fn set_vehicle_is_considered_by_player(vehicle: crate::Vehicle, toggl
   unsafe { crate::invoke(0x93A7DA1AAB7FF2C7, &mut __args, &mut []) };
 }
 
+/// `_0x93B1AD06A957D264` (`0x93B1AD06A957D264`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x93b1ad06a957d264(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x93B1AD06A957D264, &mut __args, &mut []) };
+}
+
+/// `_0x93B934401587D3FF` (`0x93B934401587D3FF`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x93b934401587d3ff(vehicle0: crate::Vehicle, i1: i32, b2: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x93B934401587D3FF, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_FULLBEAM` (`0x9408EC238C9C66B2`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -1873,6 +3858,19 @@ pub unsafe fn set_vehicle_fullbeam(vehicle: crate::Vehicle, toggle: bool) {
   let mut __args = [__p0[0], __p0[1], u64::from(toggle)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9408EC238C9C66B2, &mut __args, &mut []) };
+}
+
+/// `_0x94B68849B4AE98AD` (`0x94B68849B4AE98AD`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x94b68849b4ae98ad(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x94B68849B4AE98AD, &mut __args, &mut []) };
 }
 
 /// `SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON` (`0x957CF746EDBF17A6`). Catalog confidence: `corroborated`.
@@ -1901,6 +3899,19 @@ pub unsafe fn set_cargo_compartment_open(vehicle: crate::Vehicle, b1: bool, b2: 
   unsafe { crate::invoke(0x962F0852091C2C77, &mut __args, &mut []) };
 }
 
+/// `_0x965BAB901B3D392E` (`0x965BAB901B3D392E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x965bab901b3d392e(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x965BAB901B3D392E, &mut __args, &mut []) };
+}
+
 /// `ROLL_DOWN_WINDOWS` (`0x96BAA334B9DDFC73`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -1912,6 +3923,34 @@ pub unsafe fn roll_down_windows(vehicle: crate::Vehicle) {
   let mut __args = [__p0[0], __p0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x96BAA334B9DDFC73, &mut __args, &mut []) };
+}
+
+/// `_0x96FB48A4A6113751` (`0x96FB48A4A6113751`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x96fb48a4a6113751(ped0: crate::Ped, any1: u64) {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], any1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x96FB48A4A6113751, &mut __args, &mut []) };
+}
+
+/// `_0x987CB4E695EEC1BF` (`0x987CB4E695EEC1BF`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x987cb4e695eec1bf(vehicle0: crate::Vehicle) -> u32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x987CB4E695EEC1BF, &mut __args, &mut __ret) };
+  __ret[0] as u32
 }
 
 /// `SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE` (`0x989E1E5C5BFD6C63`). Catalog confidence: `corroborated`.
@@ -1964,6 +4003,21 @@ pub unsafe fn set_vehicle_shoot_at_target(p1: crate::Ped, p2: crate::Entity, p3:
   unsafe { crate::invoke(0x99A4C19248641873, &mut __args, &mut []) };
 }
 
+/// `_0x9A0C5429826FCC3C` (`0x9A0C5429826FCC3C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9a0c5429826fcc3c(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9A0C5429826FCC3C, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `_SET_VEHICLE_MUD_LEVEL` (`0x9B34CD75B2EA1B68`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -1975,6 +4029,34 @@ pub unsafe fn set_vehicle_mud_level(vehicle: crate::Vehicle, mud_level: f32) {
   let mut __args = [__p0[0], __p0[1], u64::from(mud_level.to_bits())];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9B34CD75B2EA1B68, &mut __args, &mut []) };
+}
+
+/// `_0x9C072E35609D58C4` (`0x9C072E35609D58C4`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9c072e35609d58c4(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9C072E35609D58C4, &mut __args, &mut []) };
+}
+
+/// `_0x9C80E5122448EE26` (`0x9C80E5122448EE26`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9c80e5122448ee26(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9C80E5122448EE26, &mut __args, &mut __ret) };
+  __ret[0] != 0
 }
 
 /// `GET_DRIVER_OF_VEHICLE` (`0x9C8175D8D69C4A3E`). Catalog confidence: `corroborated`.
@@ -2028,6 +4110,91 @@ pub unsafe fn get_vehicle_colours(vehicle: crate::Vehicle, color_primary: &mut i
   *color_secondary = __p2[0];
 }
 
+/// `_0x9D3825FF88C2ACF0` (`0x9D3825FF88C2ACF0`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9d3825ff88c2acf0(
+  vehicle0: crate::Vehicle,
+  out_vec1: &mut crate::Vector3,
+  out_vec2: &mut crate::Vector3,
+) {
+  let __p0 = vehicle0.to_cells();
+  let mut __p1: [f32; 4] = out_vec1.to_lanes();
+  let mut __p2: [f32; 4] = out_vec2.to_lanes();
+  let mut __args = [__p0[0], __p0[1], __p1.as_mut_ptr() as u64, __p2.as_mut_ptr() as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9D3825FF88C2ACF0, &mut __args, &mut []) };
+  *out_vec1 = crate::Vector3::from_lanes(__p1);
+  *out_vec2 = crate::Vector3::from_lanes(__p2);
+}
+
+/// `_0x9D56A17DE82BD0C7` (`0x9D56A17DE82BD0C7`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9d56a17de82bd0c7(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9D56A17DE82BD0C7, &mut __args, &mut []) };
+}
+
+/// `_0x9E756C70052AED9B` (`0x9E756C70052AED9B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9e756c70052aed9b(ped0: crate::Ped, b1: bool, f2: f32) {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1), u64::from(f2.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9E756C70052AED9B, &mut __args, &mut []) };
+}
+
+/// `_0x9EBFC4FFDE6EFF9F` (`0x9EBFC4FFDE6EFF9F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9ebfc4ffde6eff9f(i0: i32) {
+  let mut __args = [i64::from(i0) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9EBFC4FFDE6EFF9F, &mut __args, &mut []) };
+}
+
+/// `_0x9FD6C1648663E139` (`0x9FD6C1648663E139`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x9fd6c1648663e139(b0: bool) {
+  let mut __args = [u64::from(b0)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x9FD6C1648663E139, &mut __args, &mut []) };
+}
+
+/// `_0xA10B60B3B7652E54` (`0xA10B60B3B7652E54`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa10b60b3b7652e54(i0: i32, ref1: *mut ::core::ffi::c_void) -> bool {
+  let mut __args = [i64::from(i0) as u64, ref1 as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA10B60B3B7652E54, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED` (`0xA1E703CED8FE2FE2`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -2038,6 +4205,33 @@ pub unsafe fn has_instant_fill_vehicle_population_finished() -> bool {
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xA1E703CED8FE2FE2, &mut [], &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xA1F1DEE0AEDBD5CF` (`0xA1F1DEE0AEDBD5CF`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa1f1dee0aedbd5cf(vehicle: crate::Vehicle, brake: f32) {
+  let __p0 = vehicle.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(brake.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA1F1DEE0AEDBD5CF, &mut __args, &mut []) };
+}
+
+/// `_0xA2E21E7BB392A436` (`0xA2E21E7BB392A436`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa2e21e7bb392a436(i0: i32) -> bool {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA2E21E7BB392A436, &mut __args, &mut __ret) };
   __ret[0] != 0
 }
 
@@ -2053,6 +4247,19 @@ pub unsafe fn get_num_cars_from_train_config(train_config: u32) -> u32 {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xA357B0379CABDC2A, &mut __args, &mut __ret) };
   __ret[0] as u32
+}
+
+/// `_0xA44FA5AF6C1D21B8` (`0xA44FA5AF6C1D21B8`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa44fa5af6c1d21b8(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA44FA5AF6C1D21B8, &mut __args, &mut []) };
 }
 
 /// `IS_THIS_MODEL_A_BOAT` (`0xA48BC4EA86630383`). Catalog confidence: `corroborated`.
@@ -2137,6 +4344,34 @@ pub unsafe fn get_vehicle_attached_to_cargobob(cargobob: crate::Vehicle) -> Opti
   crate::Vehicle::from_cells(__ret)
 }
 
+/// `_0xA6EC0A6FABFA920B` (`0xA6EC0A6FABFA920B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa6ec0a6fabfa920b(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA6EC0A6FABFA920B, &mut __args, &mut []) };
+}
+
+/// `_0xA6F550B006AEC831` (`0xA6F550B006AEC831`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa6f550b006aec831(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA6F550B006AEC831, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS` (`0xA6F8F9EADD35F464`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -2150,6 +4385,78 @@ pub unsafe fn is_vehicle_stopped_at_traffic_lights(vehicle: crate::Vehicle) -> b
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xA6F8F9EADD35F464, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0xA7EA74E43F9AD851` (`0xA7EA74E43F9AD851`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa7ea74e43f9ad851(
+  vehicle0: crate::Vehicle,
+  i1: i32,
+  hash2: u32,
+  vec3: crate::Vector3,
+  b4: bool,
+  b5: bool,
+  b6: bool,
+) {
+  let __p0 = vehicle0.to_cells();
+  let __p3 = vec3.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    i64::from(i1) as u64,
+    u64::from(hash2),
+    __p3[0],
+    __p3[1],
+    u64::from(b4),
+    u64::from(b5),
+    u64::from(b6),
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA7EA74E43F9AD851, &mut __args, &mut []) };
+}
+
+/// `_0xA8021EF79500BB16` (`0xA8021EF79500BB16`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa8021ef79500bb16(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA8021EF79500BB16, &mut __args, &mut []) };
+}
+
+/// `_0xA81D93C14400F82A` (`0xA81D93C14400F82A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa81d93c14400f82a(i0: i32) -> u32 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA81D93C14400F82A, &mut __args, &mut __ret) };
+  __ret[0] as u32
+}
+
+/// `_0xA8495F4E84092CC4` (`0xA8495F4E84092CC4`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xa8495f4e84092cc4(entity0: crate::Entity, f1: f32) {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xA8495F4E84092CC4, &mut __args, &mut []) };
 }
 
 /// `SET_VEHICLE_HAS_MUTED_SIRENS` (`0xA8F21F3C1960BF50`). Catalog confidence: `inferred-high`.
@@ -2191,6 +4498,33 @@ pub unsafe fn skip_time_in_playback_recorded_vehicle(vehicle: crate::Vehicle, ti
   unsafe { crate::invoke(0xAB0EAE71BC5183FC, &mut __args, &mut []) };
 }
 
+/// `_0xAC7E989CA0303B7A` (`0xAC7E989CA0303B7A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xac7e989ca0303b7a(i0: i32) -> i32 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xAC7E989CA0303B7A, &mut __args, &mut __ret) };
+  __ret[0] as i32
+}
+
+/// `_0xAD1695F626AD9EE8` (`0xAD1695F626AD9EE8`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xad1695f626ad9ee8(vehicle0: crate::Vehicle, i1: i32, i2: i32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, i64::from(i2) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xAD1695F626AD9EE8, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_CHEAT_POWER_INCREASE` (`0xAD41E5E73182066B`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -2216,6 +4550,20 @@ pub unsafe fn set_mission_train_coords(train: crate::Vehicle, coords: crate::Vec
   let mut __args = [__p0[0], __p0[1], __p1[0], __p1[1], u64::from(f2.to_bits())];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xADCBB200795B4854, &mut __args, &mut []) };
+}
+
+/// `_0xADDC96400AE6FA7A` (`0xADDC96400AE6FA7A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xaddc96400ae6fa7a(i0: i32, hash1: u32) -> bool {
+  let mut __args = [i64::from(i0) as u64, u64::from(hash1)];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xADDC96400AE6FA7A, &mut __args, &mut __ret) };
+  __ret[0] != 0
 }
 
 /// `SET_VEHICLE_ALARM` (`0xAF1B44ADE11A2AB3`). Catalog confidence: `inferred-medium`.
@@ -2258,6 +4606,21 @@ pub unsafe fn set_random_boats(toggle: bool) {
   unsafe { crate::invoke(0xB1C924780BB2BB92, &mut __args, &mut []) };
 }
 
+/// `_0xB242861C8F623782` (`0xB242861C8F623782`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb242861c8f623782(ped0: crate::Ped, any1: u64) -> bool {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], any1];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB242861C8F623782, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `GET_TRAIN_CARRIAGE` (`0xB3246CD32F04F6C5`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -2271,6 +4634,19 @@ pub unsafe fn get_train_carriage(train: crate::Vehicle, trailer_number: i32) -> 
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB3246CD32F04F6C5, &mut __args, &mut __ret) };
   crate::Vehicle::from_cells(__ret)
+}
+
+/// `_0xB355AA74DF65D1B5` (`0xB355AA74DF65D1B5`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb355aa74df65d1b5(vehicle0: crate::Vehicle, any1: u64, any2: u64) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], any1, any2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB355AA74DF65D1B5, &mut __args, &mut []) };
 }
 
 /// `HAS_VEHICLE_ASSET_LOADED` (`0xB436EC3746CA0CEA`). Catalog confidence: `corroborated`.
@@ -2287,6 +4663,60 @@ pub unsafe fn has_vehicle_asset_loaded(vehicle_asset: i64) -> bool {
   __ret[0] != 0
 }
 
+/// `_0xB45E11C68DBF9030` (`0xB45E11C68DBF9030`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb45e11c68dbf9030(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB45E11C68DBF9030, &mut __args, &mut []) };
+}
+
+/// `_0xB4856771BA4C94BC` (`0xB4856771BA4C94BC`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb4856771ba4c94bc(i0: i32, b1: bool) {
+  let mut __args = [i64::from(i0) as u64, u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB4856771BA4C94BC, &mut __args, &mut []) };
+}
+
+/// `_0xB5F440FBEDEBC47E` (`0xB5F440FBEDEBC47E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb5f440fbedebc47e(i0: i32) -> i32 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB5F440FBEDEBC47E, &mut __args, &mut __ret) };
+  __ret[0] as i32
+}
+
+/// `_0xB64AF11F02C23FA3` (`0xB64AF11F02C23FA3`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb64af11f02c23fa3(vehicle0: crate::Vehicle) -> u32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB64AF11F02C23FA3, &mut __args, &mut __ret) };
+  __ret[0] as u32
+}
+
 /// `SET_MISSION_TRAIN_AS_NO_LONGER_NEEDED` (`0xB64B641744189B7C`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -2297,6 +4727,31 @@ pub unsafe fn set_mission_train_as_no_longer_needed(train: *mut ::core::ffi::c_v
   let mut __args = [train as u64, u64::from(p1)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB64B641744189B7C, &mut __args, &mut []) };
+}
+
+/// `_0xB720A727ED600671` (`0xB720A727ED600671`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb720a727ed600671(i0: i32, i1: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB720A727ED600671, &mut __args, &mut []) };
+}
+
+/// `_0xB7820AED37E20D40` (`0xB7820AED37E20D40`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb7820aed37e20d40(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB7820AED37E20D40, &mut __args, &mut []) };
 }
 
 /// `SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE` (`0xB7AF8A9837B1EC7B`). Catalog confidence: `corroborated`.
@@ -2310,6 +4765,35 @@ pub unsafe fn set_vehicle_stop_instantly_when_player_inactive(vehicle: crate::Ve
   let mut __args = [__p0[0], __p0[1], u64::from(toggle)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB7AF8A9837B1EC7B, &mut __args, &mut []) };
+}
+
+/// `_0xB9874E62FB539C94` (`0xB9874E62FB539C94`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb9874e62fb539c94(any0: u64) -> bool {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB9874E62FB539C94, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xB9A1D69F41F0839E` (`0xB9A1D69F41F0839E`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xb9a1d69f41f0839e(vehicle0: crate::Vehicle) -> u32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xB9A1D69F41F0839E, &mut __args, &mut __ret) };
+  __ret[0] as u32
 }
 
 /// `GET_VEHICLE_LAYOUT_HASH` (`0xB9DE77E58B70307F`). Catalog confidence: `inferred-medium`.
@@ -2337,6 +4821,21 @@ pub unsafe fn request_vehicle_asset(vehicle_hash: u64, vehicle_asset: i32) {
   let mut __args = [vehicle_hash, i64::from(vehicle_asset) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB9F054C57E5EA7EE, &mut __args, &mut []) };
+}
+
+/// `_0xBA26F0546829725B` (`0xBA26F0546829725B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xba26f0546829725b(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xBA26F0546829725B, &mut __args, &mut __ret) };
+  __ret[0] != 0
 }
 
 /// `IS_VEHICLE_ALARM_ACTIVATED` (`0xBADBA0A62170658B`). Catalog confidence: `inferred-medium`.
@@ -2369,6 +4868,19 @@ pub unsafe fn get_vehicle_engine_health(vehicle: crate::Vehicle) -> f32 {
   f32::from_bits(__ret[0] as u32)
 }
 
+/// `_0xBC58A442E1F84703` (`0xBC58A442E1F84703`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xbc58a442e1f84703(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xBC58A442E1F84703, &mut __args, &mut []) };
+}
+
 /// `REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA` (`0xBCFFB9AACDAD9EAE`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -2379,6 +4891,19 @@ pub unsafe fn remove_vehicle_combat_avoidance_area(p0: i32) {
   let mut __args = [i64::from(p0) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBCFFB9AACDAD9EAE, &mut __args, &mut []) };
+}
+
+/// `_0xBD1954EDD1219FC6` (`0xBD1954EDD1219FC6`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xbd1954edd1219fc6(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xBD1954EDD1219FC6, &mut __args, &mut []) };
 }
 
 /// `SET_DOOR_ALLOWED_TO_BE_BROKEN_OFF` (`0xBDD07FB3F7E04629`). Catalog confidence: `corroborated`.
@@ -2407,6 +4932,53 @@ pub unsafe fn get_vehicle_doors_locked_for_player(vehicle: crate::Vehicle, playe
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBE533EC3A71E2B6E, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xBF127666B81CD656` (`0xBF127666B81CD656`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xbf127666b81cd656(vehicle0: crate::Vehicle, i1: i32, i2: i32, i3: i32, i4: i32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    i64::from(i1) as u64,
+    i64::from(i2) as u64,
+    i64::from(i3) as u64,
+    i64::from(i4) as u64,
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xBF127666B81CD656, &mut __args, &mut []) };
+}
+
+/// `_0xBF8DB1700AE93DC1` (`0xBF8DB1700AE93DC1`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xbf8db1700ae93dc1(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xBF8DB1700AE93DC1, &mut __args, &mut []) };
+}
+
+/// `_0xC08ADF8833F50C7F` (`0xC08ADF8833F50C7F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc08adf8833f50c7f(i0: i32, i1: i32, ref2: *mut ::core::ffi::c_void) -> bool {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64, ref2 as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC08ADF8833F50C7F, &mut __args, &mut __ret) };
   __ret[0] != 0
 }
 
@@ -2440,6 +5012,33 @@ pub unsafe fn is_vehicle_window_intact(vehicle: crate::Vehicle, window_index: i3
   __ret[0] != 0
 }
 
+/// `_0xC25D404CF77FA2CD` (`0xC25D404CF77FA2CD`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc25d404cf77fa2cd(any0: u64) -> u32 {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC25D404CF77FA2CD, &mut __args, &mut __ret) };
+  __ret[0] as u32
+}
+
+/// `_0xC29302BCC12E9057` (`0xC29302BCC12E9057`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc29302bcc12e9057(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC29302BCC12E9057, &mut __args, &mut []) };
+}
+
 /// `IS_VEHICLE_SIREN_AUDIO_ON` (`0xC32047AEEAF9E21B`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -2470,6 +5069,21 @@ pub unsafe fn is_vehicle_door_fully_open(vehicle: crate::Vehicle, door_id: i32) 
   __ret[0] != 0
 }
 
+/// `_0xC427798F0A4DD78D` (`0xC427798F0A4DD78D`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc427798f0a4dd78d(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC427798F0A4DD78D, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `SET_VEHICLE_EXCLUSIVE_DRIVER` (`0xC46B9C49394640ED`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -2482,6 +5096,49 @@ pub unsafe fn set_vehicle_exclusive_driver(vehicle: crate::Vehicle, ped: crate::
   let mut __args = [__p0[0], __p0[1], __p1[0], __p1[1], i64::from(index) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC46B9C49394640ED, &mut __args, &mut []) };
+}
+
+/// `_0xC4988093EB9C438F` (`0xC4988093EB9C438F`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc4988093eb9c438f(entity0: crate::Entity, i1: i32) {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC4988093EB9C438F, &mut __args, &mut []) };
+}
+
+/// `_0xC5FDA9F7CD48D9FF` (`0xC5FDA9F7CD48D9FF`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc5fda9f7cd48d9ff(vehicle0: crate::Vehicle) -> i32 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC5FDA9F7CD48D9FF, &mut __args, &mut __ret) };
+  __ret[0] as i32
+}
+
+/// `_0xC6283BF84E39FF5B` (`0xC6283BF84E39FF5B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc6283bf84e39ff5b(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC6283BF84E39FF5B, &mut __args, &mut __ret) };
+  __ret[0] != 0
 }
 
 /// `SET_BOAT_DISABLE_AVOIDANCE` (`0xC680D1B468E61AB3`). Catalog confidence: `inferred-high`.
@@ -2522,6 +5179,34 @@ pub unsafe fn set_parked_vehicle_density_multiplier_this_frame(multiplier: f32) 
   let mut __args = [u64::from(multiplier.to_bits())];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC729E2B501205689, &mut __args, &mut []) };
+}
+
+/// `_0xC8BFEBB65D78B4E6` (`0xC8BFEBB65D78B4E6`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc8bfebb65d78b4e6(vehicle0: crate::Vehicle, i1: i32, f2: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(f2.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC8BFEBB65D78B4E6, &mut __args, &mut []) };
+}
+
+/// `_0xC981A23D29869D65` (`0xC981A23D29869D65`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xc981a23d29869d65(ped0: crate::Ped, hash1: u32) -> bool {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(hash1)];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xC981A23D29869D65, &mut __args, &mut __ret) };
+  __ret[0] != 0
 }
 
 /// `GET_CLOSEST_VEHICLE` (`0xC9BAE7E4AD0BA2FC`). Catalog confidence: `corroborated`.
@@ -2576,6 +5261,34 @@ pub unsafe fn set_vehicle_active_during_playback(vehicle: crate::Vehicle, toggle
   unsafe { crate::invoke(0xCEE10C4718B0D4AD, &mut __args, &mut []) };
 }
 
+/// `_0xCF8C9C9D77880E7A` (`0xCF8C9C9D77880E7A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xcf8c9c9d77880e7a(entity0: crate::Entity, entity1: crate::Entity) -> bool {
+  let __p0 = entity0.to_cells();
+  let __p1 = entity1.to_cells();
+  let mut __args = [__p0[0], __p0[1], __p1[0], __p1[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xCF8C9C9D77880E7A, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xCFC712C3B62452DB` (`0xCFC712C3B62452DB`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xcfc712c3b62452db(b0: bool) {
+  let mut __args = [u64::from(b0)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xCFC712C3B62452DB, &mut __args, &mut []) };
+}
+
 /// `INSTANTLY_FILL_VEHICLE_POPULATION` (`0xCFD94ED0E00FF24B`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -2585,6 +5298,34 @@ pub unsafe fn set_vehicle_active_during_playback(vehicle: crate::Vehicle, toggle
 pub unsafe fn instantly_fill_vehicle_population() {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xCFD94ED0E00FF24B, &mut [], &mut []) };
+}
+
+/// `_0xD1B461FC37233075` (`0xD1B461FC37233075`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xd1b461fc37233075(vehicle0: crate::Vehicle, ref1: *mut ::core::ffi::c_void) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], ref1 as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xD1B461FC37233075, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xD1C9210493224FBF` (`0xD1C9210493224FBF`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xd1c9210493224fbf(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xD1C9210493224FBF, &mut __args, &mut []) };
 }
 
 /// `SET_VEHICLE_MAX_SPEED` (`0xD264EE6C33562751`). Catalog confidence: `inferred-medium`.
@@ -2598,6 +5339,18 @@ pub unsafe fn set_vehicle_max_speed(vehicle: crate::Vehicle, speed: f32) {
   let mut __args = [__p0[0], __p0[1], u64::from(speed.to_bits())];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD264EE6C33562751, &mut __args, &mut []) };
+}
+
+/// `_0xD377B03B40FA2AC5` (`0xD377B03B40FA2AC5`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xd377b03b40fa2ac5(b0: bool) {
+  let mut __args = [u64::from(b0)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xD377B03B40FA2AC5, &mut __args, &mut []) };
 }
 
 /// `GET_VEHICLE_ACCELERATION` (`0xD4D958DC886674C1`). Catalog confidence: `inferred-medium`.
@@ -2641,6 +5394,19 @@ pub unsafe fn set_vehicle_light_multiplier(vehicle: crate::Vehicle, b1: bool) {
   unsafe { crate::invoke(0xD5CB7CBD91099B78, &mut __args, &mut []) };
 }
 
+/// `_0xD5DF19643D726C73` (`0xD5DF19643D726C73`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xd5df19643d726c73(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xD5DF19643D726C73, &mut __args, &mut []) };
+}
+
 /// `IS_VEHICLE_ON_ALL_WHEELS` (`0xD69AB11FF2A2EE6A`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -2656,6 +5422,20 @@ pub unsafe fn is_vehicle_on_all_wheels(vehicle: crate::Vehicle) -> bool {
   __ret[0] != 0
 }
 
+/// `_0xD6AEBF3B054E328C` (`0xD6AEBF3B054E328C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xd6aebf3b054e328c(any0: u64, i1: i32) -> bool {
+  let mut __args = [any0, i64::from(i1) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xD6AEBF3B054E328C, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `ROLL_UP_WINDOW` (`0xDA11EA31D6B94BA3`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -2667,6 +5447,20 @@ pub unsafe fn roll_up_window(vehicle: crate::Vehicle, window_index: i32) {
   let mut __args = [__p0[0], __p0[1], i64::from(window_index) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xDA11EA31D6B94BA3, &mut __args, &mut []) };
+}
+
+/// `_0xDA34BB10F77B476C` (`0xDA34BB10F77B476C`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xda34bb10f77b476c(i0: i32, any1: u64, i2: i32) -> u64 {
+  let mut __args = [i64::from(i0) as u64, any1, i64::from(i2) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xDA34BB10F77B476C, &mut __args, &mut __ret) };
+  __ret[0]
 }
 
 /// `IS_VEHICLE_EXTRA_TURNED_ON` (`0xDAE82BAE3137EEBD`). Catalog confidence: `inferred-medium`.
@@ -2684,6 +5478,57 @@ pub unsafe fn is_vehicle_extra_turned_on(vehicle: crate::Vehicle, extra_id: i32)
   __ret[0] != 0
 }
 
+/// `_0xDC187D6CAD049810` (`0xDC187D6CAD049810`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xdc187d6cad049810(i0: i32, i1: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xDC187D6CAD049810, &mut __args, &mut []) };
+}
+
+/// `_0xDC8C912209CD9763` (`0xDC8C912209CD9763`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xdc8c912209cd9763(vehicle0: crate::Vehicle, i1: i32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xDC8C912209CD9763, &mut __args, &mut []) };
+}
+
+/// `_0xDD0FC4180A6C4582` (`0xDD0FC4180A6C4582`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xdd0fc4180a6c4582(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xDD0FC4180A6C4582, &mut __args, &mut []) };
+}
+
+/// `_0xE01AA75E6EB59490` (`0xE01AA75E6EB59490`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe01aa75e6eb59490(vehicle0: crate::Vehicle, f1: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE01AA75E6EB59490, &mut __args, &mut []) };
+}
+
 /// `SET_VEHICLE_DOOR_SHUT` (`0xE02F15F695C3DB46`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -2695,6 +5540,18 @@ pub unsafe fn set_vehicle_door_shut(vehicle: crate::Vehicle, door_id: i32, close
   let mut __args = [__p0[0], __p0[1], i64::from(door_id) as u64, u64::from(close_instantly)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE02F15F695C3DB46, &mut __args, &mut []) };
+}
+
+/// `_0xE0650B81A99AC517` (`0xE0650B81A99AC517`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe0650b81a99ac517(f0: f32) {
+  let mut __args = [u64::from(f0.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE0650B81A99AC517, &mut __args, &mut []) };
 }
 
 /// `GET_LANDING_GEAR_STATE` (`0xE0A329F24C24000F`). Catalog confidence: `inferred-medium`.
@@ -2710,6 +5567,19 @@ pub unsafe fn get_landing_gear_state(vehicle: crate::Vehicle) -> i32 {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE0A329F24C24000F, &mut __args, &mut __ret) };
   __ret[0] as i32
+}
+
+/// `_0xE0EF4FFB6A7C23C7` (`0xE0EF4FFB6A7C23C7`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe0ef4ffb6a7c23c7(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE0EF4FFB6A7C23C7, &mut __args, &mut []) };
 }
 
 /// `SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET` (`0xE1E235938071D4EC`). Catalog confidence: `corroborated`.
@@ -2738,6 +5608,65 @@ pub unsafe fn set_vehicle_automatically_attaches(vehicle: crate::Vehicle, p1: bo
   unsafe { crate::invoke(0xE326BD21AFECAB6A, &mut __args, &mut []) };
 }
 
+/// `_0xE385B1084ABE6B63` (`0xE385B1084ABE6B63`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe385b1084abe6b63(vehicle0: crate::Vehicle, i1: i32, f2: f32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(f2.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE385B1084ABE6B63, &mut __args, &mut []) };
+}
+
+/// `_0xE4DD7ADCA161102B` (`0xE4DD7ADCA161102B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe4dd7adca161102b(vehicle0: crate::Vehicle, i1: i32, b2: bool, i3: i32, i4: i32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    i64::from(i1) as u64,
+    u64::from(b2),
+    i64::from(i3) as u64,
+    i64::from(i4) as u64,
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE4DD7ADCA161102B, &mut __args, &mut []) };
+}
+
+/// `_0xE56DFA02B0C7B1A4` (`0xE56DFA02B0C7B1A4`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe56dfa02b0c7b1a4(ped0: crate::Ped, i1: i32, b2: bool) {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE56DFA02B0C7B1A4, &mut __args, &mut []) };
+}
+
+/// `_0xE58DF7C6A242574A` (`0xE58DF7C6A242574A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe58df7c6a242574a(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE58DF7C6A242574A, &mut __args, &mut []) };
+}
+
 /// `SET_DISABLE_VEHICLE_PETROL_TANK_FIRES` (`0xE64FB50048F67954`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -2749,6 +5678,72 @@ pub unsafe fn set_disable_vehicle_petrol_tank_fires(vehicle: crate::Vehicle, tog
   let mut __args = [__p0[0], __p0[1], u64::from(toggle)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE64FB50048F67954, &mut __args, &mut []) };
+}
+
+/// `_0xE6589CA2122D5D42` (`0xE6589CA2122D5D42`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe6589ca2122d5d42(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE6589CA2122D5D42, &mut __args, &mut []) };
+}
+
+/// `_0xE692876F0EBD24C2` (`0xE692876F0EBD24C2`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe692876f0ebd24c2(entity0: crate::Entity, f1: f32) {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(f1.to_bits())];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE692876F0EBD24C2, &mut __args, &mut []) };
+}
+
+/// `_0xE80895E54AD301C5` (`0xE80895E54AD301C5`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe80895e54ad301c5(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE80895E54AD301C5, &mut __args, &mut []) };
+}
+
+/// `_0xE8C4A6C5DC9806C9` (`0xE8C4A6C5DC9806C9`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe8c4a6c5dc9806c9(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE8C4A6C5DC9806C9, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xE92A63AAFC1B8176` (`0xE92A63AAFC1B8176`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xe92a63aafc1b8176(i0: i32, b1: bool) {
+  let mut __args = [i64::from(i0) as u64, u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xE92A63AAFC1B8176, &mut __args, &mut []) };
 }
 
 /// `VI_CREATE_VEHICLE_ASYNC` (`0xE964952958DEF7B3`). Catalog confidence: `inferred-medium`.
@@ -2851,6 +5846,20 @@ pub unsafe fn get_vehicle_max_number_of_passengers(vehicle: crate::Vehicle) -> i
   __ret[0] as i32
 }
 
+/// `_0xEAFCEB0E8164EABF` (`0xEAFCEB0E8164EABF`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xeafceb0e8164eabf(any0: u64) -> bool {
+  let mut __args = [any0];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xEAFCEB0E8164EABF, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
 /// `GET_NUMBER_OF_VEHICLE_COLOURS` (`0xED2A9000E44053EB`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -2879,6 +5888,57 @@ pub unsafe fn set_force_hd_vehicle(vehicle: crate::Vehicle, toggle: bool) {
   unsafe { crate::invoke(0xEDCA3A43F7A24C2B, &mut __args, &mut []) };
 }
 
+/// `_0xEE1A7C2D94AC0B47` (`0xEE1A7C2D94AC0B47`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xee1a7c2d94ac0b47(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xEE1A7C2D94AC0B47, &mut __args, &mut []) };
+}
+
+/// `_0xEEDDB7D504899937` (`0xEEDDB7D504899937`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xeeddb7d504899937(i0: i32, i1: i32, b2: bool) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64, u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xEEDDB7D504899937, &mut __args, &mut []) };
+}
+
+/// `_0xEF04CB3267A60B06` (`0xEF04CB3267A60B06`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xef04cb3267a60b06(entity0: crate::Entity) {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xEF04CB3267A60B06, &mut __args, &mut []) };
+}
+
+/// `_0xEF7185CF3B34C7C6` (`0xEF7185CF3B34C7C6`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xef7185cf3b34c7c6(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xEF7185CF3B34C7C6, &mut __args, &mut []) };
+}
+
 /// `IS_VEHICLE_DRIVEABLE` (`0xF09D8C864792D64E`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -2891,6 +5951,94 @@ pub unsafe fn is_vehicle_driveable(vehicle: crate::Vehicle, check_damage: bool, 
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF09D8C864792D64E, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xF130C437FD58B580` (`0xF130C437FD58B580`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf130c437fd58b580(vehicle0: crate::Vehicle, i1: i32, b2: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64, u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF130C437FD58B580, &mut __args, &mut []) };
+}
+
+/// `_0xF1A556FF345A1F7A` (`0xF1A556FF345A1F7A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf1a556ff345a1f7a(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF1A556FF345A1F7A, &mut __args, &mut []) };
+}
+
+/// `_0xF293FF178DF6CD4B` (`0xF293FF178DF6CD4B`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf293ff178df6cd4b(object0: crate::Object, b1: bool) {
+  let __p0 = object0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF293FF178DF6CD4B, &mut __args, &mut []) };
+}
+
+/// `_0xF572D40E6E37C972` (`0xF572D40E6E37C972`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf572d40e6e37c972(vehicle0: crate::Vehicle, i1: i32, i2: i32, i3: i32) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    i64::from(i1) as u64,
+    i64::from(i2) as u64,
+    i64::from(i3) as u64,
+  ];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF572D40E6E37C972, &mut __args, &mut []) };
+}
+
+/// `_0xF5794C05D9290ABC` (`0xF5794C05D9290ABC`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf5794c05d9290abc(vehicle0: crate::Vehicle) -> u64 {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF5794C05D9290ABC, &mut __args, &mut __ret) };
+  __ret[0]
+}
+
+/// `_0xF6EEA69D3C3FC26A` (`0xF6EEA69D3C3FC26A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf6eea69d3c3fc26a(vehicle0: crate::Vehicle) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF6EEA69D3C3FC26A, &mut __args, &mut __ret) };
   __ret[0] != 0
 }
 
@@ -2919,6 +6067,18 @@ pub unsafe fn set_vehicle_doors_locked(vehicle: crate::Vehicle, door_lock_status
   unsafe { crate::invoke(0xF8A2AA2669087595, &mut __args, &mut []) };
 }
 
+/// `_0xF93F240A8AF21800` (`0xF93F240A8AF21800`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf93f240a8af21800(i0: i32, i1: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF93F240A8AF21800, &mut __args, &mut []) };
+}
+
 /// `SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME` (`0xFA3FF61B2CBDA50C`). Catalog confidence: `inferred-medium`.
 ///
 /// # Safety
@@ -2929,6 +6089,19 @@ pub unsafe fn set_ambient_vehicle_range_multiplier_this_frame(value: f32) {
   let mut __args = [u64::from(value.to_bits())];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFA3FF61B2CBDA50C, &mut __args, &mut []) };
+}
+
+/// `_0xFA465116B7A4FA10` (`0xFA465116B7A4FA10`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xfa465116b7a4fa10(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xFA465116B7A4FA10, &mut __args, &mut []) };
 }
 
 /// `SET_BOAT_ANCHOR` (`0xFA46D9A65154FBB0`). Catalog confidence: `corroborated`.
@@ -2957,6 +6130,19 @@ pub unsafe fn set_boat_remains_anchored_while_player_is_driver(vehicle: crate::V
   unsafe { crate::invoke(0xFA65C858D7988E0C, &mut __args, &mut []) };
 }
 
+/// `_0xFA91C563F03ADBB8` (`0xFA91C563F03ADBB8`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xfa91c563f03adbb8(vec0: crate::Vector3, i1: i32) {
+  let __p0 = vec0.to_cells();
+  let mut __args = [__p0[0], __p0[1], i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xFA91C563F03ADBB8, &mut __args, &mut []) };
+}
+
 /// `_IS_VEHICLE_BROUGHT_TO_HALT` (`0xFC25F193BFBAD843`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -2969,6 +6155,50 @@ pub unsafe fn is_vehicle_brought_to_halt(vehicle: crate::Vehicle) -> bool {
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFC25F193BFBAD843, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `_0xFC851E041F21E0DA` (`0xFC851E041F21E0DA`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xfc851e041f21e0da(
+  vehicle0: crate::Vehicle,
+  any1: u64,
+  any2: u64,
+  any3: u64,
+  any4: u64,
+  ref5: *mut ::core::ffi::c_void,
+  any6: u64,
+  any7: u64,
+  any8: u64,
+  ref9: *mut ::core::ffi::c_void,
+  any10: u64,
+  any11: u64,
+  any12: u64,
+) -> bool {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    any1,
+    any2,
+    any3,
+    any4,
+    ref5 as u64,
+    any6,
+    any7,
+    any8,
+    ref9 as u64,
+    any10,
+    any11,
+    any12,
+  ];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xFC851E041F21E0DA, &mut __args, &mut __ret) };
   __ret[0] != 0
 }
 
@@ -3026,4 +6256,30 @@ pub unsafe fn set_vehicle_on_ground_properly(vehicle: crate::Vehicle, b1: bool, 
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFE1F80AD8D9CCCDA, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0xFED1D54B28B0B6C3` (`0xFED1D54B28B0B6C3`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xfed1d54b28b0b6c3(vehicle0: crate::Vehicle, b1: bool) {
+  let __p0 = vehicle0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xFED1D54B28B0B6C3, &mut __args, &mut []) };
+}
+
+/// `_0xFFE64C367C8FF442` (`0xFFE64C367C8FF442`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xffe64c367c8ff442(ped0: crate::Ped, b1: bool) {
+  let __p0 = ped0.to_cells();
+  let mut __args = [__p0[0], __p0[1], u64::from(b1)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xFFE64C367C8FF442, &mut __args, &mut []) };
 }

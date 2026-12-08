@@ -1,4 +1,8 @@
-//! Typed wrappers for the game's native commands, one `unsafe fn` per named command of the native catalog.
+//! Typed wrappers for the game's native commands, one `unsafe fn` per command of the native catalog.
+//!
+//! A command the catalog has a name for is that name in snake case (`entity::get_entity_coords`). One it knows only
+//! by its hash is `_0x…`, the hash in small letters (`audio::_0x0207adbaa8be3b91`): its namespace and signature are
+//! the catalog's guess, labelled `unnamed`, and the least checked of all.
 //!
 //! # Safety
 //!

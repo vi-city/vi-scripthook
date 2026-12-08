@@ -70,6 +70,20 @@ pub unsafe fn set_volume_scale(volume: crate::Volume, scale: crate::Vector3) -> 
   __ret[0] != 0
 }
 
+/// `_0x48D47A74CAE28E47` (`0x48D47A74CAE28E47`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0x48d47a74cae28e47(i0: i32) -> u32 {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x48D47A74CAE28E47, &mut __args, &mut __ret) };
+  __ret[0] as u32
+}
+
 /// `_MODIFY_VOLUME_LOCK_LOCATION` (`0x48F1C0CF13BC3D00`). Catalog confidence: `guide`.
 ///
 /// # Safety
@@ -176,6 +190,19 @@ pub unsafe fn delete_volume(volume: crate::Volume) {
   unsafe { crate::invoke(0xA3B9C5ACBC079810, &mut __args, &mut []) };
 }
 
+/// `_0xAA1583712AD20CFC` (`0xAA1583712AD20CFC`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xaa1583712ad20cfc(i0: i32, ped1: crate::Ped, b2: bool) {
+  let __p1 = ped1.to_cells();
+  let mut __args = [i64::from(i0) as u64, __p1[0], __p1[1], u64::from(b2)];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xAA1583712AD20CFC, &mut __args, &mut []) };
+}
+
 /// `GET_VOLUME_LOCK_REQUEST_STATUS` (`0xBA0A7DFD4CC59FBC`). Catalog confidence: `corroborated`.
 ///
 /// # Safety
@@ -188,6 +215,21 @@ pub unsafe fn get_volume_lock_request_status(vol_lock_request_id: i32) -> i32 {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBA0A7DFD4CC59FBC, &mut __args, &mut __ret) };
   __ret[0] as i32
+}
+
+/// `_0xBE72557D090ABB82` (`0xBE72557D090ABB82`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xbe72557d090abb82(entity0: crate::Entity) -> u32 {
+  let __p0 = entity0.to_cells();
+  let mut __args = [__p0[0], __p0[1]];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xBE72557D090ABB82, &mut __args, &mut __ret) };
+  __ret[0] as u32
 }
 
 /// `GET_VOLUME_SCALE` (`0xBE922981C1D5DA4D`). Catalog confidence: `corroborated`.
@@ -216,6 +258,18 @@ pub unsafe fn get_volume_coords(volume: crate::Volume) -> crate::Vector3 {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC59D079908F0FFFE, &mut __args, &mut __ret) };
   crate::Vector3::from_cells(__ret)
+}
+
+/// `_0xD9EA41BA8BC5573A` (`0xD9EA41BA8BC5573A`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xd9ea41ba8bc5573a(i0: i32, i1: i32) {
+  let mut __args = [i64::from(i0) as u64, i64::from(i1) as u64];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xD9EA41BA8BC5573A, &mut __args, &mut []) };
 }
 
 /// `SET_VOLUME_ROTATION` (`0xE4A90FBE5F830E4D`). Catalog confidence: `corroborated`.
@@ -322,4 +376,18 @@ pub unsafe fn is_point_in_volume(volume: crate::Volume, coords: crate::Vector3) 
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xEF3A3F140DA958AD, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `_0xF3A2846480287202` (`0xF3A2846480287202`). Catalog confidence: `unnamed`.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn _0xf3a2846480287202(i0: i32) -> Option<crate::Entity> {
+  let mut __args = [i64::from(i0) as u64];
+  let mut __ret = [0u64; 2];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0xF3A2846480287202, &mut __args, &mut __ret) };
+  crate::Entity::from_cells(__ret)
 }

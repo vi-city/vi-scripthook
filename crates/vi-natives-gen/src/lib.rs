@@ -1,5 +1,5 @@
-//! Turns the native catalog into the Rust source of `vi-natives`: one `unsafe fn` per named command, in a file per
-//! namespace.
+//! Turns the native catalog into the Rust source of `vi-natives`: one `unsafe fn` per command, in a file per
+//! namespace. A command the catalog knows only by its hash is the function `_0x…`, that hash in small letters.
 
 pub mod catalog;
 mod emit;
@@ -44,9 +44,20 @@ impl fmt::Display for GenerateError {
 
 impl std::error::Error for GenerateError {}
 
-/// The source for the named commands of `catalog` (the text of `natives.json`), corrected by `patches` (the text of
+#[derive(Debug, PartialEq, Eq)]
+pub struct Generated {
+  pub files: Vec<GeneratedFile>,
+  /// The commands left without a wrapper, by hash: see [`generate`].
+  pub skipped: Vec<(u64, KindError)>,
+}
+
+/// The source for the commands of `catalog` (the text of `natives.json`), corrected by `patches` (the text of
 /// `native-patches.json`).
-pub fn generate(catalog: &str, patches: Option<&str>) -> Result<Vec<GeneratedFile>, GenerateError> {
+///
+/// A value the generator cannot pass stops the generation when its command has a name: someone has looked at that
+/// command, so the generator is what is behind. A command known only by its hash is skipped instead, and reported:
+/// its signature is the catalog's guess, and some of those describe nothing that can be passed.
+pub fn generate(catalog: &str, patches: Option<&str>) -> Result<Generated, GenerateError> {
   let natives = catalog::parse(catalog).map_err(GenerateError::Catalog)?;
   let patches = patches
     .map(catalog::parse_patches)
@@ -56,8 +67,16 @@ pub fn generate(catalog: &str, patches: Option<&str>) -> Result<Vec<GeneratedFil
 
   let mut wrappers = Vec::new();
   let mut taken = HashSet::new();
-  for native in natives.iter().filter(|native| native.is_named()) {
-    let wrapper = wrapper(native, &patches)?;
+  let mut skipped = Vec::new();
+  for native in &natives {
+    let wrapper = match wrapper(native, &patches) {
+      Ok(wrapper) => wrapper,
+      Err(GenerateError::Kind { error, .. }) if !native.is_named() => {
+        skipped.push((native.hash, error));
+        continue;
+      }
+      Err(error) => return Err(error),
+    };
     if !taken.insert((native.namespace.clone(), wrapper.function.clone())) {
       return Err(GenerateError::SameName {
         namespace: wrapper.namespace,
@@ -68,7 +87,10 @@ pub fn generate(catalog: &str, patches: Option<&str>) -> Result<Vec<GeneratedFil
   }
   // `emit` wants one run per namespace; the sort is stable, so commands keep the catalog's order within it.
   wrappers.sort_by(|a, b| a.namespace.cmp(&b.namespace));
-  Ok(emit::emit(&wrappers, names::module))
+  Ok(Generated {
+    files: emit::emit(&wrappers, names::module),
+    skipped,
+  })
 }
 
 fn wrapper(native: &Native, patches: &Patches) -> Result<Wrapper, GenerateError> {
@@ -92,8 +114,16 @@ fn wrapper(native: &Native, patches: &Patches) -> Result<Wrapper, GenerateError>
     namespace: native.namespace.clone(),
     command: native.name.clone(),
     confidence: native.confidence.clone(),
-    function: names::function(&native.name),
+    function: function_name(native),
     params,
     ret: kind::ret(&native.ret).map_err(kind)?,
   })
+}
+
+fn function_name(native: &Native) -> String {
+  if native.is_named() {
+    names::function(&native.name)
+  } else {
+    format!("_0x{:016x}", native.hash)
+  }
 }
