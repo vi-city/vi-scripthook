@@ -1,0 +1,100 @@
+use std::{
+  sync::{Arc, Weak},
+  time::Instant,
+};
+
+use parking_lot::Mutex;
+use rquickjs::{Context, Ctx, Runtime};
+use tracing::error;
+
+use crate::{
+  bridge, console, eval,
+  exchange::{self, Inside},
+  modules::Modules,
+  scripts::Registry,
+  timers,
+};
+
+/// How much memory one script's engine may take. Past it, what allocates throws, and only that script fails.
+const MEMORY_LIMIT: usize = 64 << 20;
+
+/// One script's engine: a QuickJS runtime and context of its own, so that scripts share nothing but the game.
+///
+/// It may be used from any thread, by one at a time: the game runs its scripts on several, and the tick comes on
+/// whichever of them is first in a frame.
+pub struct Realm {
+  pub name: String,
+  context: Context,
+  /// When the code that is running must stop, for the interrupt handler to read.
+  deadline: Arc<Mutex<Option<Instant>>>,
+  // Dropped after the context, which holds on to it too.
+  _runtime: Runtime,
+}
+
+impl Realm {
+  /// `snippets` also gives it code run on request (`eval`).
+  pub fn new(name: &str, modules: Modules, registry: Weak<Registry>, snippets: bool) -> Result<Self, String> {
+    let runtime = Runtime::new().map_err(|error| error.to_string())?;
+    let deadline = Arc::new(Mutex::new(None::<Instant>));
+    let watched = deadline.clone();
+    runtime.set_interrupt_handler(Some(Box::new(move || {
+      watched.lock().is_some_and(|deadline| Instant::now() >= deadline)
+    })));
+    let script = name.to_owned();
+    runtime.set_host_promise_rejection_tracker(Some(Box::new(move |ctx, _promise, reason, is_handled| {
+      if !is_handled {
+        error!(target: "script", script = %script, "{}", crate::describe(&ctx, reason));
+      }
+    })));
+    runtime.set_loader(modules.clone(), modules);
+
+    let context = Context::full(&runtime).map_err(|error| error.to_string())?;
+    let caller = deadline.clone();
+    context
+      .with(|ctx| {
+        console::install(&ctx, name)?;
+        timers::install(&ctx)?;
+        if snippets {
+          eval::install(&ctx)?;
+        }
+        bridge::install(&ctx)?;
+        exchange::install(&ctx, registry, caller)
+      })
+      .map_err(|error| error.to_string())?;
+    // Set once the engine is made: the commands' functions are 2 MB of it, alike in every script.
+    runtime.set_memory_limit(MEMORY_LIMIT);
+    Ok(Self {
+      name: name.to_owned(),
+      context,
+      deadline,
+      _runtime: runtime,
+    })
+  }
+
+  /// Runs `run` inside, with the script told the time (`micros` since the engine started) and stopped at
+  /// `deadline`. `wake` also resolves the waits that are due. `Err` when this thread is inside it already: a script
+  /// that waits on a call cannot be called back.
+  pub fn enter<R>(
+    &self,
+    micros: u64,
+    wake: bool,
+    deadline: Option<Instant>,
+    run: impl FnOnce(&Ctx<'_>) -> R,
+  ) -> Result<R, String> {
+    let _inside = Inside::enter(&self.name)?;
+    let before = std::mem::replace(&mut *self.deadline.lock(), deadline);
+    let result = self.context.with(|ctx| {
+      if let Err(error) = timers::advance(&ctx, micros, wake) {
+        error!(target: "script", script = %self.name, %error, "the waits could not be resolved");
+      }
+      run(&ctx)
+    });
+    *self.deadline.lock() = before;
+    Ok(result)
+  }
+
+  /// Reads what the script holds, with nothing of it run.
+  pub fn read<R>(&self, read: impl FnOnce(&Ctx<'_>) -> R) -> R {
+    self.context.with(|ctx| read(&ctx))
+  }
+}

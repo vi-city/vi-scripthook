@@ -5,8 +5,8 @@ functions.
 
 ## Writing a script
 
-Put a `.js` file in the `scripts` folder beside `vi_scripthook.dll` (under larp, `Larp\mods\scripts`). The scripts are
-loaded in name order during the first tick, once the game's own scripts run.
+Put a `.js` file in the `scripts` folder beside `vi_scripthook.dll` (under larp, `Larp\mods\scripts`), or a folder
+with a `main.js` in it. The scripts are loaded in name order during the first tick, once the game's own scripts run.
 
 ```js
 // Logs where the player stands, once a second.
@@ -20,8 +20,10 @@ while (true) {
 }
 ```
 
-- A script is a module: it has a scope of its own and may use `await` at the top level. What scripts want to share
-  goes on `globalThis`.
+- A script is a module, and may use `await` at the top level.
+- Each script runs in an engine of its own: its own `globalThis`, its own `Array.prototype` and the rest, its own
+  share of the tick's time and its own memory, up to 64 MB. One script cannot see or spoil what another holds; what
+  they share is the game. To use another script, import it (below).
 - A script runs to its first `await` when it is loaded, and goes on in later ticks. A script that reaches its end is
   done.
 - Scripts have their turn once a frame, inside the game's own script update. That update waits for them, so a
@@ -54,7 +56,57 @@ A timer's function runs in the tick, like everything else: no timer is finer tha
 `setTimeout` or `setInterval` that throws is logged, and the other timers go on. One passed to `setTick` that throws
 is logged and not called again, as a script that throws is ended.
 
-There is nothing else: no `import` of one script by another.
+There is nothing else.
+
+## Scripts of several files
+
+A script that is a folder runs its `main.js`, which imports the other files of the folder, at any depth:
+
+```text
+scripts\
+  racing\              the script racing
+    main.js            the file that runs
+    track\layout.js
+    ui\menus\pause.js
+  hello.js             a script of one file
+```
+
+```js
+// racing\main.js
+import { lap } from "./track/layout.js";
+// racing\ui\menus\pause.js
+import { lap } from "../../track/layout.js";
+```
+
+- A path starts with `./` or `../`, ends in `.js`, and stays inside the script's own folder. A script of one file
+  has no folder, and imports only other scripts.
+- A folder without `main.js` is no script and is not loaded.
+- Nothing else is imported: no packages, no URLs, no files of another script's folder.
+
+### Using another script
+
+What a script's `main.js` exports (or what a script of one file exports) is what other scripts may call:
+
+```js
+// racing\main.js
+export function getLap(player) { return laps.get(player) ?? 0; }
+
+// hud\main.js
+import { getLap } from "script:racing";
+console.log(`lap ${getLap(natives.playerPedId())}`);
+```
+
+- `script:racing` is the script `racing`: a folder of that name, or else `racing.js`.
+- Only functions cross, and a call of one is an ordinary call: it runs at once, inside the other script's engine,
+  and returns. It takes the caller's share of the tick's time.
+- What passes is a copy of data, both ways: numbers, strings, booleans, bigints, `null`, `undefined`, arrays and
+  plain objects, at any depth up to 64. A function, a promise (so an `async` function's result), a symbol or an object
+  that holds itself cannot be passed, and the call throws saying so. A change to a copy is not seen by the other
+  script.
+- A script is loaded after the scripts it imports, whatever their names. One that imports a script that does not
+  load, or that is not there, does not load either, and the log says why. Scripts that import each other, in a
+  circle of any length, are none of them loaded.
+- Code run on request imports a script with `await import("script:racing")`.
 
 ### Names
 
@@ -120,14 +172,19 @@ What a script passes for a pointer parameter depends on what is known about it:
 
 ## How it works
 
-`Engine` owns one QuickJS runtime and context. It may be used from any thread, by one at a time (rquickjs's
-`parallel` feature): the game runs its scripts on several threads, and the tick comes on whichever of them is first
-in a frame. The scripthook keeps the engine behind the lock of its tick.
+`Engine` owns a QuickJS runtime and context for each script (a realm), and one more for code run on request. It may
+be used from any thread, by one at a time (rquickjs's `parallel` feature): the game runs its scripts on several
+threads, and the tick comes on whichever of them is first in a frame. The scripthook keeps the engine behind the lock
+of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 823 functions of `natives`.
 
 | Module    | What it holds                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------- |
 | `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)`, `tick(now)`, and `eval(source, now)` with `eval_result(id)`. |
-| `eval`    | Code run on request, written in JavaScript: started beside the scripts, its value kept as text until asked for. |
+| `scripts` | The scripts as found in the folder, the registry of those loaded, loading in the order imports ask for, and calls between scripts. |
+| `realm`   | One script's engine: its runtime and context, its time budget, its memory limit.                      |
+| `modules` | What a script may import: the resolver and loader, and the module `script:<name>` made for each script imported. |
+| `exchange`| What crosses between scripts: values copied out of one engine and into another, and `__viCall`.       |
+| `eval`    | Code run on request, written in JavaScript: started in an engine of its own, its value kept as text until asked for. |
 | `declare` | How a command looks to a script, in TypeScript's notation: its name and its signature.               |
 | `console` | `console`, on `tracing` with the target `script`.                                                    |
 | `timers`  | `wait`, the timeouts, the intervals and `setTick`, written in JavaScript: the timers are kept on the scripts' side, and told the time each tick. |
@@ -149,14 +206,20 @@ tests move time by hand.
 made ready, until nothing is. A wait or a timer asked for during the tick is never due in it, so a tick always ends.
 
 **A reload** is a new `Engine`. The scripthook drops the one it has, and with it every script, promise and wait, then
-makes another and runs the folder again. There is no reloading of one script: scripts share `globalThis`, and a
-script that is waiting cannot be taken out of an engine that goes on.
+makes another and runs the folder again.
 
-**The time budget** is QuickJS's interrupt handler: it stops the running script once the tick has used its budget.
-The failure ends that tick's run of ready work; what is left runs in the next tick, with a budget of its own.
+**The time budget** is QuickJS's interrupt handler, one for each realm: it stops a script once that script has used
+its budget in the tick. The others have theirs. A tick of many scripts that each use their whole budget takes that
+many budgets.
+
+**A module `script:<name>`** is made when it is imported: one function for each function the script exports, each
+calling `__viCall(name, export, ...args)`. That copies the arguments, enters the other script's realm, calls the
+export there with the caller's deadline, and copies the result back. A thread inside a realm cannot enter it again,
+so a call can never wait on itself; since scripts that import each other are refused, that is a safeguard only.
 
 **Code on request** (`eval`) is the body of an async function, or a single expression whose value is the result. It
-is started beside the scripts and shares their `globalThis`, `natives`, `wait` and `console`. `eval` runs it to its
+runs in a realm of its own, kept from one request to the next, with `natives`, the timers and `console`, and imports
+scripts with `import()`. `eval` runs it to its
 first `await` and returns a number; `eval_result` gives what it came to, once: its value as JSON text (a bigint as
 `"123n"`), or what it threw. The scripthook runs what its link is asked to run this way.
 
@@ -165,9 +228,13 @@ first `await` and returns a number; `eval_result` gives what it came to, once: i
 `tests/scripts.rs` runs scripts in a real engine against a stand-in for the game: an invoker that records every call,
 answers with the cells the test set, and for a few commands does what their handlers do with the pointers they get.
 
+`tests/modules.rs` loads folders of scripts written for each test: scripts of several files, imports between scripts,
+the order they load in, what is refused, and the memory limit.
+
 `tests/declare.rs` checks the declared names and signatures against the commands of the catalog.
 
 ```text
 cargo test -p vi-js --test scripts <filter>
+cargo test -p vi-js --test modules <filter>
 cargo test -p vi-js --test declare <filter>
 ```

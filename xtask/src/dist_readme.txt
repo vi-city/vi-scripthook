@@ -19,8 +19,10 @@ To remove it, delete those three files.
 
 SCRIPTS
 
-Scripts are .js files in Larp\mods\scripts (make the folder). The game loads them when it starts, and again when
-F11 is pressed in its window. The examples folder of this package has two to start from:
+Scripts are .js files in Larp\mods\scripts (make the folder), or folders there with a main.js that imports the
+other files of its folder. Each runs apart from the others, and calls what another exports with
+import { f } from "script:<name>". The game loads them when it starts, and again when F11 is pressed in its
+window. The examples folder of this package has two to start from:
   position.js   logs where the player is, once a second
   selftest.js   checks the scripthook against the game and logs what passed
 

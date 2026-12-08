@@ -192,7 +192,7 @@ fn a_script_that_does_not_load_says_why_and_the_engine_goes_on() {
 }
 
 #[test]
-fn a_script_that_never_yields_is_stopped_and_the_others_go_on() {
+fn a_script_that_never_yields_is_stopped_and_the_others_have_their_turn_all_the_same() {
   let engine = engine(&[]);
   let start = Instant::now();
   assert!(engine.run("spin.js", "while (true) {}", start).is_err());
@@ -202,25 +202,33 @@ fn a_script_that_never_yields_is_stopped_and_the_others_go_on() {
   engine
     .run("fine.js", "await wait(0); natives.setClockTime(3, 0, 0, false);", start)
     .expect("the script loads");
-  // The tick's time is spent on the script that spins. The other one has its turn in the next.
+  // Each script has its own time: the one that spins spends its own, and the other has its turn in the same tick.
   engine.tick(start + Duration::from_millis(1));
-  assert_eq!(shown(), Vec::<Vec<u64>>::new());
-  engine.tick(start + Duration::from_millis(2));
   assert_eq!(shown(), [[3, 0, 0, 0]]);
   assert!(start.elapsed() < Duration::from_secs(5));
 }
 
 #[test]
-fn scripts_are_modules_with_scopes_of_their_own_and_no_imports() {
+fn scripts_share_nothing_but_the_game() {
   let engine = engine(&[]);
   let now = Instant::now();
   engine
-    .run("first.js", "const mine = 1; globalThis.shared = 5;", now)
+    .run(
+      "first.js",
+      "const mine = 1; globalThis.shared = 5; Array.prototype.spoilt = true;",
+      now,
+    )
     .expect("the script loads");
-  let script = "natives.setClockTime(typeof mine === 'undefined' ? 1 : 0, shared, 0, false);";
-  engine.run("second.js", script, now).expect("the script loads");
-  assert_eq!(shown(), [[1, 5, 0, 0]]);
-  assert!(engine.run("import.js", "import other from './first.js';", now).is_err());
+  let script = "natives.setClockTime(typeof mine, typeof shared, typeof [].spoilt, false);";
+  let script = script.replace("typeof mine", "typeof mine === 'undefined' ? 1 : 0");
+  let script = script.replace("typeof shared", "typeof shared === 'undefined' ? 1 : 0");
+  let script = script.replace("typeof [].spoilt", "typeof [].spoilt === 'undefined' ? 1 : 0");
+  engine.run("second.js", &script, now).expect("the script loads");
+  assert_eq!(shown(), [[1, 1, 1, 0]]);
+  assert!(
+    engine.run("import.js", "import other from './first.js';", now).is_err(),
+    "a script of one file has no folder to import from"
+  );
 }
 
 /// The ticks at these milliseconds after `start`, and what the scripts showed in each.
@@ -442,14 +450,16 @@ fn code_run_on_request_gives_its_value_or_what_it_threw() {
 }
 
 #[test]
-fn code_run_on_request_can_wait_and_shares_the_scripts_globals() {
+fn code_run_on_request_can_wait_and_call_a_script_it_imports() {
   let engine = engine(&[]);
   let start = Instant::now();
-  engine
-    .run("script.js", "globalThis.counter = 41;", start)
-    .expect("the script loads");
+  let script = "globalThis.counter = 41; export function next() { return ++counter; }";
+  engine.run("counter.js", script, start).expect("the script loads");
   let id = engine
-    .eval("await wait(100); return ++counter;", start)
+    .eval(
+      "const { next } = await import('script:counter'); await wait(100); return next();",
+      start,
+    )
     .expect("the code compiles");
   assert_eq!(engine.eval_result(id), None);
   engine.tick(start + Duration::from_millis(150));

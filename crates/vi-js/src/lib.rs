@@ -4,29 +4,36 @@ mod bridge;
 mod console;
 pub mod declare;
 mod eval;
+mod exchange;
 mod marshal;
+mod modules;
+mod realm;
+mod scripts;
 mod timers;
 
 use std::{
-  fmt, fs, io,
+  fmt, io,
   path::Path,
   sync::Arc,
   time::{Duration, Instant},
 };
 
-use parking_lot::Mutex;
-use rquickjs::{CatchResultExt, Context, Ctx, Exception, Promise, Runtime, Value, context::EvalOptions};
-use tracing::{error, info};
+use rquickjs::{Ctx, Exception, Value};
+use tracing::error;
 
-/// The engine may be used from any thread, by one at a time: the game runs its scripts on several, and the tick
-/// comes on whichever of them is first in a frame.
+use crate::{
+  modules::Modules,
+  realm::Realm,
+  scripts::{Entry, Registry},
+};
+
+/// The scripts, each in an engine of its own (`realm`), and an engine for code run on request (`eval`).
+///
+/// It may be used from any thread, by one at a time: the game runs its scripts on several, and the tick comes on
+/// whichever of them is first in a frame.
 pub struct Engine {
-  context: Context,
-  /// When the script code that is running must stop, for the interrupt handler to read.
-  deadline: Arc<Mutex<Option<Instant>>>,
-  budget: Duration,
-  /// The scripts count time from here.
-  started: Instant,
+  registry: Arc<Registry>,
+  snippets: Realm,
 }
 
 /// The engine could not be set up.
@@ -54,127 +61,81 @@ impl fmt::Display for ScriptError {
 impl std::error::Error for ScriptError {}
 
 impl Engine {
-  /// `budget` is how long scripts may run in one tick before the engine stops them: a script that never yields
+  /// `budget` is how long each script may run in one tick before the engine stops it: a script that never yields
   /// would otherwise freeze the game.
   pub fn new(budget: Duration) -> Result<Self, EngineError> {
-    let start = |error: rquickjs::Error| EngineError(error.to_string());
-    let runtime = Runtime::new().map_err(start)?;
-    let deadline = Arc::new(Mutex::new(None::<Instant>));
-
-    let watched = deadline.clone();
-    runtime.set_interrupt_handler(Some(Box::new(move || {
-      watched.lock().is_some_and(|deadline| Instant::now() >= deadline)
-    })));
-    runtime.set_host_promise_rejection_tracker(Some(Box::new(|ctx, _promise, reason, is_handled| {
-      if !is_handled {
-        error!(target: "script", "{}", describe(&ctx, reason));
-      }
-    })));
-
-    let context = Context::full(&runtime).map_err(start)?;
-    context
-      .with(|ctx| {
-        console::install(&ctx)?;
-        timers::install(&ctx)?;
-        eval::install(&ctx)?;
-        bridge::install(&ctx)
-      })
-      .map_err(start)?;
-    Ok(Self {
-      context,
-      deadline,
-      budget,
-      started: Instant::now(),
-    })
+    let registry = Registry::new(budget);
+    let modules = Modules {
+      folder: None,
+      registry: Arc::downgrade(&registry),
+    };
+    let snippets = Realm::new(SNIPPETS, modules, Arc::downgrade(&registry), true).map_err(EngineError)?;
+    Ok(Self { registry, snippets })
   }
 
-  /// Loads the script `source` under `name` and runs it to its first `await`.
+  /// Loads the script `source`, one file named `name`, in an engine of its own, and runs it to its first `await`.
   pub fn run(&self, name: &str, source: &str, now: Instant) -> Result<(), ScriptError> {
-    self.enter(now, false, |ctx| {
-      let mut options = EvalOptions::default();
-      options.global = false;
-      options.promise = true;
-      options.filename = Some(name.to_owned());
-      let loaded: Promise<'_> = ctx
-        .eval_with_options(source, options)
-        .catch(ctx)
-        .map_err(|caught| ScriptError(caught.to_string()))?;
-      drain(ctx);
-      // A script that threw before its first `await` has failed to load; one that is waiting has not.
-      match loaded.result::<Value<'_>>() {
-        Some(Err(_)) => Err(ScriptError(describe(ctx, ctx.catch()))),
-        _ => Ok(()),
-      }
-    })
+    self.registry.load(&Entry::text(name, source), now)
   }
 
-  /// Runs every `.js` file of `dir`, in name order. Returns the names of those that loaded; the others are logged.
+  /// Runs every script of `dir`: each `.js` file, and each folder with a `main.js`, in name order but for the
+  /// scripts another imports, which come before it. Returns the names of those loaded; the others are logged.
   pub fn run_dir(&self, dir: &Path, now: Instant) -> io::Result<Vec<String>> {
-    let mut scripts: Vec<_> = fs::read_dir(dir)?.collect::<io::Result<Vec<_>>>()?;
-    scripts.retain(|entry| entry.path().extension().is_some_and(|extension| extension == "js"));
-    scripts.sort_by_key(fs::DirEntry::file_name);
-    let mut loaded = Vec::new();
-    for script in scripts {
-      let name = script.file_name().to_string_lossy().into_owned();
-      match self.run(&name, &fs::read_to_string(script.path())?, now) {
-        Ok(()) => {
-          info!(script = %name, "script loaded");
-          loaded.push(name);
-        }
-        Err(error) => error!(script = %name, %error, "script not loaded"),
-      }
-    }
+    scripts::load_dir(&self.registry, dir, now)?;
+    let mut loaded = self.registry.names();
+    loaded.sort();
     Ok(loaded)
   }
 
-  /// Starts `source` beside the scripts and runs it to its first `await`: the body of an async function, or a single
-  /// expression. Returns the number to ask for its result by.
+  /// Starts `source` in the engine of code run on request, and runs it to its first `await`: the body of an async
+  /// function, or a single expression. Returns the number to ask for its result by. It may import a script with
+  /// `await import("script:<name>")`.
   pub fn eval(&self, source: &str, now: Instant) -> Result<u32, ScriptError> {
-    self.enter(now, false, |ctx| {
-      let id = eval::start(ctx, source).map_err(ScriptError)?;
-      drain(ctx);
-      Ok(id)
-    })
+    let deadline = Instant::now() + self.registry.budget();
+    self
+      .snippets
+      .enter(self.registry.micros(now), false, Some(deadline), |ctx| {
+        let id = eval::start(ctx, source).map_err(ScriptError)?;
+        drain(ctx);
+        Ok(id)
+      })
+      .map_err(ScriptError)?
   }
 
   /// What the code started under `id` came to: its value as text, or what it threw. `None` while it is running, and
   /// once the result has been taken.
   pub fn eval_result(&self, id: u32) -> Option<Result<String, String>> {
-    self.context.with(|ctx| eval::result(&ctx, id))
+    self.snippets.read(|ctx| eval::result(ctx, id))
   }
 
-  /// Gives the scripts their turn: resolves the waits that are due at `now`, and runs what that wakes.
+  /// Gives every script its turn: resolves its waits that are due at `now`, and runs what that wakes.
   pub fn tick(&self, now: Instant) {
-    self.enter(now, true, drain);
-  }
-
-  /// Runs `run` in the engine, with the scripts told the time. `wake` also resolves the waits that are due.
-  fn enter<R>(&self, now: Instant, wake: bool, run: impl FnOnce(&Ctx<'_>) -> R) -> R {
-    *self.deadline.lock() = Some(Instant::now() + self.budget);
-    let time = now.saturating_duration_since(self.started).as_micros() as u64;
-    let result = self.context.with(|ctx| {
-      if let Err(error) = timers::advance(&ctx, time, wake) {
-        error!(target: "script", %error, "the waits could not be resolved");
-      }
-      run(&ctx)
-    });
-    *self.deadline.lock() = None;
-    result
+    self.registry.tick(now);
+    let deadline = Instant::now() + self.registry.budget();
+    if let Err(error) = self
+      .snippets
+      .enter(self.registry.micros(now), true, Some(deadline), drain)
+    {
+      error!(target: "script", %error, "code run on request had no turn");
+    }
   }
 }
+
+/// The name the engine of code run on request goes by, which no file can have.
+const SNIPPETS: &str = "<run on request>";
 
 /// Runs everything that is ready to run: the continuations of promises that have settled.
 ///
 /// Known limit: it stops at the first failure, which is how a script that outran the tick's time ends. Whatever was
 /// queued behind it runs in the next tick; going on here would stop those scripts too, the time being spent.
-fn drain(ctx: &Ctx<'_>) {
+pub(crate) fn drain(ctx: &Ctx<'_>) {
   if let Err(error) = ctx.drain_jobs() {
     error!(target: "script", "{error}");
   }
 }
 
 /// A thrown value as text: an error's message and stack, anything else as a string.
-fn describe<'js>(ctx: &Ctx<'js>, thrown: Value<'js>) -> String {
+pub(crate) fn describe<'js>(ctx: &Ctx<'js>, thrown: Value<'js>) -> String {
   let exception = thrown.as_object().cloned().and_then(Exception::from_object);
   match exception {
     Some(exception) => {

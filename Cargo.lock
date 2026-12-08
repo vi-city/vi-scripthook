@@ -4019,6 +4019,7 @@ version = "0.1.0"
 dependencies = [
  "parking_lot",
  "rquickjs",
+ "serde_json",
  "tracing",
  "vi-core",
  "vi-natives",
