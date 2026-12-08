@@ -1,0 +1,19 @@
+[package]
+name = "vi-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "An MCP server through which an agent looks up the game's commands and runs scripts in the running game"
+
+[dependencies]
+rmcp.workspace = true
+serde.workspace = true
+tokio.workspace = true
+tracing-subscriber.workspace = true
+vi-js.workspace = true
+vi-link.workspace = true
+vi-natives.workspace = true
+
+[lints]
+workspace = true

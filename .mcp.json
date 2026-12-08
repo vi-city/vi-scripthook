@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "vi-mcp": {
+      "command": "target/release/vi-mcp.exe",
+      "args": []
+    }
+  }
+}
