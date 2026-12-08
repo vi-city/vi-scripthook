@@ -40,6 +40,12 @@ fn each_request_reaches_the_server_and_its_answer_comes_back() {
     Request::Reload => Answer::Reload {
       scripts: vec!["a.js".to_owned(), "b.js".to_owned()],
     },
+    Request::ReloadScript { name } => Answer::Reload {
+      scripts: vec!["a.js".to_owned(), name],
+    },
+    Request::Unload { name } => Answer::Reload {
+      scripts: vec![format!("all but {name}")],
+    },
     Request::Output { after } => Answer::Output(Output {
       lines: vec![LogLine {
         number: after + 1,
@@ -60,6 +66,8 @@ fn each_request_reaches_the_server_and_its_answer_comes_back() {
     }
   );
   assert_eq!(client.reload().expect("reload"), ["a.js", "b.js"]);
+  assert_eq!(client.reload_script("racing").expect("reload one"), ["a.js", "racing"]);
+  assert_eq!(client.unload("racing").expect("unload"), ["all but racing"]);
   let output = client.output(41).expect("output");
   assert_eq!((output.lines[0].number, output.lost, output.last), (42, true, 42));
   assert_eq!(output.lines[0].text, "two\nlines, \"quoted\"");

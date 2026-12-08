@@ -81,6 +81,8 @@ import { lap } from "../../track/layout.js";
 - A path starts with `./` or `../`, ends in `.js`, and stays inside the script's own folder. A script of one file
   has no folder, and imports only other scripts.
 - A folder without `main.js` is no script and is not loaded.
+- A script named in the file `.turned-off` of the scripts folder, one name a line (`hello.js`, `racing`), is
+  turned off: not loaded, and not imported either. The desktop app writes it (`turned_off`).
 - Nothing else is imported: no packages, no URLs, no files of another script's folder.
 
 ### Using another script
@@ -183,6 +185,7 @@ of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 823 f
 | `scripts` | The scripts as found in the folder, the registry of those loaded, loading in the order imports ask for, and calls between scripts. |
 | `realm`   | One script's engine: its runtime and context, its time budget, its memory limit.                      |
 | `modules` | What a script may import: the resolver and loader, and the module `script:<name>` made for each script imported. |
+| `turned_off` | The scripts turned off: the file `.turned-off` of the scripts folder, read and written.         |
 | `exchange`| What crosses between scripts: values copied out of one engine and into another, and `__viCall`.       |
 | `eval`    | Code run on request, written in JavaScript: started in an engine of its own, its value kept as text until asked for. |
 | `declare` | How a command looks to a script, in TypeScript's notation: its name and its signature.               |

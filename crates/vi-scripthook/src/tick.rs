@@ -285,8 +285,30 @@ impl State {
           });
         }
         Work::Eval(source) => self.start_eval(&source, reply),
+        Work::ReloadScript(name) => self.change_script(&name, true, reply),
+        Work::Unload(name) => self.change_script(&name, false, reply),
       }
     }
+  }
+
+  /// Loads the script `name` again (`load`), or takes it out; the others go on.
+  fn change_script(&mut self, name: &str, load: bool, reply: Reply) {
+    let Some(engine) = &self.engine else {
+      reply.send(no_engine());
+      return;
+    };
+    if load {
+      info!(script = %name, "reloading a script, asked over the link");
+      if let Err(error) = engine.reload_script(name, Instant::now()) {
+        // Under the target of what scripts write, so that it shows with their lines.
+        error!(target: "script", script = %name, "not loaded: {error}");
+      }
+    } else if engine.unload(name) {
+      info!(script = %name, "script unloaded, asked over the link");
+    }
+    let scripts = engine.loaded();
+    self.inbox.note_scripts(&scripts);
+    reply.send(Answer::Reload { scripts });
   }
 
   fn start_eval(&mut self, source: &str, reply: Reply) {

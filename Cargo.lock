@@ -4021,6 +4021,7 @@ dependencies = [
  "rquickjs",
  "serde_json",
  "tracing",
+ "tracing-subscriber",
  "vi-core",
  "vi-natives",
 ]

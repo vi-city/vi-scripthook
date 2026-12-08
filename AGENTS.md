@@ -40,13 +40,14 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   (`invoker`). The wrappers are the files of `generated/`, written by `cargo xtask natives`, whose `mod.rs` also
   lists every command's signature as data (`signature`).
 - `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` and the
-  timers (`timers`) and `natives`, every wrapped command as a function (`bridge`), which passes script values as
-  cells by the signatures `vi-natives` carries as data (`marshal`). Each script runs in an engine of its own
-  (`realm`): a `.js` file of the scripts folder, or a folder with a `main.js` that imports the files of its folder
-  (`modules`); `scripts` loads them, in the order their imports of each other (`script:<name>`) ask for, and calls
-  between scripts copy what crosses (`exchange`). It also runs code on request and gives its value back as text
-  (`eval`), and says how a command looks to a script, in TypeScript's notation (`declare`). It knows nothing of
-  Windows or the process, and its tests run scripts against a stand-in for the game.
+  timers (`timers`) and `natives`, every wrapped command as a function (`bridge`), which passes script values as cells
+  by the signatures `vi-natives` carries as data (`marshal`). Each script runs in an engine of its own (`realm`): a
+  `.js` file of the scripts folder, or a folder with a `main.js` that imports the files of its folder (`modules`);
+  `scripts` loads them, in the order their imports of each other (`script:<name>`) ask for, and calls between scripts
+  copy what crosses (`exchange`); a script named in `.turned-off` is not loaded (`turned_off`). It also runs code on
+  request and gives its value back as text (`eval`), and says how a command looks to a script, in TypeScript's
+  notation (`declare`). It knows nothing of Windows or the process, and its tests run scripts against a stand-in for
+  the game.
 - `crates/vi-link` (`vi-link`): the link between the scripthook in the game and the programs that drive it — the
   requests and answers (`message`: status, eval, reload, output) and the named pipe `\\.\pipe\vi-scripthook` they
   cross as one line of JSON each way per connection (`pipe`: `Server`, `Client`). The pipe is open to its owner's

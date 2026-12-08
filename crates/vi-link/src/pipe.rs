@@ -146,6 +146,23 @@ impl Client {
     }
   }
 
+  /// Loads one script again, or for the first time. Returns the scripts loaded after it.
+  pub fn reload_script(&self, name: &str) -> Result<Vec<String>, LinkError> {
+    self.scripts_after(&Request::ReloadScript { name: name.to_owned() })
+  }
+
+  /// Takes one script out. Returns the scripts loaded after it.
+  pub fn unload(&self, name: &str) -> Result<Vec<String>, LinkError> {
+    self.scripts_after(&Request::Unload { name: name.to_owned() })
+  }
+
+  fn scripts_after(&self, request: &Request) -> Result<Vec<String>, LinkError> {
+    match self.request(request)? {
+      Answer::Reload { scripts } => Ok(scripts),
+      other => Err(unexpected(other)),
+    }
+  }
+
   pub fn output(&self, after: u64) -> Result<Output, LinkError> {
     match self.request(&Request::Output { after })? {
       Answer::Output(output) => Ok(output),

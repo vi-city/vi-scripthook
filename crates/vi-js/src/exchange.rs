@@ -110,6 +110,15 @@ thread_local! {
   static INSIDE: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
+/// The scripts whose calls led into the one this thread is in, outermost first: `hud`, or `hud -> racing`. `None`
+/// in a script's own turn.
+pub fn callers() -> Option<String> {
+  INSIDE.with_borrow(|inside| match inside.split_last() {
+    Some((_, callers)) if !callers.is_empty() => Some(callers.join(" -> ")),
+    _ => None,
+  })
+}
+
 /// Marks this thread as inside the script `name` until the guard goes.
 pub struct Inside;
 

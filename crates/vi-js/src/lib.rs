@@ -10,6 +10,7 @@ mod modules;
 mod realm;
 mod scripts;
 mod timers;
+pub mod turned_off;
 
 use std::{
   fmt, io,
@@ -82,9 +83,25 @@ impl Engine {
   /// scripts another imports, which come before it. Returns the names of those loaded; the others are logged.
   pub fn run_dir(&self, dir: &Path, now: Instant) -> io::Result<Vec<String>> {
     scripts::load_dir(&self.registry, dir, now)?;
+    Ok(self.loaded())
+  }
+
+  /// The names of the scripts loaded, in name order.
+  pub fn loaded(&self) -> Vec<String> {
     let mut loaded = self.registry.names();
     loaded.sort();
-    Ok(loaded)
+    loaded
+  }
+
+  /// Stops the script `name` and takes it out, with all it held. Whether it was loaded.
+  pub fn unload(&self, name: &str) -> bool {
+    self.registry.unload(name)
+  }
+
+  /// Loads the script `name` of the folder `run_dir` ran again, from its files as they are now; or for the first
+  /// time, as when it is turned on.
+  pub fn reload_script(&self, name: &str, now: Instant) -> Result<(), ScriptError> {
+    self.registry.reload(name, now)
   }
 
   /// Starts `source` in the engine of code run on request, and runs it to its first `await`: the body of an async

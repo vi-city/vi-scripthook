@@ -14,5 +14,8 @@ tracing.workspace = true
 vi-core.workspace = true
 vi-natives.workspace = true
 
+[dev-dependencies]
+tracing-subscriber.workspace = true
+
 [lints]
 workspace = true

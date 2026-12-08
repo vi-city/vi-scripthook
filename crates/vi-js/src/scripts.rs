@@ -11,7 +11,7 @@ use parking_lot::Mutex;
 use rquickjs::{CatchResultExt, Ctx, Function, Module, Object, Value, object::Property};
 use tracing::{error, info};
 
-use crate::{ScriptError, describe, drain, exchange::Copied, modules::Modules, realm::Realm};
+use crate::{ScriptError, describe, drain, exchange::Copied, modules::Modules, realm::Realm, turned_off};
 
 /// The file of a script that is a folder, the one that runs.
 pub const MAIN: &str = "main.js";
@@ -41,13 +41,17 @@ impl Entry {
   }
 }
 
-/// The scripts of `dir`, in name order.
+/// The scripts of `dir`, in name order, but for those turned off.
 pub fn entries(dir: &Path) -> io::Result<Vec<Entry>> {
+  let off = turned_off::read(dir)?;
   let mut found = Vec::new();
   for item in fs::read_dir(dir)? {
     let item = item?;
     let name = item.file_name().to_string_lossy().into_owned();
     let path = item.path();
+    if off.contains(&name) {
+      continue;
+    }
     if item.file_type()?.is_dir() {
       let main = path.join(MAIN);
       if main.is_file() {
@@ -111,6 +115,22 @@ impl Registry {
 
   pub fn realms(&self) -> Vec<Arc<Realm>> {
     self.loaded.lock().clone()
+  }
+
+  /// Takes the script `name` out, with all it held and was waiting for. Scripts that import it fail to call it
+  /// until it is loaded again. Whether it was loaded.
+  pub fn unload(&self, name: &str) -> bool {
+    let mut loaded = self.loaded.lock();
+    let before = loaded.len();
+    loaded.retain(|realm| realm.name != name);
+    before != loaded.len()
+  }
+
+  /// Loads the script `name` of the scripts folder again, from its files as they are now.
+  pub fn reload(self: &Arc<Self>, name: &str, now: Instant) -> Result<(), ScriptError> {
+    self.unload(name);
+    let entry = self.entry(name).map_err(ScriptError)?;
+    self.load(&entry, now)
   }
 
   /// The loaded script `name`: a folder of that name, or else a file of that name with `.js`.
@@ -178,8 +198,12 @@ impl Registry {
       .lock()
       .clone()
       .ok_or_else(|| format!("there is no script {name}"))?;
-    let entries = entries(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     let wanted = format!("{name}.js");
+    let off = turned_off::read(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    if off.iter().any(|listed| *listed == name || *listed == wanted) {
+      return Err(format!("{name} is turned off"));
+    }
+    let entries = entries(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     let mut found = entries
       .into_iter()
       .filter(|entry| entry.name == name || entry.name == wanted);
@@ -266,7 +290,8 @@ pub fn load_dir(registry: &Arc<Registry>, dir: &Path, now: Instant) -> io::Resul
   for entry in entries(dir)? {
     let name = entry.name.clone();
     if let Err(error) = registry.load(&entry, now) {
-      error!(script = %name, %error, "script not loaded");
+      // Under the target of what scripts write, so that it shows with their lines.
+      error!(target: "script", script = %name, "not loaded: {error}");
     }
   }
   Ok(())

@@ -188,3 +188,129 @@ fn a_script_that_takes_too_much_memory_fails_alone() {
     Ok("1048576".to_owned())
   );
 }
+
+#[test]
+fn a_script_turned_off_is_not_loaded_until_it_is_turned_on() {
+  let dir = scripts(
+    "turned-off",
+    &[
+      ("racing/main.js", "export function lap() { return 1; }"),
+      (
+        "hud.js",
+        "import { lap } from 'script:racing'; export function shown() { return lap(); }",
+      ),
+      ("other.js", "export function fine() { return true; }"),
+    ],
+  );
+  vi_js::turned_off::set(&dir, "racing", true).expect("the list can be written");
+  let (engine, loaded) = load(&dir);
+  assert_eq!(loaded, ["other.js"], "hud imports racing, which is off");
+
+  vi_js::turned_off::set(&dir, "racing", false).expect("the list can be written");
+  assert!(
+    !dir.join(vi_js::turned_off::FILE).exists(),
+    "nothing is off, so no list"
+  );
+  engine.reload_script("racing", Instant::now()).expect("it loads");
+  engine.reload_script("hud.js", Instant::now()).expect("it loads now");
+  assert_eq!(engine.loaded(), ["hud.js", "other.js", "racing"]);
+  assert_eq!(
+    run(&engine, "return (await import('script:hud')).shown();"),
+    Ok("1".to_owned())
+  );
+
+  assert!(engine.unload("racing"));
+  assert!(!engine.unload("racing"), "it is gone already");
+  let thrown = run(&engine, "return (await import('script:hud')).shown();").expect_err("racing is gone");
+  assert!(thrown.contains("racing is not loaded"), "{thrown}");
+
+  fs::write(dir.join("racing/main.js"), "export function lap() { return 2; }").expect("writable");
+  engine.reload_script("racing", Instant::now()).expect("it loads again");
+  assert_eq!(
+    run(&engine, "return (await import('script:hud')).shown();"),
+    Ok("2".to_owned()),
+    "hud calls the new racing without a reload of its own"
+  );
+}
+
+#[test]
+fn a_line_a_script_writes_in_a_call_from_another_says_from_which() {
+  use std::{io, sync::Arc};
+
+  #[derive(Clone, Default)]
+  struct Lines(Arc<parking_lot::Mutex<Vec<u8>>>);
+  impl io::Write for Lines {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+      self.0.lock().extend_from_slice(bytes);
+      Ok(bytes.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+      Ok(())
+    }
+  }
+
+  let lines = Lines::default();
+  let written = lines.clone();
+  let subscriber = tracing_subscriber::fmt()
+    .with_writer(move || written.clone())
+    .with_ansi(false)
+    .finish();
+  tracing::subscriber::with_default(subscriber, || {
+    let engine = Engine::new(Duration::from_millis(200)).expect("the engine starts");
+    let now = Instant::now();
+    engine
+      .run(
+        "one.js",
+        "console.log('own turn'); export function test() { console.log('called'); }",
+        now,
+      )
+      .expect("loads");
+    engine
+      .run("two.js", "import { test } from 'script:one'; test();", now)
+      .expect("loads");
+  });
+  let text = String::from_utf8(lines.0.lock().clone()).expect("text");
+  let own = text
+    .lines()
+    .find(|line| line.contains("own turn"))
+    .expect("the script wrote");
+  assert!(own.contains("script=one.js") && !own.contains("from="), "{own}");
+  let called = text
+    .lines()
+    .find(|line| line.contains("called"))
+    .expect("the call wrote");
+  assert!(
+    called.contains("script=one.js") && called.contains("from=two.js"),
+    "{called}"
+  );
+}
+
+#[test]
+fn code_run_on_request_imports_scripts_as_a_script_does() {
+  let engine = Engine::new(Duration::from_millis(200)).expect("the engine starts");
+  let now = Instant::now();
+  let racing = "export function lap() { return 3; } export default function name() { return 'racing'; }";
+  engine.run("racing.js", racing, now).expect("loads");
+  assert_eq!(
+    run(&engine, "import { lap } from \"script:racing\";\n\nreturn lap();"),
+    Ok("3".to_owned())
+  );
+  assert_eq!(
+    run(
+      &engine,
+      "import name, { lap as l } from 'script:racing'\nreturn `${name()} ${l()}`;"
+    ),
+    Ok("\"racing 3\"".to_owned())
+  );
+  assert_eq!(
+    run(
+      &engine,
+      "  import * as all from 'script:racing';\nreturn Object.keys(all).sort().join();"
+    ),
+    Ok("\"default,lap\"".to_owned())
+  );
+  assert_eq!(run(&engine, "import 'script:racing';\nreturn 1;"), Ok("1".to_owned()));
+  // The lines are kept: an error is on the line of the code as written.
+  let thrown = run(&engine, "import { lap } from 'script:racing';\n\nnull.x;").expect_err("it throws");
+  assert!(thrown.contains("<input>:5"), "{thrown}");
+}

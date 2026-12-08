@@ -12,6 +12,14 @@ pub enum Request {
   },
   /// Stops every script and loads the scripts folder again.
   Reload,
+  /// Loads the script `name` again from its files, or for the first time; the others go on. Answered as `Reload`.
+  ReloadScript {
+    name: String,
+  },
+  /// Stops the script `name` and takes it out; the others go on. Answered as `Reload`.
+  Unload {
+    name: String,
+  },
   /// The log lines numbered above `after`.
   Output {
     after: u64,
@@ -23,6 +31,7 @@ pub enum Request {
 pub enum Answer {
   Status(Status),
   Eval(Evaluation),
+  /// The scripts loaded after it.
   Reload {
     scripts: Vec<String>,
   },

@@ -14,7 +14,38 @@ const SOURCE: &str = r#"
     return json === undefined ? String(value) : json;
   };
   const fail = (error) => (error instanceof Error ? `${error}\n${error.stack ?? ""}`.trimEnd() : `threw ${show(error)}`);
-  const compile = (source) => {
+  // A function body has no static `import`: each one is made the `await import(...)` it stands for, on its own line,
+  // so that the lines of an error stay those of the code as written.
+  const IMPORT = /^([ \t]*)import\s+(?:(["'][^"'\n]+["'])|(.+?)\s+from\s+(["'][^"'\n]+["']))[ \t]*;?[ \t]*$/gm;
+  const bindings = (clause) => {
+    const named = /\{([^}]*)\}/.exec(clause);
+    const rest = clause.replace(/\{[^}]*\}/, "").split(",").map((part) => part.trim()).filter(Boolean);
+    const parts = [];
+    let all = null;
+    for (const part of rest) {
+      const star = /^\*\s+as\s+([\w$]+)$/.exec(part);
+      if (star) all = star[1];
+      else parts.push(`default: ${part}`);
+    }
+    if (named) {
+      for (const name of named[1].split(",").map((part) => part.trim()).filter(Boolean)) {
+        const renamed = /^([\w$]+)\s+as\s+([\w$]+)$/.exec(name);
+        parts.push(renamed ? `${renamed[1]}: ${renamed[2]}` : name);
+      }
+    }
+    return { all, parts };
+  };
+  const dynamicImports = (source) =>
+    source.replace(IMPORT, (_, indent, bare, clause, from) => {
+      if (bare) return `${indent}await import(${bare});`;
+      const { all, parts } = bindings(clause);
+      const module = `await import(${from})`;
+      if (all && parts.length === 0) return `${indent}const ${all} = ${module};`;
+      if (all) return `${indent}const ${all} = ${module}; const { ${parts.join(", ")} } = ${all};`;
+      return `${indent}const { ${parts.join(", ")} } = ${module};`;
+    });
+  const compile = (written) => {
+    const source = dynamicImports(written);
     try {
       return new AsyncFunction(`return (${source}\n)`);
     } catch {

@@ -27,6 +27,8 @@ const RELOAD: Duration = Duration::from_secs(30);
 pub enum Work {
   Eval(String),
   Reload,
+  ReloadScript(String),
+  Unload(String),
 }
 
 /// What the tick tells the request that waits on a job.
@@ -120,14 +122,20 @@ pub fn start(scripts_dir: &Path) -> Inbox {
   Inbox { jobs: inbox, snapshot }
 }
 
+fn reload_unfinished() -> Answer {
+  Answer::Refused {
+    reason: "the reload did not finish".to_owned(),
+  }
+}
+
 impl Desk {
   fn answer(&self, request: Request) -> Answer {
     match request {
       Request::Status => Answer::Status(self.status()),
       Request::Output { after } => Answer::Output(logging::after(after)),
-      Request::Reload => self.ask(Work::Reload, RELOAD, || Answer::Refused {
-        reason: "the reload did not finish".to_owned(),
-      }),
+      Request::Reload => self.ask(Work::Reload, RELOAD, reload_unfinished),
+      Request::ReloadScript { name } => self.ask(Work::ReloadScript(name), RELOAD, reload_unfinished),
+      Request::Unload { name } => self.ask(Work::Unload(name), RELOAD, reload_unfinished),
       Request::Eval { source, timeout_ms } => {
         let patience = Duration::from_millis(timeout_ms);
         self.ask(Work::Eval(source), patience, || Answer::Eval(Evaluation::Running))
