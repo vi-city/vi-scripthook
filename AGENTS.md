@@ -12,8 +12,8 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
   (`crates/vi-natives/src/generated/`). Never edit them: change the catalog or the generator, and run
   `cargo xtask natives`.
 - Scripts are JavaScript files in `scripts\` beside `vi_scripthook.dll` (`Larp\mods\scripts\*.js`), run by QuickJS
-  on the game's script thread. `crates/vi-js/README.md` says what a script sees and how the engine works, and is
-  kept true to the code; `examples/` has scripts to copy there.
+  on the game's script threads; F11 in the game's window reloads them. `crates/vi-js/README.md` says what a script
+  sees and how the engine works, and is kept true to the code; `examples/` has scripts to copy there.
 - The toolchain is Rust 1.94.0 (`rust-toolchain.toml`). Nightly is used for rustfmt only.
 
 Workspace layout. A crate appears with the work that fills it; no empty placeholder crates.
@@ -22,8 +22,9 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   native handler and the hash it answers to (`natives`), the builds the scripthook is checked against (`builds`), and
   the call of a handler with the values that cross it (`call`). It works on byte slices and function pointers, so the
   same code runs on the executable file and on the image in the game's process.
-- `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions (`memory`)
-  and its loaded modules (`module`). Windows only. Nothing of the game.
+- `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions (`memory`),
+  its loaded modules (`module`) and the keys held while its window is in front (`input`). Windows only. Nothing of
+  the game.
 - `crates/vi-loader` (`vi-loader`): the way into the process. A proxy for a system DLL `larp.exe` loads (`xinput1_4`
   by default, `winmm` with `VI_PROXY_DLL`): `build.rs` turns every export of the system's copy into a forwarder, and
   the DLL loads `mods\vi_scripthook.dll`. It does nothing else.
@@ -38,10 +39,10 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   and `natives`, every wrapped command as a function (`bridge`), which passes script values as cells by the
   signatures `vi-natives` carries as data (`marshal`). It knows nothing of Windows or the process, and its tests run
   scripts against a stand-in for the game.
-- `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's image
-  among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
+- `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's
+  image among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
   (`handlers`), hooks `PLAYER_PED_ID` with MinHook for a tick on the script thread, in which the scripts of `vi-js`
-  run (`tick`), and logs through `tracing` to `vi_scripthook.log` beside itself (`logging`).
+  run and are reloaded on a key (`tick`), and logs through `tracing` to `vi_scripthook.log` beside itself (`logging`).
 - `xtask`: the project's tasks, run as `cargo xtask <command>`:
   - `scan` runs the native scan on the executable file and checks it against the native catalog;
   - `natives` regenerates the wrappers of `vi-natives` from the native catalog and formats them;
@@ -73,7 +74,8 @@ Hard requirements:
    memory, calls into the game, link-level items — in a module that says `#![allow(unsafe_code)]`, explains why at
    the top, keeps each `unsafe` block minimal and precedes it with a `// SAFETY:` comment. List each such module here:
    `crates/vi-core/src/call.rs` (a handler is called through a pointer); `crates/vi-process/src/memory.rs`
-   (`VirtualQuery`, and slices of memory no Rust code owns) and `module.rs` (the Windows loader);
+   (`VirtualQuery`, and slices of memory no Rust code owns), `module.rs` (the Windows loader) and `input.rs` (the
+   keyboard);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
    `crates/vi-natives/src/generated/` (the generated wrappers) and `invoker.rs` (the host's function pointer);
    `crates/vi-js/src/bridge.rs` (a script's call of a command);

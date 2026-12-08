@@ -23,12 +23,15 @@ use tracing::{error, info, warn};
 use vi_core::call::{CallContext, Handler};
 use vi_js::Engine;
 use vi_natives::misc;
+use vi_process::input;
 
 use crate::handlers::{self, RegisterError};
 
 const TICK_COMMAND: &str = "PLAYER_PED_ID";
 /// How long the scripts may run in one tick before the engine stops them. A frame is 16 to 33 ms.
 const SCRIPT_BUDGET: Duration = Duration::from_millis(200);
+/// Pressed in the game's window, it stops every script and loads the scripts folder again.
+const RELOAD_KEY: u16 = input::VK_F11;
 
 #[derive(Debug)]
 pub enum InstallError {
@@ -132,6 +135,7 @@ struct State {
   engine: Option<Engine>,
   /// The game's threads that have ticked so far.
   threads: Vec<ThreadId>,
+  reload_key_down: bool,
 }
 
 impl State {
@@ -147,6 +151,10 @@ impl State {
     self.note_thread(frame);
     if !self.started {
       self.started = true;
+      self.engine = start_scripts(scripts_dir);
+    } else if self.reload_pressed() {
+      info!("reloading the scripts");
+      // The engine that goes takes every script with it: what they held, and what they were waiting for.
       self.engine = start_scripts(scripts_dir);
     } else if let Some(engine) = &self.engine {
       engine.tick(Instant::now());
@@ -164,6 +172,16 @@ impl State {
         "first tick on this script thread"
       );
     }
+  }
+}
+
+impl State {
+  /// Whether the reload key went down since the last tick, with the game's window in front.
+  fn reload_pressed(&mut self) -> bool {
+    let down = input::is_key_down(RELOAD_KEY) && input::has_foreground_window();
+    let pressed = down && !self.reload_key_down;
+    self.reload_key_down = down;
+    pressed
   }
 }
 

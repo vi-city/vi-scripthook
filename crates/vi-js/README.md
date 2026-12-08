@@ -24,8 +24,10 @@ while (true) {
   goes on `globalThis`.
 - A script runs to its first `await` when it is loaded, and goes on in later ticks. A script that reaches its end is
   done.
-- Scripts run on the game's script thread, between two frames. Nothing else of the game runs while a script does, so
-  a script that works for long makes the game stutter.
+- Scripts have their turn once a frame, inside the game's own script update. That update waits for them, so a
+  script that works for long makes the game stutter.
+- **F11** in the game's window reloads the scripts: every script stops where it is, with all it held, and the folder
+  is loaded again as at the start, new files included. Nothing a script did to the game is undone.
 
 ## What a script sees
 
@@ -63,6 +65,11 @@ underscores: `GET_ENTITY_COORDS` is `getEntityCoords`, `_GET_PED_IN_TRANSPORT_SE
 Handles are plain strings so that two of them compare with `===` and work as keys of a `Map`. They are the game's
 references as it returned them: valid for this run of the game only.
 
+A handle names one entity, and stops naming anything when that entity is gone. The player's ped is the case to know:
+while a save loads, the game has a player ped that it then replaces, so the handle a script got in its first tick is
+soon one of an entity that no longer exists. Ask for the player again when it matters, and do not keep the handle from
+load time.
+
 ### Pointer parameters
 
 A command that answers through pointers returns an array: its own result first, if it has one, then what each pointer
@@ -92,14 +99,15 @@ What a script passes for a pointer parameter depends on what is known about it:
 
 ## How it works
 
-`Engine` owns one QuickJS runtime and context. It is made on the thread that will run it and stays there: the
-scripthook keeps it in a thread-local of the game's script thread.
+`Engine` owns one QuickJS runtime and context. It may be used from any thread, by one at a time (rquickjs's
+`parallel` feature): the game runs its scripts on several threads, and the tick comes on whichever of them is first
+in a frame. The scripthook keeps the engine behind the lock of its tick.
 
 | Module    | What it holds                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------- |
 | `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)` and `tick(now)`.              |
 | `console` | `console`, on `tracing` with the target `script`.                                                    |
-| `timers`  | `wait`: a list of deadlines with the functions that resolve their promises.                          |
+| `timers`  | `wait`, written in JavaScript: the waits are kept on the scripts' side, and told the time each tick. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
 | `marshal` | Script values to VM cells and back, by kind.                                                         |
 
@@ -116,6 +124,10 @@ tests move time by hand.
 
 **A tick** resolves the waits that are due, then runs everything that this made ready, until nothing is. A wait asked
 for during the tick is never due in it, so a tick always ends.
+
+**A reload** is a new `Engine`. The scripthook drops the one it has, and with it every script, promise and wait, then
+makes another and runs the folder again. There is no reloading of one script: scripts share `globalThis`, and a
+script that is waiting cannot be taken out of an engine that goes on.
 
 **The time budget** is QuickJS's interrupt handler: it stops the running script once the tick has used its budget.
 The failure ends that tick's run of ready work; what is left runs in the next tick, with a budget of its own.
