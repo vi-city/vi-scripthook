@@ -1,4 +1,5 @@
-# Repository quality gate: formatting, clippy with warnings denied, and the 600-line file limit (AGENTS.md).
+# Repository quality gate: formatting, clippy with warnings denied, the front end's types, and the 600-line file
+# limit (AGENTS.md).
 # Run from anywhere: `powershell -File tools/check.ps1`.
 # It runs no tests; run the affected ones by name (AGENTS.md, rule 12).
 
@@ -19,6 +20,17 @@ try {
     Write-Output "== clippy"
     cargo clippy --workspace --all-targets --all-features -- -D warnings
     if ($LASTEXITCODE -ne 0) { $failed = $true }
+
+    # The desktop app's front end. Its packages are not installed by this script.
+    Write-Output "== front end (tsc)"
+    $frontEnd = Join-Path $repositoryRoot "crates/vi-desktop/ui"
+    if (Test-Path (Join-Path $frontEnd "node_modules")) {
+        pnpm --dir $frontEnd check
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+    }
+    else {
+        Write-Output "not checked: run 'pnpm install' in crates/vi-desktop/ui first"
+    }
 
     Write-Output "== file size (max $maxLines lines)"
     # Written by `cargo xtask natives`, a file per namespace of the catalog (AGENTS.md, rule 2).

@@ -10,3 +10,8 @@
 # Editors and OS
 .idea/
 .vscode/
+
+# The desktop app's front end: packages, its build, and what Tauri generates beside the crate
+node_modules/
+/crates/vi-desktop/ui/dist/
+/crates/vi-desktop/gen/

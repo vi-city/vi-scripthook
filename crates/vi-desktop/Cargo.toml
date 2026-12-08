@@ -1,0 +1,31 @@
+[package]
+name = "vi-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A desktop app that writes scripts and runs them in the running game"
+
+[lib]
+name = "vi_desktop"
+
+[features]
+default = ["custom-protocol"]
+# With it the window shows the front end built into the exe (`ui/dist`). Without it, the one Vite's dev server
+# serves (`devUrl` in `tauri.conf.json`).
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri.workspace = true
+vi-js.workspace = true
+vi-link.workspace = true
+vi-natives.workspace = true
+
+[lints]
+workspace = true

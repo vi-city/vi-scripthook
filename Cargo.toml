@@ -48,6 +48,9 @@ rmcp = { version = "3.12", default-features = false, features = ["macros", "serv
 rquickjs = { version = "0.15", features = ["parallel"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The window of `vi-desktop`: a Rust back end and a web front end in the system's WebView2.
+tauri = "2.13"
+tauri-build = "2.8"
 # The runtime `rmcp` runs on, for `vi-mcp` alone.
 tokio = { version = "1", features = ["rt", "macros", "io-std", "net"] }
 tracing = "0.1"

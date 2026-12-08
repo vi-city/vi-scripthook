@@ -1,0 +1,169 @@
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use vi_link::{Client, Evaluation, LinkError, LogLine, Status};
+
+/// A tick older than this means the game is not running scripts now: it is loading or paused.
+const TICK_IS_STALE: Duration = Duration::from_secs(2);
+
+/// `Engine::eval` makes the code the body of a function whose first two lines are not the code's
+/// (`crates/vi-js/src/eval.rs`): QuickJS reports a position in `<input>` two lines below where the person wrote it.
+const LINES_BEFORE_CODE: u32 = 2;
+const CODE_FILE: &str = "<input>:";
+
+pub struct Game {
+  client: Client,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum GameState {
+  /// Nothing serves the pipe: the game is not running, or the scripthook is not in it.
+  Absent,
+  Present {
+    version: String,
+    build: Option<String>,
+    /// `None` until the game has run a script.
+    frame: Option<i32>,
+    /// Whether the game ran a script within the last seconds.
+    ticking: bool,
+    scripts: Vec<String>,
+    scripts_dir: String,
+  },
+  Failed {
+    reason: String,
+  },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+  Returned,
+  Threw,
+  /// The code does not compile.
+  Rejected,
+  /// Not finished in the time given: it goes on in the game.
+  Running,
+  /// A reload stopped it.
+  Stopped,
+  /// Not started: the game is not running scripts now, or is not there.
+  NotTicking,
+  NoGame,
+  Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Run {
+  pub outcome: Outcome,
+  /// The value, the error with its stack, or why it was not run.
+  pub text: String,
+  /// The line of the code the error is on, counted from one, where it has one.
+  pub line: Option<u32>,
+  pub ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Log {
+  pub lines: Vec<LogLine>,
+  pub lost: bool,
+  pub last: u64,
+}
+
+impl Game {
+  pub fn new(pipe: &str) -> Self {
+    Self {
+      client: Client::new(pipe),
+    }
+  }
+
+  pub fn state(&self) -> GameState {
+    match self.client.status() {
+      Ok(status) => present(status),
+      Err(LinkError::NoServer) => GameState::Absent,
+      Err(error) => GameState::Failed {
+        reason: error.to_string(),
+      },
+    }
+  }
+
+  pub fn run(&self, source: &str, timeout: Duration) -> Run {
+    let started = Instant::now();
+    let (outcome, text, line) = match self.client.eval(source, timeout) {
+      Ok(Evaluation::Returned { value }) => (Outcome::Returned, value, None),
+      Ok(Evaluation::Threw { error }) => {
+        let (text, line) = in_the_codes_own_lines(&error);
+        (Outcome::Threw, text, line)
+      }
+      Ok(Evaluation::Rejected { reason }) => {
+        let (text, line) = in_the_codes_own_lines(&reason);
+        (Outcome::Rejected, text, line)
+      }
+      Ok(Evaluation::Running) => (Outcome::Running, String::new(), None),
+      Ok(Evaluation::Stopped) => (Outcome::Stopped, String::new(), None),
+      Err(LinkError::NoServer) => (Outcome::NoGame, LinkError::NoServer.to_string(), None),
+      Err(LinkError::NotTicking) => (Outcome::NotTicking, LinkError::NotTicking.to_string(), None),
+      Err(error) => (Outcome::Failed, error.to_string(), None),
+    };
+    Run {
+      outcome,
+      text,
+      line,
+      ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    }
+  }
+
+  /// The scripts that loaded.
+  pub fn reload(&self) -> Result<Vec<String>, LinkError> {
+    self.client.reload()
+  }
+
+  pub fn log(&self, after: u64) -> Result<Log, LinkError> {
+    let output = self.client.output(after)?;
+    Ok(Log {
+      lines: output.lines,
+      lost: output.lost,
+      last: output.last,
+    })
+  }
+}
+
+fn present(status: Status) -> GameState {
+  let stale = u64::try_from(TICK_IS_STALE.as_millis()).unwrap_or(u64::MAX);
+  GameState::Present {
+    version: status.version,
+    build: status.build,
+    frame: status.tick.map(|tick| tick.frame),
+    ticking: status.tick.is_some_and(|tick| tick.ago_ms < stale),
+    scripts: status.scripts,
+    scripts_dir: status.scripts_dir,
+  }
+}
+
+/// An error as the engine reports it, with the frames of the code given in the code's own lines and the engine's
+/// own frames left out. Also the line of the first of them.
+pub fn in_the_codes_own_lines(error: &str) -> (String, Option<u32>) {
+  let mut first = None;
+  let mut lines = Vec::new();
+  for line in error.lines() {
+    let is_frame = line.trim_start().starts_with("at ");
+    if !is_frame {
+      lines.push(line.to_owned());
+      continue;
+    }
+    let Some((before, position)) = line.split_once(CODE_FILE) else {
+      continue;
+    };
+    let position = position.trim_end_matches(')');
+    let mut parts = position.splitn(2, ':');
+    let reported = parts.next().and_then(|line| line.parse::<u32>().ok());
+    let Some(own) = reported
+      .and_then(|line| line.checked_sub(LINES_BEFORE_CODE))
+      .filter(|&line| line > 0)
+    else {
+      continue;
+    };
+    first.get_or_insert(own);
+    lines.push(format!("{}line {own}", before.trim_end_matches('(')));
+  }
+  (lines.join("\n").trim_end().to_owned(), first)
+}

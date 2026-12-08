@@ -1,0 +1,256 @@
+import * as monaco from "monaco-editor";
+import EditorWorker from "monaco-editor/editor/editor.worker.js?worker";
+import TsWorker from "monaco-editor/language/typescript/ts.worker.js?worker";
+import { language as javascriptGrammar } from "monaco-editor/languages/definitions/javascript/javascript.js";
+
+// A snippet is the body of an async function (`crates/vi-js/src/eval.rs`), which TypeScript's checker does not know:
+// a `return` or an `await` at the top is no mistake here. Nor is one name declared in two open snippets, which the
+// checker reads as one program.
+const NOT_MISTAKES_IN_A_SNIPPET = [1108, 1375, 1378, 1431, 1432, 2451];
+
+const THEME = "vi";
+const FONT = '"JetBrains Mono"';
+const FONT_SIZE = 13;
+const GRAMMAR_WAIT_MS = 5000;
+const GRAMMAR_LOOK_MS = 20;
+
+self.MonacoEnvironment = {
+  getWorker: (_id, label) => (label === "javascript" || label === "typescript" ? new TsWorker() : new EditorWorker()),
+};
+
+export type Position = { line: number; column: number };
+
+export interface Editor {
+  /** Shows the snippet `name`, with `text` if it is not open yet. `null` shows none. */
+  show(name: string | null, text?: string): void;
+  close(name: string): void;
+  rename(from: string, to: string): void;
+  /** Puts `text` in place of what the open file `name` shows: the file has changed on disk. */
+  replace(name: string, text: string): void;
+  /** The selection and the line it starts on, or the whole text from line one. */
+  code(): { source: string; firstLine: number } | null;
+  markError(line: number | null): void;
+  revealLine(line: number): void;
+  focus(): void;
+}
+
+export interface EditorEvents {
+  changed(name: string, text: string): void;
+  moved(position: Position): void;
+  run(): void;
+}
+
+/**
+ * Resolves once the editor can be made: its font is there to be measured, and its grammar is in place.
+ *
+ * Monaco measures how wide a character is once and places the caret by that. Measured before the font has loaded, it
+ * is the width of whatever stood in for it, and the caret then sits beside the text it belongs after.
+ */
+export async function editorReady(): Promise<void> {
+  await Promise.all([document.fonts.load(`${FONT_SIZE}px ${FONT}`), document.fonts.load(`italic ${FONT_SIZE}px ${FONT}`)]);
+  await colourCalls();
+}
+
+/**
+ * Monaco's grammar for JavaScript gives every name one color. This adds one rule before its others: a name with a
+ * `(` after it is a function being called.
+ *
+ * Monaco sets its own grammar some time after the language is first met (it fetches it then), and the one set last
+ * is the one used. So the language is met here, and ours is set once Monaco's is seen to be at work.
+ */
+async function colourCalls(): Promise<void> {
+  const call: monaco.languages.IMonarchLanguageRule = [
+    /#?[a-zA-Z_$][\w$]*(?=\s*\()/,
+    { cases: { "@keywords": "keyword", "@default": "function" } },
+  ];
+  const common = javascriptGrammar.tokenizer.common ?? [];
+  const grammar = { ...javascriptGrammar, tokenizer: { ...javascriptGrammar.tokenizer, common: [call, ...common] } };
+  const monacosIsSet = () => monaco.editor.tokenize("name", "javascript")[0]?.[0]?.type === "identifier.js";
+  // Not for ever: were Monaco to name its tokens otherwise one day, ours is set all the same.
+  for (let waited = 0; !monacosIsSet() && waited < GRAMMAR_WAIT_MS; waited += GRAMMAR_LOOK_MS) {
+    await new Promise((resolve) => window.setTimeout(resolve, GRAMMAR_LOOK_MS));
+  }
+  monaco.languages.setMonarchTokensProvider("javascript", grammar);
+}
+
+export function createEditor(host: HTMLElement, declarations: string, events: EditorEvents): Editor {
+  const javascript = monaco.typescript.javascriptDefaults;
+  javascript.setCompilerOptions({
+    target: monaco.typescript.ScriptTarget.ES2020,
+    allowNonTsExtensions: true,
+    allowJs: true,
+    checkJs: true,
+    // No DOM: a script has `console` and `wait`, declared with the commands.
+    lib: ["es2020"],
+  });
+  javascript.setDiagnosticsOptions({ diagnosticCodesToIgnore: NOT_MISTAKES_IN_A_SNIPPET });
+  javascript.addExtraLib(declarations, "file:///vi-scripthook.d.ts");
+
+  monaco.editor.defineTheme(THEME, {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "5f6673", fontStyle: "italic" },
+      { token: "keyword", foreground: "b692f6" },
+      { token: "string", foreground: "9ad48b" },
+      { token: "number", foreground: "e5b567" },
+      { token: "regexp", foreground: "9ad48b" },
+      { token: "delimiter", foreground: "8c929e" },
+      { token: "identifier", foreground: "e4e6eb" },
+      { token: "type.identifier", foreground: "6cb6f5" },
+      { token: "function", foreground: "6cb6f5" },
+    ],
+    colors: {
+      "editor.background": "#0f1114",
+      "editor.foreground": "#e4e6eb",
+      "editor.lineHighlightBackground": "#ffffff0a",
+      "editor.lineHighlightBorder": "#00000000",
+      "editorLineNumber.foreground": "#5b616d",
+      "editorLineNumber.activeForeground": "#8c929e",
+      "editorCursor.foreground": "#ec5f9f",
+      "editor.selectionBackground": "#ec5f9f38",
+      "editor.inactiveSelectionBackground": "#ec5f9f1f",
+      "editorIndentGuide.background1": "#23262d",
+      "editorWidget.background": "#1b1e24",
+      "editorWidget.border": "#30343d",
+      "editorSuggestWidget.background": "#1b1e24",
+      "editorSuggestWidget.border": "#30343d",
+      "editorSuggestWidget.selectedBackground": "#ec5f9f24",
+      "editorSuggestWidget.highlightForeground": "#ec5f9f",
+      "editorSuggestWidget.focusHighlightForeground": "#ec5f9f",
+      "editorHoverWidget.background": "#1b1e24",
+      "editorHoverWidget.border": "#30343d",
+      "scrollbarSlider.background": "#ffffff14",
+      "scrollbarSlider.hoverBackground": "#ffffff26",
+      "editorBracketHighlight.foreground1": "#8c929e",
+      "editorBracketHighlight.foreground2": "#8c929e",
+      "editorBracketHighlight.foreground3": "#8c929e",
+      "editorBracketHighlight.foreground4": "#8c929e",
+      "editorBracketHighlight.foreground5": "#8c929e",
+      "editorBracketHighlight.foreground6": "#8c929e",
+      focusBorder: "#00000000",
+    },
+  });
+
+  const editor = monaco.editor.create(host, {
+    model: null,
+    theme: THEME,
+    fontFamily: `${FONT}, ui-monospace, monospace`,
+    fontSize: FONT_SIZE,
+    lineHeight: 22,
+    tabSize: 2,
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    automaticLayout: true,
+    padding: { top: 12 },
+    lineNumbersMinChars: 4,
+    renderLineHighlight: "line",
+    overviewRulerLanes: 0,
+    stickyScroll: { enabled: false },
+    suggest: { showStatusBar: true },
+    fixedOverflowWidgets: true,
+    bracketPairColorization: { enabled: false },
+    guides: { indentation: false },
+  });
+
+  // The font comes in parts, one for each script, each fetched when its first character is shown: Cyrillic in a
+  // comment brings its own. Every arrival is measured.
+  document.fonts.addEventListener("loadingdone", () => monaco.editor.remeasureFonts());
+
+  const models = new Map<string, monaco.editor.ITextModel>();
+  const views = new Map<string, monaco.editor.ICodeEditorViewState | null>();
+  let shown: string | null = null;
+  const errorMark = editor.createDecorationsCollection();
+
+  const uri = (name: string) => monaco.Uri.parse(`file:///${encodeURIComponent(name)}`);
+  const open = (name: string, text: string) => {
+    const model = monaco.editor.createModel(text, "javascript", uri(name));
+    model.onDidChangeContent(() => {
+      errorMark.clear();
+      const current = [...models].find(([, candidate]) => candidate === model);
+      if (current) events.changed(current[0], model.getValue());
+    });
+    models.set(name, model);
+    return model;
+  };
+
+  editor.onDidChangeCursorPosition((event) =>
+    events.moved({ line: event.position.lineNumber, column: event.position.column }),
+  );
+  editor.addAction({
+    id: "vi.run",
+    label: "Run in the game",
+    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+    run: () => events.run(),
+  });
+
+  return {
+    show(name, text = "") {
+      if (shown) views.set(shown, editor.saveViewState());
+      errorMark.clear();
+      shown = name;
+      if (name === null) {
+        editor.setModel(null);
+        return;
+      }
+      editor.setModel(models.get(name) ?? open(name, text));
+      const view = views.get(name);
+      if (view) editor.restoreViewState(view);
+      editor.focus();
+    },
+    close(name) {
+      if (shown === name) {
+        editor.setModel(null);
+        shown = null;
+      }
+      models.get(name)?.dispose();
+      models.delete(name);
+      views.delete(name);
+    },
+    rename(from, to) {
+      const old = models.get(from);
+      if (!old) return;
+      // A model keeps the address it was made with, so a renamed snippet is a new model with the old text.
+      const text = old.getValue();
+      const view = shown === from ? editor.saveViewState() : (views.get(from) ?? null);
+      const wasShown = shown === from;
+      this.close(from);
+      open(to, text);
+      views.set(to, view);
+      if (wasShown) this.show(to);
+    },
+    replace(name, text) {
+      const model = models.get(name);
+      if (model && model.getValue() !== text) model.setValue(text);
+    },
+    code() {
+      const model = editor.getModel();
+      if (!model) return null;
+      const selection = editor.getSelection();
+      if (selection && !selection.isEmpty()) {
+        return { source: model.getValueInRange(selection), firstLine: selection.startLineNumber };
+      }
+      return { source: model.getValue(), firstLine: 1 };
+    },
+    markError(line) {
+      const model = editor.getModel();
+      if (line === null || !model || line > model.getLineCount()) {
+        errorMark.clear();
+        return;
+      }
+      errorMark.set([
+        {
+          range: new monaco.Range(line, 1, line, 1),
+          options: { isWholeLine: true, className: "line-error", lineNumberClassName: "line-error-number" },
+        },
+      ]);
+      editor.revealLineInCenterIfOutsideViewport(line);
+    },
+    revealLine(line) {
+      editor.revealLineInCenter(line);
+      editor.setPosition({ lineNumber: line, column: 1 });
+      editor.focus();
+    },
+    focus: () => editor.focus(),
+  };
+}

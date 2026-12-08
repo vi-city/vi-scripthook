@@ -1,0 +1,343 @@
+use std::{
+  collections::HashSet,
+  fs,
+  path::{Path, PathBuf},
+  sync::Arc,
+  thread,
+  time::{Duration, Instant},
+};
+
+use parking_lot::Mutex;
+use vi_desktop::{
+  desk::{Desk, Installed, Place},
+  game::{GameState, Outcome, in_the_codes_own_lines},
+  snippets::{SnippetError, Snippets},
+  typings,
+};
+use vi_js::Engine;
+use vi_link::{Answer, Evaluation, Level, LogLine, Output, Request, Server, Status, Tick};
+
+fn pipe(test: &str) -> String {
+  format!(r"\\.\pipe\vi-desktop-test-{}-{test}", std::process::id())
+}
+
+/// A folder of the test's own, empty.
+fn folder(test: &str) -> PathBuf {
+  let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("desk").join(test);
+  // Left by an earlier run; not being there is as good as being removed.
+  let _ = fs::remove_dir_all(&dir);
+  fs::create_dir_all(&dir).expect("the test's folder can be made");
+  dir
+}
+
+/// A stand-in for the scripthook on a pipe of the test's own, answering with `answer`.
+fn scripthook(test: &str, answer: impl Fn(Request) -> Answer + Send + Sync + 'static) -> String {
+  let pipe = pipe(test);
+  let server = Server::bind(&pipe).expect("the pipe is free");
+  thread::spawn(move || server.run(answer));
+  pipe
+}
+
+fn status(scripts_dir: &Path, tick: Option<Tick>) -> Answer {
+  Answer::Status(Status {
+    version: "0.1.0".to_owned(),
+    build: Some("1.0.2.1".to_owned()),
+    tick,
+    scripts: vec!["position.js".to_owned()],
+    scripts_dir: scripts_dir.display().to_string(),
+  })
+}
+
+#[test]
+fn without_the_game_the_state_says_so_and_nothing_runs() {
+  let desk = Desk::new(&pipe("nobody"), folder("nobody").join("settings.json"));
+  assert_eq!(desk.state(), GameState::Absent);
+  assert_eq!(desk.log(0).expect("no game is not a failure"), None);
+  assert_eq!(desk.run("1", Duration::from_secs(1)).outcome, Outcome::NoGame);
+  assert!(desk.reload().is_err());
+  assert_eq!(
+    desk.folder(Place::Snippets).expect("no folder is not a failure").dir,
+    None
+  );
+}
+
+#[test]
+fn the_state_tells_a_game_that_runs_scripts_from_one_that_does_not() {
+  let dir = folder("state");
+  let scripts = dir.join("scripts");
+  let stale = Arc::new(Mutex::new(false));
+  let is_stale = stale.clone();
+  let pipe = scripthook("state", move |_| {
+    let ago_ms = if *is_stale.lock() { 60_000 } else { 16 };
+    status(&scripts, Some(Tick { frame: 48211, ago_ms }))
+  });
+  let desk = Desk::new(&pipe, dir.join("settings.json"));
+  let GameState::Present {
+    frame, ticking, build, ..
+  } = desk.state()
+  else {
+    panic!("the game is there");
+  };
+  assert_eq!((frame, ticking, build.as_deref()), (Some(48211), true, Some("1.0.2.1")));
+
+  *stale.lock() = true;
+  assert!(matches!(desk.state(), GameState::Present { ticking: false, .. }));
+}
+
+#[test]
+fn the_snippets_folder_is_beside_the_scripts_and_remembered_without_the_game() {
+  let dir = folder("places");
+  let scripts = dir.join("mods").join("scripts");
+  let settings = dir.join("config").join("settings.json");
+  let pipe = scripthook("places", move |_| status(&scripts, None));
+
+  let desk = Desk::new(&pipe, settings.clone());
+  assert_eq!(
+    desk.folder(Place::Snippets).expect("readable").dir,
+    None,
+    "not known before the game is seen"
+  );
+  desk.state();
+  let snippets = dir.join("mods").join("snippets");
+  assert_eq!(
+    desk.folder(Place::Snippets).expect("readable").dir,
+    Some(snippets.display().to_string())
+  );
+  assert!(snippets.is_dir(), "listing the folder makes it");
+
+  let later = Desk::new(&self::pipe("places-nobody"), settings);
+  assert_eq!(
+    later.folder(Place::Snippets).expect("readable").dir,
+    Some(snippets.display().to_string())
+  );
+}
+
+#[test]
+fn a_run_gives_the_value_or_the_error_in_the_codes_own_lines() {
+  let pipe = scripthook("run", |request| match request {
+    Request::Eval { source, .. } if source == "1 + 1" => Answer::Eval(Evaluation::Returned { value: "2".to_owned() }),
+    Request::Eval { source, .. } if source == "wait" => Answer::NotTicking,
+    Request::Eval { .. } => Answer::Eval(Evaluation::Threw {
+      error: "TypeError: cannot read property 'x' of null\n    at anonymous (<input>:5:1)\n    at value \
+              (eval_script:22:7)"
+        .to_owned(),
+    }),
+    _ => Answer::Refused {
+      reason: "not asked in this test".to_owned(),
+    },
+  });
+  let desk = Desk::new(&pipe, folder("run").join("settings.json"));
+  let returned = desk.run("1 + 1", Duration::from_secs(1));
+  assert_eq!(
+    (returned.outcome, returned.text.as_str(), returned.line),
+    (Outcome::Returned, "2", None)
+  );
+
+  let threw = desk.run("null.x", Duration::from_secs(1));
+  assert_eq!(threw.outcome, Outcome::Threw);
+  assert_eq!(
+    threw.text,
+    "TypeError: cannot read property 'x' of null\n    at anonymous line 3"
+  );
+  assert_eq!(threw.line, Some(3));
+
+  assert_eq!(desk.run("wait", Duration::from_secs(1)).outcome, Outcome::NotTicking);
+}
+
+#[test]
+fn the_engine_reports_a_position_two_lines_below_the_codes_own() {
+  let engine = Engine::new(Duration::from_millis(200)).expect("the engine starts");
+  let now = Instant::now();
+  let id = engine
+    .eval("const one = 1;\nconst two = 2;\nnull.missing;", now)
+    .expect("the code compiles");
+  let thrown = engine.eval_result(id).expect("it has thrown").expect_err("it throws");
+  assert_eq!(in_the_codes_own_lines(&thrown).1, Some(3), "{thrown}");
+
+  let rejected = engine
+    .eval("const one = 1;\nconst two = ;", now)
+    .expect_err("it does not compile");
+  let (text, line) = in_the_codes_own_lines(&rejected.to_string());
+  assert_eq!(line, Some(2), "{rejected}");
+  assert!(
+    !text.contains("eval_script"),
+    "the engine's own frames are left out: {text}"
+  );
+}
+
+#[test]
+fn the_log_comes_in_lines_after_the_one_asked_from() {
+  let pipe = scripthook("log", |request| match request {
+    Request::Output { after } => Answer::Output(Output {
+      lines: (after + 1..=3)
+        .map(|number| LogLine {
+          number,
+          level: Level::Info,
+          source: "script".to_owned(),
+          text: format!("line {number}"),
+        })
+        .collect(),
+      lost: false,
+      last: 3,
+    }),
+    _ => Answer::NotTicking,
+  });
+  let desk = Desk::new(&pipe, folder("log").join("settings.json"));
+  let log = desk.log(1).expect("the link works").expect("the game is there");
+  let texts: Vec<&str> = log.lines.iter().map(|line| line.text.as_str()).collect();
+  assert_eq!((texts, log.last), (vec!["line 2", "line 3"], 3));
+}
+
+#[test]
+fn a_script_is_edited_where_the_game_loads_it_from_with_the_game_or_without() {
+  let dir = folder("scripts");
+  let scripts = dir.join("mods").join("scripts");
+  fs::create_dir_all(&scripts).expect("the scripts folder can be made");
+  fs::write(scripts.join("position.js"), "console.log('here');").expect("writable");
+  let settings = dir.join("settings.json");
+  let reported = scripts.clone();
+  let pipe = scripthook("scripts", move |_| status(&reported, None));
+
+  let desk = Desk::new(&pipe, settings.clone());
+  assert_eq!(
+    desk.folder(Place::Scripts).expect("readable").dir,
+    None,
+    "not known before the game is seen"
+  );
+  desk.state();
+  let folder = desk.folder(Place::Scripts).expect("readable");
+  assert_eq!(folder.dir, Some(scripts.display().to_string()));
+  assert_eq!(folder.names, ["position.js"]);
+  assert_eq!(
+    desk.read(Place::Scripts, "position.js").expect("readable"),
+    "console.log('here');"
+  );
+
+  desk
+    .write(Place::Scripts, "position.js", "console.log('there');")
+    .expect("writable");
+  assert_eq!(
+    fs::read_to_string(scripts.join("position.js")).expect("written"),
+    "console.log('there');"
+  );
+  assert_eq!(
+    desk.folder(Place::Snippets).expect("readable").names,
+    [""; 0],
+    "the snippets are another folder"
+  );
+
+  let later = Desk::new(&self::pipe("scripts-nobody"), settings);
+  later.create(Place::Scripts, "new.js").expect("a new name");
+  later.rename(Place::Scripts, "new.js", "newer.js").expect("a free name");
+  assert_eq!(
+    later.folder(Place::Scripts).expect("readable").names,
+    ["newer.js", "position.js"]
+  );
+  later.delete(Place::Scripts, "newer.js").expect("it is there");
+  assert!(!scripts.join("newer.js").exists());
+}
+
+#[test]
+fn installing_copies_the_snippet_into_the_scripts_and_reloads_asking_before_it_replaces() {
+  let dir = folder("install");
+  let scripts = dir.join("mods").join("scripts");
+  fs::create_dir_all(&scripts).expect("the scripts folder can be made");
+  let reported = scripts.clone();
+  let loaded = scripts.clone();
+  let pipe = scripthook("install", move |request| match request {
+    Request::Status => status(&reported, None),
+    // As the scripthook does: what loads is what is in the folder, but for a file that does not parse.
+    Request::Reload => Answer::Reload {
+      scripts: Snippets::new(&loaded)
+        .list()
+        .expect("readable")
+        .into_iter()
+        .filter(|name| name != "broken.js")
+        .collect(),
+    },
+    _ => Answer::NotTicking,
+  });
+  let desk = Desk::new(&pipe, dir.join("settings.json"));
+  desk.state();
+  desk.create(Place::Snippets, "hello.js").expect("a new name");
+  desk
+    .write(Place::Snippets, "hello.js", "console.log('hello');")
+    .expect("writable");
+
+  let done = Installed::Done {
+    loaded: true,
+    scripts: vec!["hello.js".to_owned()],
+  };
+  assert_eq!(desk.install("hello.js", false).expect("installs"), done);
+  assert_eq!(
+    fs::read_to_string(scripts.join("hello.js")).expect("copied"),
+    "console.log('hello');"
+  );
+
+  desk
+    .write(Place::Snippets, "hello.js", "console.log('again');")
+    .expect("writable");
+  assert_eq!(desk.install("hello.js", false).expect("asks first"), Installed::Exists);
+  assert_eq!(
+    fs::read_to_string(scripts.join("hello.js")).expect("untouched"),
+    "console.log('hello');"
+  );
+  assert_eq!(desk.install("hello.js", true).expect("replaces"), done);
+  assert_eq!(
+    fs::read_to_string(scripts.join("hello.js")).expect("replaced"),
+    "console.log('again');"
+  );
+
+  desk.write(Place::Snippets, "broken.js", "return 1;").expect("writable");
+  let Installed::Done { loaded, .. } = desk.install("broken.js", false).expect("copied all the same") else {
+    panic!("nothing of that name was there");
+  };
+  assert!(!loaded, "the reload did not load it");
+}
+
+#[test]
+fn a_snippet_is_one_js_file_of_the_folder_and_nothing_else() {
+  let snippets = Snippets::new(folder("names"));
+  for name in [
+    "", ".js", "a.txt", r"..\a.js", "sub/a.js", "a:b.js", " a.js", "a..js", "con?.js",
+  ] {
+    assert!(
+      matches!(snippets.create(name), Err(SnippetError::Name(_))),
+      "{name:?} is not a snippet's name"
+    );
+  }
+  snippets.create("b.js").expect("a new name");
+  snippets.create("A.js").expect("a new name");
+  assert!(matches!(snippets.create("b.js"), Err(SnippetError::Exists(_))));
+  fs::write(snippets.dir().join("notes.txt"), "not a snippet").expect("writable");
+  assert_eq!(snippets.list().expect("readable"), ["A.js", "b.js"]);
+
+  assert!(matches!(snippets.rename("A.js", "b.js"), Err(SnippetError::Exists(_))));
+  snippets.rename("A.js", "a.js").expect("a change of case is no clash");
+  snippets.rename("a.js", "c.js").expect("a free name");
+  snippets.delete("b.js").expect("it is there");
+  assert_eq!(snippets.list().expect("readable"), ["c.js"]);
+}
+
+#[test]
+fn the_declarations_name_every_command_and_what_a_script_has_beside_them() {
+  let text = typings::declarations();
+  let members: HashSet<&str> = text
+    .lines()
+    .filter_map(|line| line.strip_prefix("  ")?.split_once('('))
+    .map(|(name, _)| name)
+    .collect();
+  for native in vi_natives::NATIVES {
+    assert!(
+      members.contains(vi_js::declare::name(native).as_str()),
+      "{} is declared",
+      native.name
+    );
+  }
+  assert!(text.contains("  getEntityCoords(entity: Entity | null, alive: boolean): Vector3;"));
+  assert!(text.contains("`GET_ENTITY_COORDS` in ENTITY, `0x6C660BB25792A0F9`."));
+  assert!(text.contains("declare function wait(ms: number): Promise<void>;"));
+  assert!(text.contains("declare const console: {"));
+  let by_hash = text.find("Known only by its hash").expect("some commands have no name");
+  assert!(text[by_hash..].contains("Catalog confidence: unnamed."));
+}

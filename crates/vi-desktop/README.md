@@ -1,0 +1,94 @@
+# vi-desktop
+
+A desktop app to write a snippet of JavaScript and run it in the running game, with what it returned and what the
+scripts logged shown beside it. Nothing goes into `scripts\` and nothing is reloaded: type, press Run, read the result.
+
+The design it follows is `design/codeeditor.pen`.
+
+## Build and run
+
+The window's front end is built first, then the exe, which carries it:
+
+```powershell
+pnpm --dir crates/vi-desktop/ui install
+```
+
+```powershell
+pnpm --dir crates/vi-desktop/ui build
+```
+
+```powershell
+cargo build -p vi-desktop --release
+```
+
+The app is `target\release\vi-desktop.exe`. It needs the WebView2 runtime, which Windows 11 has.
+
+Without the front end built, the crate still compiles, so that `tools/check.ps1` needs no Node: `build.rs` puts a
+page in its place that says the front end is missing. An exe built that way shows that page and nothing else.
+
+To work on the front end with reloading, run `pnpm --dir crates/vi-desktop/ui dev` and open
+`http://localhost:5173` in a browser. Outside the app the page uses stand-in data (`ui/src/dev/fixture.ts`) and says
+so in the status bar; `?game=off` shows it without the game and `?run=threw` makes Run throw.
+
+## What it does
+
+- **Files** at the left are two folders, shown as a tree:
+  - `snippets` (`Larp\mods\snippets`): code run on request, once, with Run;
+  - `scripts` (`Larp\mods\scripts`): what the game loads at start and on a reload. A green dot marks a script the
+    game has loaded; a hollow one, a file it did not load (it does not parse, or threw at once).
+
+  The app learns where both are from the scripthook the first time it sees the game, and remembers them
+  (`%APPDATA%\city.vi.scripthook.desktop\settings.json`), so both can be edited without the game from then on.
+  A folder's + makes a file; a row's pencil and bin rename and delete it. A file is saved as it is typed.
+- **Run** (Ctrl+Enter) runs the open snippet in the game, or what is selected of it. With a script open, the same
+  button and keys are **Reload scripts**: everything typed is saved, and the game loads the folder again. A
+  snippet is the body of an async function, or one expression: it may `await` and `return`, and shares
+  `globalThis` with the loaded scripts (`crates/vi-js/README.md`). It is given ten seconds; one that takes longer
+  goes on in the game and its result is written to the log.
+- **Result** shows the value as the engine prints it, or the error. An error's place is given in the snippet's own
+  lines, the line is marked in the editor, and the line in the result leads to it.
+- **Console** is the scripthook's log, asked for four times a second: what scripts print, or everything. The app
+  adds a row where a run starts and one where it ends. A line the scripthook wrote before the app saw it has no
+  time: the link carries none.
+- **Install as script** copies the open snippet into `scripts\` and reloads, so it runs with the game from then on.
+  It asks before it replaces a file. A snippet with a `return` at the top is no script: the copy is made, the
+  reload does not load it, and the app says so.
+- **Reload** (the arrows on the `scripts` folder) stops every script and loads `scripts\` again, as F11 in the
+  game does. It saves first, since the game reads what is on disk.
+- **The editor** is Monaco. It completes and checks against a declaration file made from the commands' signatures
+  (`typings`): every command on `natives` with its parameters, the catalog's name and hash, and the catalog's
+  confidence. A command that takes a raw pointer is declared deprecated, with that as the reason.
+- **The status bar** says whether the game is there and running scripts, its build, the frame and the scripts
+  loaded. Without the game, Run, Install and Reload are off and the rest works.
+
+- **The title bar** is the app's own: the window has no frame of the system's. It shows the open snippet, moves the
+  window when dragged, and its three buttons minimize, maximize and close it. Closing writes what was typed last.
+
+The app never starts or closes the game and sends it no input.
+
+## How it is made
+
+- The Rust half (`src/`) is a client of the scripthook's named pipe (`crates/vi-link`). `desk` is everything the
+  window asks for, with no window in it, and is what the tests cover, against a stand-in for the scripthook on a
+  pipe of the test's own. `app` is the Tauri window and a thin command for each thing the window asks.
+- The front end (`ui/`) calls those commands and draws what they return. The game is asked for its state once a
+  second and for new log lines four times a second, from the page.
+- The window may call the app's own commands, listen to Tauri's events, set its own title and do what its title
+  bar's buttons do (`capabilities/default.json`): no file system, no shell, no network. The page loads nothing from outside the exe
+  (`csp` in `tauri.conf.json`); Monaco and the fonts are in it.
+- `custom-protocol`, a default feature, is what makes the exe show the front end built into it. Without it Tauri
+  loads `devUrl` instead.
+
+- The editor is made only once its font has loaded, and measures it again whenever more of it arrives (a part for
+  each script is fetched when first shown). Monaco places the caret by a character's measured width, and a width
+  measured before the font is there leaves the caret beside the text.
+
+## Known limits
+
+- The folders cannot be chosen: they are where the scripthook says, and the snippets beside the scripts.
+- A run cannot be stopped short of a reload, which stops every script.
+- Open files are read by the checker as one program: a name declared in one is offered in the others. A script
+  is checked like a snippet, so a `return` at the top of one is not marked, though the game will not load it.
+- A position in an error is a line. The column the engine gives is not shown: for a snippet that is one
+  expression it is off by the wrapping.
+- Not checked with the game itself yet, only against a stand-in for the scripthook on its pipe.
