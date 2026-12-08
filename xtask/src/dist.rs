@@ -12,6 +12,8 @@ use crate::{Options, install, workspace_root};
 const DESKTOP: &str = "vi-desktop.exe";
 const FRONT_END: &str = "crates/vi-desktop/ui";
 const EXAMPLES: &str = "examples";
+/// What a script sees, for an editor other than the desktop app's.
+const DECLARATIONS: &str = "vi-scripthook.d.ts";
 
 /// What the person reads first in the package.
 const README: &str = include_str!("dist_readme.txt");
@@ -35,6 +37,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   let larp = stage.join("Larp");
   let installed = install::install(&built, &larp, proxy)?;
   copy(&desktop, &stage.join(DESKTOP))?;
+  write_declarations(&desktop, &stage.join(DECLARATIONS))?;
   copy_examples(&stage.join(EXAMPLES))?;
   let readme = stage.join("README.txt");
   fs::write(&readme, README.replace("{proxy}", proxy).replace("{version}", version)).map_err(failed(&readme))?;
@@ -44,7 +47,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   for file in [&installed.loader, &installed.scripthook, &installed.mcp] {
     println!("packed {}", file.strip_prefix(&stage).unwrap_or(file).display());
   }
-  println!("packed {DESKTOP}, {EXAMPLES}\\, README.txt");
+  println!("packed {DESKTOP}, {DECLARATIONS}, {EXAMPLES}\\, README.txt");
   println!("{}", archive.display());
   Ok(())
 }
@@ -83,6 +86,19 @@ fn build_desktop(target: &Path) -> Result<PathBuf, String> {
     return Err("the desktop app's build failed".to_owned());
   }
   Ok(target.join("release").join(DESKTOP))
+}
+
+/// What a script sees, as TypeScript, written by the desktop app just built: the same file its editor checks with.
+fn write_declarations(desktop: &Path, to: &Path) -> Result<(), String> {
+  let status = Command::new(desktop)
+    .arg("--declarations")
+    .arg(to)
+    .status()
+    .map_err(|error| format!("could not run {}: {error}", desktop.display()))?;
+  if !status.success() || !to.is_file() {
+    return Err(format!("{} did not write {}", desktop.display(), to.display()));
+  }
+  Ok(())
 }
 
 fn copy(from: &Path, to: &Path) -> Result<(), String> {

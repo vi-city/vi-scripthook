@@ -26,11 +26,15 @@ window. The examples folder of this package has two to start from:
   position.js   logs where the player is, once a second
   selftest.js   checks the scripthook against the game and logs what passed
 
+To write scripts in another editor (VS Code, for one), copy vi-scripthook.d.ts into Larp\mods\scripts: it tells
+the editor every command of natives and what else a script sees, so that it completes and checks them.
+
 DESKTOP APP
 
 vi-desktop.exe writes and runs code in the running game: snippets you run once with Ctrl+Enter, and the scripts
 of Larp\mods\scripts. It completes the game's commands as you type. It needs the WebView2 runtime, which Windows 11
-has. Start it any time; it finds the game by itself once the game runs.
+has. Start it any time; it finds the game by itself once the game runs. The scripthook and the app must come from
+one release: the app says so if they do not.
 
 MCP SERVER
 

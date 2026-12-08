@@ -1,7 +1,8 @@
 # vi-desktop
 
-A desktop app to write a snippet of JavaScript and run it in the running game, with what it returned and what the
-scripts logged shown beside it. Nothing goes into `scripts\` and nothing is reloaded: type, press Run, read the result.
+A desktop app to write JavaScript for the running game: snippets, run once with Ctrl+Enter, and the scripts of
+`scripts\`, reloaded one at a time, turned off and on. What a run returned and what the scripts log show in its
+console; the Resources tab shows what each costs a frame.
 
 The design it follows is `design/codeeditor.pen`.
 

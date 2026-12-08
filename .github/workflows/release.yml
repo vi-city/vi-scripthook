@@ -61,3 +61,5 @@ jobs:
         with:
           files: ${{ env.ZIP }}
           generate_release_notes: true
+          # `v0.1.0-beta.1` and the like are previews, not what a player should take as the latest.
+          prerelease: ${{ contains(github.ref_name, '-') }}
