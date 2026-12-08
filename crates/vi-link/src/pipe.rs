@@ -20,6 +20,9 @@ use crate::message::{Answer, Costs, Evaluation, Output, Request, Run, Status};
 
 /// The pipe the scripthook serves in the game's process.
 pub const PIPE: &str = r"\\.\pipe\vi-scripthook";
+/// The version of the requests and answers. One more whenever one of them changes in a way the other side would
+/// misread, so that a program and a scripthook of different releases say so instead.
+pub const PROTOCOL: u32 = 1;
 /// The port of this machine on which the scripthook starts the MCP server, itself a client of the pipe.
 pub const MCP_PORT: u16 = 46829;
 
@@ -94,6 +97,11 @@ pub enum LinkError {
   /// The game is not running scripts now, so the request was not started.
   NotTicking,
   Refused(String),
+  /// The scripthook speaks another `PROTOCOL`: it and this program are from different releases.
+  Mismatch {
+    version: String,
+    protocol: u32,
+  },
 }
 
 impl fmt::Display for LinkError {
@@ -104,6 +112,12 @@ impl fmt::Display for LinkError {
       LinkError::UnexpectedAnswer(answer) => write!(f, "the scripthook answered something else: {answer}"),
       LinkError::NotTicking => f.write_str("the game is not running scripts now (it is loading or paused)"),
       LinkError::Refused(reason) => write!(f, "the scripthook refused: {reason}"),
+      LinkError::Mismatch { version, .. } => write!(
+        f,
+        "the scripthook in the game ({version}) is from another release than this program ({}): install both from \
+         one release",
+        env!("CARGO_PKG_VERSION")
+      ),
     }
   }
 }
@@ -119,9 +133,15 @@ impl Client {
     Self { pipe: pipe.into() }
   }
 
+  /// `Err(Mismatch)` for a scripthook of another `PROTOCOL`: what it would answer to the other requests is not to be
+  /// trusted.
   pub fn status(&self) -> Result<Status, LinkError> {
     match self.request(&Request::Status)? {
-      Answer::Status(status) => Ok(status),
+      Answer::Status(status) if status.protocol == PROTOCOL => Ok(status),
+      Answer::Status(status) => Err(LinkError::Mismatch {
+        version: status.version,
+        protocol: status.protocol,
+      }),
       other => Err(unexpected(other)),
     }
   }

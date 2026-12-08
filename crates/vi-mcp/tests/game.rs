@@ -39,6 +39,7 @@ fn output(lines: &[LogLine], after: u64) -> Answer {
 fn status(tick: Option<Tick>) -> Answer {
   Answer::Status(Status {
     version: "0.1.0".to_owned(),
+    protocol: vi_link::PROTOCOL,
     build: Some("1.0.2.1".to_owned()),
     tick,
     scripts: vec!["a.js".to_owned(), "b.js".to_owned()],

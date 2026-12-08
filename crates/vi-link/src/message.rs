@@ -73,6 +73,9 @@ pub enum Answer {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
   pub version: String,
+  /// The `PROTOCOL` the scripthook speaks. A scripthook from before there was one says none: 0.
+  #[serde(default)]
+  pub protocol: u32,
   /// The game's build, once its image is found and is one the scripthook knows.
   pub build: Option<String>,
   /// `None` until the game has run a script.

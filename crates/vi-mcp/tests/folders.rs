@@ -31,6 +31,7 @@ fn game(
   let kept = asked.clone();
   let status = Status {
     version: "0.1.0".to_owned(),
+    protocol: vi_link::PROTOCOL,
     build: None,
     tick: None,
     scripts: loaded.iter().map(|name| (*name).to_owned()).collect(),

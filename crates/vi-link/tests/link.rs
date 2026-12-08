@@ -26,6 +26,7 @@ fn served(test: &str, answer: impl Fn(Request) -> Answer + Send + Sync + 'static
 fn status() -> Status {
   Status {
     version: "0.1.0".to_owned(),
+    protocol: vi_link::PROTOCOL,
     build: Some("1.0.2.1".to_owned()),
     tick: Some(Tick { frame: 258, ago_ms: 16 }),
     scripts: vec!["a.js".to_owned()],
@@ -249,4 +250,31 @@ fn a_pipe_has_one_server() {
   let pipe = pipe("taken");
   let _first = Server::bind(&pipe).expect("the pipe is free");
   assert!(Server::bind(&pipe).is_err());
+}
+
+#[test]
+fn a_scripthook_of_another_protocol_is_told_as_one_of_another_release() {
+  let older = served("older", |_| {
+    let mut status = status();
+    status.version = "0.0.9".to_owned();
+    status.protocol = 0;
+    Answer::Status(status)
+  });
+
+  let error = older.status().expect_err("its answers are not to be trusted");
+
+  assert!(
+    matches!(&error, LinkError::Mismatch { version, protocol: 0 } if version == "0.0.9"),
+    "{error:?}"
+  );
+  assert!(error.to_string().contains("install both from one release"), "{error}");
+}
+
+#[test]
+fn a_status_from_before_the_protocol_reads_as_protocol_none() {
+  let json = r#"{"version":"0.0.9","build":null,"tick":null,"scripts":[],"scripts_dir":"E:/mods/scripts"}"#;
+
+  let status: Status = serde_json::from_str(json).expect("an older status still reads");
+
+  assert_eq!(status.protocol, 0);
 }

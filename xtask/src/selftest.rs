@@ -134,6 +134,7 @@ fn check_link(build: Option<&str>) -> Result<(), String> {
     .map_err(|error| format!("status over the link: {error}"))?;
   let expected = Status {
     version: env!("CARGO_PKG_VERSION").to_owned(),
+    protocol: vi_link::PROTOCOL,
     build: build.map(str::to_owned),
     tick: None,
     scripts: Vec::new(),

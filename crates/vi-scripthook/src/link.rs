@@ -230,6 +230,7 @@ impl Desk {
     let snapshot = self.snapshot.lock();
     Status {
       version: env!("CARGO_PKG_VERSION").to_owned(),
+      protocol: vi_link::PROTOCOL,
       build: snapshot.build.map(str::to_owned),
       tick: snapshot.tick.map(|(frame, at)| Tick {
         frame,
