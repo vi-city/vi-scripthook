@@ -8,6 +8,8 @@ const KEYWORDS: &[&str] = &[
 ];
 
 fn snake_case(name: &str) -> String {
+  // Capitals mark words only in a name that has small letters too: `3D` in `FOR_3D_COORD` is one word.
+  let mixed_case = name.contains(|character: char| character.is_ascii_lowercase());
   let mut snake = String::with_capacity(name.len() + 4);
   let mut previous = '_';
   for character in name.chars() {
@@ -15,7 +17,8 @@ fn snake_case(name: &str) -> String {
       previous = '_';
       continue;
     }
-    let starts_word = previous == '_' || (character.is_ascii_uppercase() && !previous.is_ascii_uppercase());
+    let capital_starts_word = mixed_case && character.is_ascii_uppercase() && !previous.is_ascii_uppercase();
+    let starts_word = previous == '_' || capital_starts_word;
     if starts_word && !snake.is_empty() {
       snake.push('_');
     }

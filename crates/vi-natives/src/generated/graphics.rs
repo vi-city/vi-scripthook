@@ -490,7 +490,7 @@ pub unsafe fn queue_operation_to_create_sorted_list_of_photos() -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn ui3_dscene_clear_patched_data() {
+pub unsafe fn ui3dscene_clear_patched_data() {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x7FD1CCEAE434BF6D, &mut [], &mut []) };
 }
@@ -858,10 +858,14 @@ pub unsafe fn animpostfx_stop_all() {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_actual_screen_resolution(x: *mut ::core::ffi::c_void, y: *mut ::core::ffi::c_void) {
-  let mut __args = [x as u64, y as u64];
+pub unsafe fn get_actual_screen_resolution(x: &mut i32, y: &mut i32) {
+  let mut __p0: [i32; 4] = [*x, 0, 0, 0];
+  let mut __p1: [i32; 4] = [*y, 0, 0, 0];
+  let mut __args = [__p0.as_mut_ptr() as u64, __p1.as_mut_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB7AE79EB148BBA50, &mut __args, &mut []) };
+  *x = __p0[0];
+  *y = __p1[0];
 }
 
 /// `SET_TRACKED_POINT_INFO` (`0xBFB2B0D309025C2B`). Catalog confidence: `corroborated`.

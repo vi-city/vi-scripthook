@@ -6,9 +6,9 @@
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_water_height_no_waves(coords: crate::Vector3, height: *mut ::core::ffi::c_void) -> bool {
+pub unsafe fn get_water_height_no_waves(coords: crate::Vector3, height: &mut f32) -> bool {
   let __p0 = coords.to_cells();
-  let mut __args = [__p0[0], __p0[1], height as u64];
+  let mut __args = [__p0[0], __p0[1], ::core::ptr::from_mut(height) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5D9D3FC0230C96F5, &mut __args, &mut __ret) };
@@ -33,9 +33,9 @@ pub unsafe fn set_calmed_wave_height_scaler(height: f32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_water_height(coords: crate::Vector3, height: *mut ::core::ffi::c_void) -> bool {
+pub unsafe fn get_water_height(coords: crate::Vector3, height: &mut f32) -> bool {
   let __p0 = coords.to_cells();
-  let mut __args = [__p0[0], __p0[1], height as u64];
+  let mut __args = [__p0[0], __p0[1], ::core::ptr::from_mut(height) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD77EC09603574DC0, &mut __args, &mut __ret) };
@@ -48,13 +48,14 @@ pub unsafe fn get_water_height(coords: crate::Vector3, height: *mut ::core::ffi:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn test_vertical_probe_against_all_water(
-  coords: crate::Vector3,
-  flags: i32,
-  water_height: *mut ::core::ffi::c_void,
-) -> u32 {
+pub unsafe fn test_vertical_probe_against_all_water(coords: crate::Vector3, flags: i32, water_height: &mut f32) -> u32 {
   let __p0 = coords.to_cells();
-  let mut __args = [__p0[0], __p0[1], i64::from(flags) as u64, water_height as u64];
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    i64::from(flags) as u64,
+    ::core::ptr::from_mut(water_height) as u64,
+  ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE1CEBD1DD4CBAE05, &mut __args, &mut __ret) };

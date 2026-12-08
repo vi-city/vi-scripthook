@@ -36,20 +36,28 @@ pub unsafe fn ui_prompt_set_rotate_mode(prompt: crate::Prompt, p1: f32, counterc
 #[inline]
 pub unsafe fn get_color_from_name(
   color_name_hash: u32,
-  red: *mut ::core::ffi::c_void,
-  green: *mut ::core::ffi::c_void,
-  blue: *mut ::core::ffi::c_void,
-  alpha: *mut ::core::ffi::c_void,
+  red: &mut i32,
+  green: &mut i32,
+  blue: &mut i32,
+  alpha: &mut i32,
 ) {
+  let mut __p1: [i32; 4] = [*red, 0, 0, 0];
+  let mut __p2: [i32; 4] = [*green, 0, 0, 0];
+  let mut __p3: [i32; 4] = [*blue, 0, 0, 0];
+  let mut __p4: [i32; 4] = [*alpha, 0, 0, 0];
   let mut __args = [
     u64::from(color_name_hash),
-    red as u64,
-    green as u64,
-    blue as u64,
-    alpha as u64,
+    __p1.as_mut_ptr() as u64,
+    __p2.as_mut_ptr() as u64,
+    __p3.as_mut_ptr() as u64,
+    __p4.as_mut_ptr() as u64,
   ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x05064E36467E22D2, &mut __args, &mut []) };
+  *red = __p1[0];
+  *green = __p2[0];
+  *blue = __p3[0];
+  *alpha = __p4[0];
 }
 
 /// `TEXT_BLOCK_REQUEST` (`0x0AEFBBF666EBA88C`). Catalog confidence: `inferred-high`.

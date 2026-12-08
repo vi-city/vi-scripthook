@@ -20,21 +20,18 @@ pub unsafe fn itemdatabase_release_item_collection(collection_id: i32) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn itemdatabase_fillout_award_item_info(
-  award: u32,
-  index: i32,
-  out_data: *mut ::core::ffi::c_void,
-  i3: i32,
-) -> bool {
+pub unsafe fn itemdatabase_fillout_award_item_info(award: u32, index: i32, out_data: &mut u32, i3: i32) -> bool {
+  let mut __p2: [u32; 4] = [*out_data, 0, 0, 0];
   let mut __args = [
     u64::from(award),
     i64::from(index) as u64,
-    out_data as u64,
+    __p2.as_mut_ptr() as u64,
     i64::from(i3) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x229BB694EDE2DFFA, &mut __args, &mut __ret) };
+  *out_data = __p2[0];
   __ret[0] != 0
 }
 
@@ -260,10 +257,11 @@ pub unsafe fn itemdatabase_create_item_collection(
   any5: u64,
   any6: u64,
   i7: i32,
-  size: *mut ::core::ffi::c_void,
+  size: &mut i32,
   i9: i32,
   comparison_type: i32,
 ) -> i32 {
+  let mut __p8: [i32; 4] = [*size, 0, 0, 0];
   let mut __args = [
     any0,
     any1,
@@ -273,13 +271,14 @@ pub unsafe fn itemdatabase_create_item_collection(
     any5,
     any6,
     i64::from(i7) as u64,
-    size as u64,
+    __p8.as_mut_ptr() as u64,
     i64::from(i9) as u64,
     i64::from(comparison_type) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x65186BF78E105866, &mut __args, &mut __ret) };
+  *size = __p8[0];
   __ret[0] as i32
 }
 
@@ -331,21 +330,18 @@ pub unsafe fn itemdatabase_is_key_valid(key: u32, mode: i32) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn itemdatabase_get_has_slot_info(
-  category: u32,
-  index: i32,
-  out_slot_id: *mut ::core::ffi::c_void,
-  i3: i32,
-) -> bool {
+pub unsafe fn itemdatabase_get_has_slot_info(category: u32, index: i32, out_slot_id: &mut u32, i3: i32) -> bool {
+  let mut __p2: [u32; 4] = [*out_slot_id, 0, 0, 0];
   let mut __args = [
     u64::from(category),
     i64::from(index) as u64,
-    out_slot_id as u64,
+    __p2.as_mut_ptr() as u64,
     i64::from(i3) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x817C893075642F24, &mut __args, &mut __ret) };
+  *out_slot_id = __p2[0];
   __ret[0] != 0
 }
 
@@ -397,15 +393,13 @@ pub unsafe fn itemdatabase_get_award_item_count(i0: i32, award: u32) -> u32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn itemdatabase_fillout_buy_award_acquire_costs(
-  award: u32,
-  out_unk: *mut ::core::ffi::c_void,
-  p3: i32,
-) -> bool {
-  let mut __args = [u64::from(award), out_unk as u64, i64::from(p3) as u64];
+pub unsafe fn itemdatabase_fillout_buy_award_acquire_costs(award: u32, out_unk: &mut i32, p3: i32) -> bool {
+  let mut __p1: [i32; 4] = [*out_unk, 0, 0, 0];
+  let mut __args = [u64::from(award), __p1.as_mut_ptr() as u64, i64::from(p3) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x8985F65D4AD1DF09, &mut __args, &mut __ret) };
+  *out_unk = __p1[0];
   __ret[0] != 0
 }
 
@@ -415,15 +409,17 @@ pub unsafe fn itemdatabase_fillout_buy_award_acquire_costs(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn itemdatabase_get_component_item(
-  collection_id: i32,
-  index: i32,
-  out_key: *mut ::core::ffi::c_void,
-) -> bool {
-  let mut __args = [i64::from(collection_id) as u64, i64::from(index) as u64, out_key as u64];
+pub unsafe fn itemdatabase_get_component_item(collection_id: i32, index: i32, out_key: &mut u32) -> bool {
+  let mut __p2: [u32; 4] = [*out_key, 0, 0, 0];
+  let mut __args = [
+    i64::from(collection_id) as u64,
+    i64::from(index) as u64,
+    __p2.as_mut_ptr() as u64,
+  ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x8DF3D1BE78AF0965, &mut __args, &mut __ret) };
+  *out_key = __p2[0];
   __ret[0] != 0
 }
 
@@ -447,21 +443,18 @@ pub unsafe fn itemdatabase_is_bundle_valid(bundle: u32, mode: i32) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn itemdatabase_get_fits_slot_info(
-  category: u32,
-  index: i32,
-  out_slot_id: *mut ::core::ffi::c_void,
-  i3: i32,
-) -> bool {
+pub unsafe fn itemdatabase_get_fits_slot_info(category: u32, index: i32, out_slot_id: &mut u32, i3: i32) -> bool {
+  let mut __p2: [u32; 4] = [*out_slot_id, 0, 0, 0];
   let mut __args = [
     u64::from(category),
     i64::from(index) as u64,
-    out_slot_id as u64,
+    __p2.as_mut_ptr() as u64,
     i64::from(i3) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9312AD9E88DEF3EB, &mut __args, &mut __ret) };
+  *out_slot_id = __p2[0];
   __ret[0] != 0
 }
 

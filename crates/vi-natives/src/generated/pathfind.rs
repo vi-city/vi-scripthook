@@ -133,18 +133,20 @@ pub unsafe fn navmesh_activate_swap(name: *const ::core::ffi::c_void) -> i32 {
 #[inline]
 pub unsafe fn get_closest_vehicle_node_with_heading(
   coords: crate::Vector3,
-  out_position: *mut ::core::ffi::c_void,
-  out_heading: *mut ::core::ffi::c_void,
+  out_position: &mut crate::Vector3,
+  out_heading: &mut f32,
   node_type: i32,
   p6: f32,
   b5: bool,
 ) -> bool {
   let __p0 = coords.to_cells();
+  let mut __p1: [f32; 4] = out_position.to_lanes();
+  let mut __p2: [f32; 4] = [*out_heading, 0.0, 0.0, 0.0];
   let mut __args = [
     __p0[0],
     __p0[1],
-    out_position as u64,
-    out_heading as u64,
+    __p1.as_mut_ptr() as u64,
+    __p2.as_mut_ptr() as u64,
     i64::from(node_type) as u64,
     u64::from(p6.to_bits()),
     u64::from(b5),
@@ -152,6 +154,8 @@ pub unsafe fn get_closest_vehicle_node_with_heading(
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x34DBCCABDC3002B3, &mut __args, &mut __ret) };
+  *out_position = crate::Vector3::from_lanes(__p1);
+  *out_heading = __p2[0];
   __ret[0] != 0
 }
 
@@ -264,16 +268,16 @@ pub unsafe fn navmesh_requested_path_waypoints_terrain(path: i32) -> i32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_vehicle_node_properties(
-  coords: crate::Vector3,
-  density: *mut ::core::ffi::c_void,
-  flags: *mut ::core::ffi::c_void,
-) -> bool {
+pub unsafe fn get_vehicle_node_properties(coords: crate::Vector3, density: &mut i32, flags: &mut i32) -> bool {
   let __p0 = coords.to_cells();
-  let mut __args = [__p0[0], __p0[1], density as u64, flags as u64];
+  let mut __p1: [i32; 4] = [*density, 0, 0, 0];
+  let mut __p2: [i32; 4] = [*flags, 0, 0, 0];
+  let mut __args = [__p0[0], __p0[1], __p1.as_mut_ptr() as u64, __p2.as_mut_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x578EFCBCA05A775E, &mut __args, &mut __ret) };
+  *density = __p1[0];
+  *flags = __p2[0];
   __ret[0] != 0
 }
 
@@ -286,19 +290,21 @@ pub unsafe fn get_vehicle_node_properties(
 pub unsafe fn get_nth_closest_vehicle_node_id_with_heading(
   coords: crate::Vector3,
   nth_closest: i32,
-  out_heading: *mut ::core::ffi::c_void,
-  out_num_lanes: *mut ::core::ffi::c_void,
+  out_heading: &mut f32,
+  out_num_lanes: &mut i32,
   node_flags: i32,
   z_measure_mult: f32,
   b6: bool,
 ) -> i32 {
   let __p0 = coords.to_cells();
+  let mut __p2: [f32; 4] = [*out_heading, 0.0, 0.0, 0.0];
+  let mut __p3: [i32; 4] = [*out_num_lanes, 0, 0, 0];
   let mut __args = [
     __p0[0],
     __p0[1],
     i64::from(nth_closest) as u64,
-    out_heading as u64,
-    out_num_lanes as u64,
+    __p2.as_mut_ptr() as u64,
+    __p3.as_mut_ptr() as u64,
     i64::from(node_flags) as u64,
     u64::from(z_measure_mult.to_bits()),
     u64::from(b6),
@@ -306,6 +312,8 @@ pub unsafe fn get_nth_closest_vehicle_node_id_with_heading(
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x58088992BEEB1557, &mut __args, &mut __ret) };
+  *out_heading = __p2[0];
+  *out_num_lanes = __p3[0];
   __ret[0] as i32
 }
 
@@ -319,20 +327,21 @@ pub unsafe fn get_closest_road(
   coords: crate::Vector3,
   p3: f32,
   p4: bool,
-  p6: *mut ::core::ffi::c_void,
+  p6: &mut crate::Vector3,
   p7: *mut ::core::ffi::c_void,
   p8: *mut ::core::ffi::c_void,
   entity6: crate::Entity,
   p10: bool,
 ) -> bool {
   let __p0 = coords.to_cells();
+  let mut __p3: [f32; 4] = p6.to_lanes();
   let __p6 = entity6.to_cells();
   let mut __args = [
     __p0[0],
     __p0[1],
     u64::from(p3.to_bits()),
     u64::from(p4),
-    p6 as u64,
+    __p3.as_mut_ptr() as u64,
     p7 as u64,
     p8 as u64,
     __p6[0],
@@ -342,6 +351,7 @@ pub unsafe fn get_closest_road(
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5A8F016DECD0AD44, &mut __args, &mut __ret) };
+  *p6 = crate::Vector3::from_lanes(__p3);
   __ret[0] != 0
 }
 
@@ -436,20 +446,22 @@ pub unsafe fn get_position_by_side_of_road(coords: crate::Vector3, p3: i32, out_
 pub unsafe fn get_safe_coord_for_ped(
   coords: crate::Vector3,
   on_ground: bool,
-  out_position: *mut ::core::ffi::c_void,
+  out_position: &mut crate::Vector3,
   flags: i32,
 ) -> bool {
   let __p0 = coords.to_cells();
+  let mut __p2: [f32; 4] = out_position.to_lanes();
   let mut __args = [
     __p0[0],
     __p0[1],
     u64::from(on_ground),
-    out_position as u64,
+    __p2.as_mut_ptr() as u64,
     i64::from(flags) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x75BE663549E37178, &mut __args, &mut __ret) };
+  *out_position = crate::Vector3::from_lanes(__p2);
   __ret[0] != 0
 }
 
@@ -526,19 +538,23 @@ pub unsafe fn get_nth_closest_vehicle_node_favour_direction(
 pub unsafe fn get_spawn_data_for_road_node(
   node_id: i32,
   coords: crate::Vector3,
-  out_coords: *mut ::core::ffi::c_void,
-  heading: *mut ::core::ffi::c_void,
+  out_coords: &mut crate::Vector3,
+  heading: &mut f32,
 ) {
   let __p1 = coords.to_cells();
+  let mut __p2: [f32; 4] = out_coords.to_lanes();
+  let mut __p3: [f32; 4] = [*heading, 0.0, 0.0, 0.0];
   let mut __args = [
     i64::from(node_id) as u64,
     __p1[0],
     __p1[1],
-    out_coords as u64,
-    heading as u64,
+    __p2.as_mut_ptr() as u64,
+    __p3.as_mut_ptr() as u64,
   ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xA4747B395C86E46E, &mut __args, &mut []) };
+  *out_coords = crate::Vector3::from_lanes(__p2);
+  *heading = __p3[0];
 }
 
 /// `GET_APPROX_FLOOR_FOR_POINT` (`0xB0D1AE7ACC9AEE5C`). Catalog confidence: `corroborated`.
@@ -609,10 +625,12 @@ pub unsafe fn get_random_vehicle_node(
   p4: bool,
   p5: bool,
   p6: bool,
-  out_position: *mut ::core::ffi::c_void,
-  node_id: *mut ::core::ffi::c_void,
+  out_position: &mut crate::Vector3,
+  node_id: &mut i32,
 ) -> bool {
   let __p0 = coords.to_cells();
+  let mut __p5: [f32; 4] = out_position.to_lanes();
+  let mut __p6: [i32; 4] = [*node_id, 0, 0, 0];
   let mut __args = [
     __p0[0],
     __p0[1],
@@ -620,12 +638,14 @@ pub unsafe fn get_random_vehicle_node(
     u64::from(p4),
     u64::from(p5),
     u64::from(p6),
-    out_position as u64,
-    node_id as u64,
+    __p5.as_mut_ptr() as u64,
+    __p6.as_mut_ptr() as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBF48C5826C1F247B, &mut __args, &mut __ret) };
+  *out_position = crate::Vector3::from_lanes(__p5);
+  *node_id = __p6[0];
   __ret[0] != 0
 }
 

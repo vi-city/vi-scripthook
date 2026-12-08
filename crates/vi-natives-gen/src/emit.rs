@@ -51,7 +51,7 @@ fn param_type(param: Param) -> String {
     Param::Text => "&::core::ffi::CStr".to_owned(),
     Param::Pointer { constant: true } => "*const ::core::ffi::c_void".to_owned(),
     Param::Pointer { constant: false } => "*mut ::core::ffi::c_void".to_owned(),
-    Param::Out { pointee, .. } => format!("&mut {}", pointee_type(pointee)),
+    Param::Out { pointee, .. } | Param::Declared(pointee) => format!("&mut {}", pointee_type(pointee)),
   }
 }
 
@@ -101,6 +101,33 @@ fn temporary(pointee: Pointee, name: &str, local: &str) -> Option<(&'static str,
   }
 }
 
+/// An unchecked pointer goes through a 16-byte temporary filled from the caller's value and read back after the
+/// call: the handler may read it or write it, and may write a whole vector where the catalog says `float`.
+fn pass_declared(pointee: Pointee, name: &str, local: &str) -> Passing {
+  let first = format!("{local}[0]");
+  let (ty, from_caller, to_caller) = match pointee {
+    Pointee::Vector3 => (
+      "[f32; 4]",
+      format!("{name}.to_lanes()"),
+      format!("crate::Vector3::from_lanes({local})"),
+    ),
+    Pointee::Float => ("[f32; 4]", format!("[*{name}, 0.0, 0.0, 0.0]"), first),
+    Pointee::Int => ("[i32; 4]", format!("[*{name}, 0, 0, 0]"), first),
+    Pointee::Hash32 => ("[u32; 4]", format!("[*{name}, 0, 0, 0]"), first),
+    Pointee::Hash64 => ("[u64; 2]", format!("[*{name}, 0]"), first),
+    Pointee::Bool32 | Pointee::Bool8 => (
+      "[u32; 4]",
+      format!("[u32::from(*{name}), 0, 0, 0]"),
+      format!("{first} != 0"),
+    ),
+  };
+  Passing {
+    before: vec![format!("let mut {local}: {ty} = {from_caller};")],
+    cells: vec![format!("{local}.as_mut_ptr() as u64")],
+    after: vec![format!("*{name} = {to_caller};")],
+  }
+}
+
 fn pass(name: &str, index: usize, param: Param) -> Passing {
   let one = |cell: String| Passing {
     cells: vec![cell],
@@ -115,6 +142,7 @@ fn pass(name: &str, index: usize, param: Param) -> Passing {
       after: Vec::new(),
     },
     Param::Pointer { .. } => one(format!("{name} as u64")),
+    Param::Declared(pointee) => pass_declared(pointee, name, &local),
     Param::Out { pointee, inout } => match temporary(pointee, name, &local) {
       None => one(format!("::core::ptr::from_mut({name}) as u64")),
       Some((ty, from_caller, cell, to_caller)) => {

@@ -1057,15 +1057,14 @@ pub unsafe fn give_player_ragdoll_control(player: crate::Ped, toggle: bool) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_discoverable_name_hash_and_type_for_entity(
-  entity: crate::Entity,
-  type_: *mut ::core::ffi::c_void,
-) -> u32 {
+pub unsafe fn get_discoverable_name_hash_and_type_for_entity(entity: crate::Entity, type_: &mut u32) -> u32 {
   let __p0 = entity.to_cells();
-  let mut __args = [__p0[0], __p0[1], type_ as u64];
+  let mut __p1: [u32; 4] = [*type_, 0, 0, 0];
+  let mut __args = [__p0[0], __p0[1], __p1.as_mut_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC4007492FEC69C85, &mut __args, &mut __ret) };
+  *type_ = __p1[0];
   __ret[0] as u32
 }
 
@@ -1088,7 +1087,7 @@ pub unsafe fn set_disable_player_wanted_level(player: crate::Ped, disable: bool)
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_player_being_arrested_c7_f3() -> bool {
+pub unsafe fn is_player_being_arrested_c7f3() -> bool {
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC7F3EAEFAB7558ED, &mut [], &mut __ret) };

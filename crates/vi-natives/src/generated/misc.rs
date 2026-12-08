@@ -6,11 +6,11 @@
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_ground_z_and_material_for_3_d_coord(
+pub unsafe fn get_ground_z_and_material_for_3d_coord(
   coords: crate::Vector3,
   flags: i32,
   i2: i32,
-  out_material_hash: *mut ::core::ffi::c_void,
+  out_material_hash: &mut f32,
   entity4: crate::Entity,
 ) -> bool {
   let __p0 = coords.to_cells();
@@ -20,7 +20,7 @@ pub unsafe fn get_ground_z_and_material_for_3_d_coord(
     __p0[1],
     i64::from(flags) as u64,
     i64::from(i2) as u64,
-    out_material_hash as u64,
+    ::core::ptr::from_mut(out_material_hash) as u64,
     __p4[0],
     __p4[1],
   ];
@@ -106,7 +106,7 @@ pub unsafe fn get_frame_count() -> i32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_heading_from_vector_2_d(dx: f32, dy: f32) -> f32 {
+pub unsafe fn get_heading_from_vector_2d(dx: f32, dy: f32) -> f32 {
   let mut __args = [u64::from(dx.to_bits()), u64::from(dy.to_bits())];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
@@ -158,10 +158,14 @@ pub unsafe fn get_next_weather_type_hash_name() -> u32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_forced_weather(weather: *mut ::core::ffi::c_void, p1: *mut ::core::ffi::c_void) {
-  let mut __args = [weather as u64, p1 as u64];
+pub unsafe fn get_forced_weather(weather: &mut u32, p1: &mut u32) {
+  let mut __p0: [u32; 4] = [*weather, 0, 0, 0];
+  let mut __p1: [u32; 4] = [*p1, 0, 0, 0];
+  let mut __args = [__p0.as_mut_ptr() as u64, __p1.as_mut_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0A2C87B322A9F541, &mut __args, &mut []) };
+  *weather = __p0[0];
+  *p1 = __p1[0];
 }
 
 /// `_SHOULD_USE_METRIC_WEIGHT` (`0x1247A15D70DBEA80`). Catalog confidence: `guide`.
@@ -497,18 +501,28 @@ pub unsafe fn get_line_plane_intersection(
   vec1: crate::Vector3,
   vec2: crate::Vector3,
   vec3: crate::Vector3,
-  p12: *mut ::core::ffi::c_void,
+  p12: &mut f32,
 ) -> bool {
   let __p0 = vec0.to_cells();
   let __p1 = vec1.to_cells();
   let __p2 = vec2.to_cells();
   let __p3 = vec3.to_cells();
+  let mut __p4: [f32; 4] = [*p12, 0.0, 0.0, 0.0];
   let mut __args = [
-    __p0[0], __p0[1], __p1[0], __p1[1], __p2[0], __p2[1], __p3[0], __p3[1], p12 as u64,
+    __p0[0],
+    __p0[1],
+    __p1[0],
+    __p1[1],
+    __p2[0],
+    __p2[1],
+    __p3[0],
+    __p3[1],
+    __p4.as_mut_ptr() as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3BD7DA745495FB31, &mut __args, &mut __ret) };
+  *p12 = __p4[0];
   __ret[0] != 0
 }
 
@@ -719,7 +733,7 @@ pub unsafe fn remove_dispatch_spawn_blocking_area(p0: i32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_angle_between_2_d_vectors(x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
+pub unsafe fn get_angle_between_2d_vectors(x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
   let mut __args = [
     u64::from(x1.to_bits()),
     u64::from(y1.to_bits()),
@@ -890,23 +904,25 @@ pub unsafe fn get_coords_of_projectile_type_within_distance(
   ped: crate::Ped,
   weapon_hash: u32,
   distance: f32,
-  out_coords: *mut ::core::ffi::c_void,
+  out_coords: &mut crate::Vector3,
   p4: bool,
   must_be_owned_by_this_ped: bool,
 ) -> bool {
   let __p0 = ped.to_cells();
+  let mut __p3: [f32; 4] = out_coords.to_lanes();
   let mut __args = [
     __p0[0],
     __p0[1],
     u64::from(weapon_hash),
     u64::from(distance.to_bits()),
-    out_coords as u64,
+    __p3.as_mut_ptr() as u64,
     u64::from(p4),
     u64::from(must_be_owned_by_this_ped),
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x97EFAD2028C369F5, &mut __args, &mut __ret) };
+  *out_coords = crate::Vector3::from_lanes(__p3);
   __ret[0] != 0
 }
 
@@ -916,16 +932,23 @@ pub unsafe fn get_coords_of_projectile_type_within_distance(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_ground_z_and_normal_for_3_d_coord(
+pub unsafe fn get_ground_z_and_normal_for_3d_coord(
   coords: crate::Vector3,
   ground_z: &mut f32,
-  normal: *mut ::core::ffi::c_void,
+  normal: &mut crate::Vector3,
 ) -> bool {
   let __p0 = coords.to_cells();
-  let mut __args = [__p0[0], __p0[1], ::core::ptr::from_mut(ground_z) as u64, normal as u64];
+  let mut __p2: [f32; 4] = normal.to_lanes();
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    ::core::ptr::from_mut(ground_z) as u64,
+    __p2.as_mut_ptr() as u64,
+  ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9CE61954D5D63565, &mut __args, &mut __ret) };
+  *normal = crate::Vector3::from_lanes(__p2);
   __ret[0] != 0
 }
 
@@ -939,18 +962,19 @@ pub unsafe fn get_projectile_of_projectile_type_within_distance(
   ped: crate::Ped,
   weapon_hash: u32,
   distance: f32,
-  out_coords: *mut ::core::ffi::c_void,
+  out_coords: &mut crate::Vector3,
   out_projectile: *mut ::core::ffi::c_void,
   p5: bool,
   must_be_owned_by_this_ped: bool,
 ) -> bool {
   let __p0 = ped.to_cells();
+  let mut __p3: [f32; 4] = out_coords.to_lanes();
   let mut __args = [
     __p0[0],
     __p0[1],
     u64::from(weapon_hash),
     u64::from(distance.to_bits()),
-    out_coords as u64,
+    __p3.as_mut_ptr() as u64,
     out_projectile as u64,
     u64::from(p5),
     u64::from(must_be_owned_by_this_ped),
@@ -958,6 +982,7 @@ pub unsafe fn get_projectile_of_projectile_type_within_distance(
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9EFA59526A876795, &mut __args, &mut __ret) };
+  *out_coords = crate::Vector3::from_lanes(__p3);
   __ret[0] != 0
 }
 

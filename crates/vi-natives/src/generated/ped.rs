@@ -1390,13 +1390,13 @@ pub unsafe fn set_ped_active_player_type(ped: crate::Ped, player_type: u32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn spawnpoints_get_search_result(
-  random_int: i32,
-  x: *mut ::core::ffi::c_void,
-  y: *mut ::core::ffi::c_void,
-  z: *mut ::core::ffi::c_void,
-) {
-  let mut __args = [i64::from(random_int) as u64, x as u64, y as u64, z as u64];
+pub unsafe fn spawnpoints_get_search_result(random_int: i32, x: &mut f32, y: &mut f32, z: &mut f32) {
+  let mut __args = [
+    i64::from(random_int) as u64,
+    ::core::ptr::from_mut(x) as u64,
+    ::core::ptr::from_mut(y) as u64,
+    ::core::ptr::from_mut(z) as u64,
+  ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x380A916FD7F381C5, &mut __args, &mut []) };
 }
@@ -1534,12 +1534,14 @@ pub unsafe fn get_ped_bone_index(ped: crate::Ped, bone_id: i32) -> i32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_ped_last_damage_bone(ped: crate::Ped, out_bone: *mut ::core::ffi::c_void) -> bool {
+pub unsafe fn get_ped_last_damage_bone(ped: crate::Ped, out_bone: &mut i32) -> bool {
   let __p0 = ped.to_cells();
-  let mut __args = [__p0[0], __p0[1], out_bone as u64];
+  let mut __p1: [i32; 4] = [*out_bone, 0, 0, 0];
+  let mut __args = [__p0[0], __p0[1], __p1.as_mut_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x42615B6328A69F09, &mut __args, &mut __ret) };
+  *out_bone = __p1[0];
   __ret[0] != 0
 }
 
@@ -1987,7 +1989,7 @@ pub unsafe fn is_ped_human(ped: crate::Ped) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_ped_component_3_b_mode(ped: crate::Ped, mode: i32, value: i32) {
+pub unsafe fn set_ped_component_3b_mode(ped: crate::Ped, mode: i32, value: i32) {
   let __p0 = ped.to_cells();
   let mut __args = [__p0[0], __p0[1], i64::from(mode) as u64, i64::from(value) as u64];
   // SAFETY: the caller's, by this function's contract.
@@ -3577,7 +3579,7 @@ pub unsafe fn set_blocking_of_non_temporary_events(ped: crate::Ped, toggle: bool
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_ped_component_2_a_flag(ped: crate::Ped, flag_index: i32) {
+pub unsafe fn set_ped_component_2a_flag(ped: crate::Ped, flag_index: i32) {
   let __p0 = ped.to_cells();
   let mut __args = [__p0[0], __p0[1], i64::from(flag_index) as u64];
   // SAFETY: the caller's, by this function's contract.
@@ -3899,15 +3901,13 @@ pub unsafe fn force_ped_death(ped: crate::Ped, ped_killer: crate::Ped, weapon: u
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_group_size(
-  entity0: crate::Entity,
-  p1: *mut ::core::ffi::c_void,
-  size_in_members: *mut ::core::ffi::c_void,
-) {
+pub unsafe fn get_group_size(entity0: crate::Entity, p1: *mut ::core::ffi::c_void, size_in_members: &mut i32) {
   let __p0 = entity0.to_cells();
-  let mut __args = [__p0[0], __p0[1], p1 as u64, size_in_members as u64];
+  let mut __p2: [i32; 4] = [*size_in_members, 0, 0, 0];
+  let mut __args = [__p0[0], __p0[1], p1 as u64, __p2.as_mut_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xA35F65BA7219601C, &mut __args, &mut []) };
+  *size_in_members = __p2[0];
 }
 
 /// `SET_ENABLE_BOUND_ANKLES` (`0xA3A703D13AD1F07A`). Catalog confidence: `corroborated`.
@@ -4339,7 +4339,7 @@ pub unsafe fn set_ped_should_play_normal_scenario_exit(ped: crate::Ped) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_ped_component_flag_15_d4_bit_6(ped: crate::Ped, enabled: bool) {
+pub unsafe fn set_ped_component_flag_15d4_bit_6(ped: crate::Ped, enabled: bool) {
   let __p0 = ped.to_cells();
   let mut __args = [__p0[0], __p0[1], u64::from(enabled)];
   // SAFETY: the caller's, by this function's contract.
@@ -4818,7 +4818,7 @@ pub unsafe fn vi_create_ped_inside_vehicle_async(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_ped_component_2_c_value_14(ped: crate::Ped) -> i32 {
+pub unsafe fn get_ped_component_2c_value_14(ped: crate::Ped) -> i32 {
   let __p0 = ped.to_cells();
   let mut __args = [__p0[0], __p0[1]];
   let mut __ret = [0u64; 1];
@@ -5170,11 +5170,13 @@ pub unsafe fn get_total_ped_damage_from_ai(ped: crate::Ped) -> f32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn add_relationship_group(name: i32, group_hash: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [i64::from(name) as u64, group_hash as u64];
+pub unsafe fn add_relationship_group(name: i32, group_hash: &mut u32) -> bool {
+  let mut __p1: [u32; 4] = [*group_hash, 0, 0, 0];
+  let mut __args = [i64::from(name) as u64, __p1.as_mut_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD6A6DBC9C781CF9A, &mut __args, &mut __ret) };
+  *group_hash = __p1[0];
   __ret[0] != 0
 }
 
@@ -5592,7 +5594,7 @@ pub unsafe fn set_accuracy_against_local_player_modifier(ped: crate::Ped, modifi
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn clear_ped_component_2_a_flag_620_by_index(ped: crate::Ped, flag_index: i32) {
+pub unsafe fn clear_ped_component_2a_flag_620_by_index(ped: crate::Ped, flag_index: i32) {
   let __p0 = ped.to_cells();
   let mut __args = [__p0[0], __p0[1], i64::from(flag_index) as u64];
   // SAFETY: the caller's, by this function's contract.
@@ -5930,7 +5932,7 @@ pub unsafe fn force_ped_to_open_parachute(ped: crate::Ped) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_ped_to_player_weapon_damage_modifier_f51_d(ped: crate::Ped) -> f32 {
+pub unsafe fn get_ped_to_player_weapon_damage_modifier_f51d(ped: crate::Ped) -> f32 {
   let __p0 = ped.to_cells();
   let mut __args = [__p0[0], __p0[1]];
   let mut __ret = [0u64; 1];

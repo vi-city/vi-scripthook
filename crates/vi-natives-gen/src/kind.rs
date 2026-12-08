@@ -45,8 +45,16 @@ impl Plain {
 pub enum Param {
   Plain(Plain),
   Text,
-  Pointer { constant: bool },
-  Out { pointee: Pointee, inout: bool },
+  Pointer {
+    constant: bool,
+  },
+  /// A pointer the patches have checked.
+  Out {
+    pointee: Pointee,
+    inout: bool,
+  },
+  /// A pointer whose pointee is only what the catalog declares: nobody has checked what the handler does with it.
+  Declared(Pointee),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,10 +116,24 @@ pub fn param(value: &Value, patch: Option<Patch>) -> Result<Param, KindError> {
     // A patch for a parameter it does not fit is a mistake in the patches, not something to pass over.
     Some(_) => Err(unknown(value)),
     None if is_string && value.has_evidence(UNPACKED_STRING) => Ok(Param::Text),
-    None if is_pointer => Ok(Param::Pointer {
-      constant: value.ty.starts_with("const "),
+    None if is_pointer => Ok(match declared_pointee(&value.ty) {
+      Some(pointee) => Param::Declared(pointee),
+      None => Param::Pointer {
+        constant: value.ty.starts_with("const "),
+      },
     }),
     None => plain(value).map(Param::Plain).ok_or_else(|| unknown(value)),
+  }
+}
+
+fn declared_pointee(ty: &str) -> Option<Pointee> {
+  match ty {
+    "Vector3*" => Some(Pointee::Vector3),
+    "float*" => Some(Pointee::Float),
+    "int*" => Some(Pointee::Int),
+    "Hash*" => Some(Pointee::Hash32),
+    "BOOL*" => Some(Pointee::Bool32),
+    _ => None,
   }
 }
 

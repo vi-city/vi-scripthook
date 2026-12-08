@@ -228,7 +228,7 @@ pub unsafe fn decrement_entity_counter(entity: crate::Entity) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn clear_character_state_flag_1_a0_by_name(character_key: u32) {
+pub unsafe fn clear_character_state_flag_1a0_by_name(character_key: u32) {
   let mut __args = [u64::from(character_key)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x22C463A247D0F0B6, &mut __args, &mut []) };
@@ -368,7 +368,7 @@ pub unsafe fn get_script_named_entity(entity_key: u32) -> Option<crate::Entity> 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_character_state_flag_1_a0_by_name(character_key: u32) {
+pub unsafe fn set_character_state_flag_1a0_by_name(character_key: u32) {
   let mut __args = [u64::from(character_key)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x42C4796C12979D28, &mut __args, &mut []) };
@@ -549,7 +549,7 @@ pub unsafe fn try_get_context_placement_by_keys(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_vehicle_component_byte_3_c00(vehicle: crate::Vehicle, value: i32) {
+pub unsafe fn set_vehicle_component_byte_3c00(vehicle: crate::Vehicle, value: i32) {
   let __p0 = vehicle.to_cells();
   let mut __args = [__p0[0], __p0[1], i64::from(value) as u64];
   // SAFETY: the caller's, by this function's contract.
@@ -1049,7 +1049,7 @@ pub unsafe fn set_entity_discoverable_name(entity: crate::Entity, name_key: i32)
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_ped_task_de_flag_1_c0(ped: crate::Ped, enabled: bool) {
+pub unsafe fn set_ped_task_de_flag_1c0(ped: crate::Ped, enabled: bool) {
   let __p0 = ped.to_cells();
   let mut __args = [__p0[0], __p0[1], u64::from(enabled)];
   // SAFETY: the caller's, by this function's contract.
@@ -1535,7 +1535,7 @@ pub unsafe fn get_runtime_type_key(runtime_type: *mut ::core::ffi::c_void) -> u6
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_anim_scene_flag_21_b_bit_5(scene: i32, enabled: bool) {
+pub unsafe fn set_anim_scene_flag_21b_bit_5(scene: i32, enabled: bool) {
   let mut __args = [i64::from(scene) as u64, u64::from(enabled)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF19471FB56B0CACB, &mut __args, &mut []) };

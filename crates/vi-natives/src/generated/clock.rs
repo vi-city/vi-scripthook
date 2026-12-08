@@ -78,17 +78,26 @@ pub unsafe fn get_clock_minutes() -> i32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_posix_time(
-  month: *mut ::core::ffi::c_void,
-  day: *mut ::core::ffi::c_void,
-  hour: *mut ::core::ffi::c_void,
-  minute: *mut ::core::ffi::c_void,
-  entity4: crate::Entity,
-) {
+pub unsafe fn get_posix_time(month: &mut i32, day: &mut i32, hour: &mut i32, minute: &mut i32, entity4: crate::Entity) {
+  let mut __p0: [i32; 4] = [*month, 0, 0, 0];
+  let mut __p1: [i32; 4] = [*day, 0, 0, 0];
+  let mut __p2: [i32; 4] = [*hour, 0, 0, 0];
+  let mut __p3: [i32; 4] = [*minute, 0, 0, 0];
   let __p4 = entity4.to_cells();
-  let mut __args = [month as u64, day as u64, hour as u64, minute as u64, __p4[0], __p4[1]];
+  let mut __args = [
+    __p0.as_mut_ptr() as u64,
+    __p1.as_mut_ptr() as u64,
+    __p2.as_mut_ptr() as u64,
+    __p3.as_mut_ptr() as u64,
+    __p4[0],
+    __p4[1],
+  ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x587B1BAA6FCC752B, &mut __args, &mut []) };
+  *month = __p0[0];
+  *day = __p1[0];
+  *hour = __p2[0];
+  *minute = __p3[0];
 }
 
 /// `PAUSE_CLOCK` (`0x6D40C881B2E5A6F3`). Catalog confidence: `corroborated`.

@@ -2017,15 +2017,15 @@ pub unsafe fn trigger_train_whistle(train: crate::Vehicle, whistle_sequence: i32
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_vehicle_colours(
-  vehicle: crate::Vehicle,
-  color_primary: *mut ::core::ffi::c_void,
-  color_secondary: *mut ::core::ffi::c_void,
-) {
+pub unsafe fn get_vehicle_colours(vehicle: crate::Vehicle, color_primary: &mut i32, color_secondary: &mut i32) {
   let __p0 = vehicle.to_cells();
-  let mut __args = [__p0[0], __p0[1], color_primary as u64, color_secondary as u64];
+  let mut __p1: [i32; 4] = [*color_primary, 0, 0, 0];
+  let mut __p2: [i32; 4] = [*color_secondary, 0, 0, 0];
+  let mut __args = [__p0[0], __p0[1], __p1.as_mut_ptr() as u64, __p2.as_mut_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9CD285459F2C40F9, &mut __args, &mut []) };
+  *color_primary = __p1[0];
+  *color_secondary = __p2[0];
 }
 
 /// `HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED` (`0xA1E703CED8FE2FE2`). Catalog confidence: `corroborated`.

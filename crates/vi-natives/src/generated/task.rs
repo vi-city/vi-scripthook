@@ -1809,10 +1809,12 @@ pub unsafe fn task_vehicle_drive_wander(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn clear_sequence_task(task_sequence_id: *mut ::core::ffi::c_void) {
-  let mut __args = [task_sequence_id as u64];
+pub unsafe fn clear_sequence_task(task_sequence_id: &mut i32) {
+  let mut __p0: [i32; 4] = [*task_sequence_id, 0, 0, 0];
+  let mut __args = [__p0.as_mut_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x63B77273C7BEBDD1, &mut __args, &mut []) };
+  *task_sequence_id = __p0[0];
 }
 
 /// `CREATE_SCENARIO_POINT_HASH_ATTACHED_TO_ENTITY` (`0x658BF9B286B54EC8`). Catalog confidence: `corroborated`.
@@ -4191,10 +4193,12 @@ pub unsafe fn is_ped_in_writhe(ped: crate::Ped) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn open_sequence_task(task_sequence_id: *mut ::core::ffi::c_void) {
-  let mut __args = [task_sequence_id as u64];
+pub unsafe fn open_sequence_task(task_sequence_id: &mut i32) {
+  let mut __p0: [i32; 4] = [*task_sequence_id, 0, 0, 0];
+  let mut __args = [__p0.as_mut_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD9461ED4177AB5BC, &mut __args, &mut []) };
+  *task_sequence_id = __p0[0];
 }
 
 /// `_GET_SCRIPT_TASK_ACTION_TIME` (`0xDA0746BD58EF23A2`). Catalog confidence: `guide`.
@@ -4819,22 +4823,24 @@ pub unsafe fn task_wander_and_converse_with_ped(ped: crate::Ped, p1: crate::Ped,
 pub unsafe fn waypoint_recording_get_closest_waypoint(
   name: i32,
   coords: crate::Vector3,
-  point: *mut ::core::ffi::c_void,
+  point: &mut i32,
   start_index: i32,
   count: i32,
 ) -> bool {
   let __p1 = coords.to_cells();
+  let mut __p2: [i32; 4] = [*point, 0, 0, 0];
   let mut __args = [
     i64::from(name) as u64,
     __p1[0],
     __p1[1],
-    point as u64,
+    __p2.as_mut_ptr() as u64,
     i64::from(start_index) as u64,
     i64::from(count) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF7E0789049D65D67, &mut __args, &mut __ret) };
+  *point = __p2[0];
   __ret[0] != 0
 }
 
@@ -4976,11 +4982,13 @@ pub unsafe fn task_vehicle_chase(driver: crate::Ped, target_ent: crate::Entity, 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn waypoint_recording_get_num_points(name: i32, points: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [i64::from(name) as u64, points as u64];
+pub unsafe fn waypoint_recording_get_num_points(name: i32, points: &mut i32) -> bool {
+  let mut __p1: [i32; 4] = [*points, 0, 0, 0];
+  let mut __args = [i64::from(name) as u64, __p1.as_mut_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFE5F8DCBACBCACD3, &mut __args, &mut __ret) };
+  *points = __p1[0];
   __ret[0] != 0
 }
 

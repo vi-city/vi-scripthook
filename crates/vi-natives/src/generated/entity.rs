@@ -361,17 +361,24 @@ pub unsafe fn is_entity_upright(entity: crate::Entity, angle: f32) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_entity_quaternion(
-  vec0: crate::Vector3,
-  x: *mut ::core::ffi::c_void,
-  y: *mut ::core::ffi::c_void,
-  z: *mut ::core::ffi::c_void,
-  w: *mut ::core::ffi::c_void,
-) {
+pub unsafe fn get_entity_quaternion(vec0: crate::Vector3, x: &mut f32, y: &mut f32, z: &mut f32, w: &mut f32) {
   let __p0 = vec0.to_cells();
-  let mut __args = [__p0[0], __p0[1], x as u64, y as u64, z as u64, w as u64];
+  let mut __p2: [f32; 4] = [*y, 0.0, 0.0, 0.0];
+  let mut __p3: [f32; 4] = [*z, 0.0, 0.0, 0.0];
+  let mut __p4: [f32; 4] = [*w, 0.0, 0.0, 0.0];
+  let mut __args = [
+    __p0[0],
+    __p0[1],
+    ::core::ptr::from_mut(x) as u64,
+    __p2.as_mut_ptr() as u64,
+    __p3.as_mut_ptr() as u64,
+    __p4.as_mut_ptr() as u64,
+  ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x2EDAE1E0ED4ED0A7, &mut __args, &mut []) };
+  *y = __p2[0];
+  *z = __p3[0];
+  *w = __p4[0];
 }
 
 /// `_SET_ENTITY_CARRYING_FLAG` (`0x30B8EEA2E700CEEF`). Catalog confidence: `guide`.
@@ -2181,7 +2188,7 @@ pub unsafe fn force_entity_ai_and_animation_update(entity: crate::Entity, p1: bo
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn has_any_entity_component_46_flag_in_mask_0_a(entity: crate::Entity) -> bool {
+pub unsafe fn has_any_entity_component_46_flag_in_mask_0a(entity: crate::Entity) -> bool {
   let __p0 = entity.to_cells();
   let mut __args = [__p0[0], __p0[1]];
   let mut __ret = [0u64; 1];

@@ -103,6 +103,28 @@ fn a_patched_pointer_is_a_mutable_reference_written_back_after_the_call() {
 }
 
 #[test]
+fn an_unchecked_pointer_is_a_reference_of_the_declared_type_passed_through_a_temporary() {
+  let params = [
+    ("height", "float*", 1, ""),
+    ("normal", "Vector3*", 1, ""),
+    ("data", "Any*", 1, ""),
+  ];
+  let probe = native("PROBE", &params, ("void", 0));
+  let files = generate(&catalog("WATER", &[("0x0000000000000006", probe)]), None).expect("the catalog is valid");
+  let source = file(&files, "water.rs");
+  assert!(
+    source
+      .contains("pub unsafe fn probe(height: &mut f32, normal: &mut crate::Vector3, data: *mut ::core::ffi::c_void) {")
+  );
+  // Sixteen bytes for the float too: the handler may write a vector there.
+  assert!(source.contains("let mut __p0: [f32; 4] = [*height, 0.0, 0.0, 0.0];"));
+  assert!(source.contains("let mut __p1: [f32; 4] = normal.to_lanes();"));
+  assert!(source.contains("let mut __args = [__p0.as_mut_ptr() as u64, __p1.as_mut_ptr() as u64, data as u64];"));
+  assert!(source.contains("*height = __p0[0];"));
+  assert!(source.contains("*normal = crate::Vector3::from_lanes(__p1);"));
+}
+
+#[test]
 fn a_type_the_generator_does_not_know_stops_the_generation() {
   let odd = native("ODD", &[("matrix", "Matrix", 4, "")], ("void", 0));
   assert_eq!(
@@ -187,8 +209,16 @@ fn widths_and_strings_follow_the_catalogs_evidence() {
   assert_eq!(kind::param(&passed_on, None), Ok(Param::Pointer { constant: true }));
   assert_eq!(kind::param(&passed_on, Some(Patch::Text)), Ok(Param::Text));
   assert_eq!(
-    kind::param(&value("float*", 1, ""), None),
+    kind::param(&value("Any*", 1, ""), None),
     Ok(Param::Pointer { constant: false })
+  );
+  assert_eq!(
+    kind::param(&value("float*", 1, ""), None),
+    Ok(Param::Declared(Pointee::Float))
+  );
+  assert_eq!(
+    kind::param(&value("Vector3*", 1, "wrapper:i64"), None),
+    Ok(Param::Declared(Pointee::Vector3))
   );
 
   let out = Patch::Out {
@@ -213,6 +243,10 @@ fn names_are_rust_identifiers() {
     "get_ped_in_transport_seat"
   );
   assert_eq!(names::function("VI_CREATE_PED_ASYNC_V2"), "vi_create_ped_async_v2");
+  assert_eq!(
+    names::function("GET_GROUND_Z_FOR_3D_COORD"),
+    "get_ground_z_for_3d_coord"
+  );
   assert_eq!(names::module("_UNNAMED"), "unnamed");
   assert_eq!(names::module("PED"), "ped");
   assert_eq!(

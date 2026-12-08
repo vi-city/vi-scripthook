@@ -12,6 +12,7 @@ const GET_CLOCK_HOURS: u64 = 0x3D4E_6E66_37D3_0DF7;
 const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
 const GET_HASH_KEY: u64 = 0x36D4_0BF6_D8EA_1B16;
 const GET_MODEL_DIMENSIONS: u64 = 0x2FAB_5818_2347_222A;
+const GET_POSIX_TIME: u64 = 0x587B_1BAA_6FCC_752B;
 
 thread_local! {
   static RESULT: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
@@ -40,6 +41,12 @@ unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
       GET_MODEL_DIMENSIONS => {
         *(args[1] as *mut [f32; 4]) = [1.0, 2.0, 3.0, 99.0];
         *(args[2] as *mut [f32; 4]) = [4.0, 5.0, 6.0, 99.0];
+      }
+      GET_POSIX_TIME => {
+        // A whole vector through the first pointer, as a handler mislabelled in the catalog would write.
+        *(args[0] as *mut [i32; 4]) = [7, 111, 222, 333];
+        *(args[1] as *mut i32) = 8;
+        *(args[2] as *mut i32) += 1;
       }
       _ => {}
     }
@@ -103,4 +110,14 @@ fn values_a_command_writes_through_pointers_come_back() {
   assert_eq!(minimum, Vector3 { x: 1.0, y: 2.0, z: 3.0 });
   assert_eq!(maximum, Vector3 { x: 4.0, y: 5.0, z: 6.0 });
   assert_eq!(calls()[0].1[0], 0x1234);
+}
+
+#[test]
+fn an_unchecked_pointer_is_read_and_written_through_room_for_a_vector() {
+  answering(&[]);
+  let entity = Entity::from_cells([1, 2]).expect("not the null reference");
+  let (mut month, mut day, mut hour, mut minute) = (0, 0, 10, 40);
+  // SAFETY: the invoker is the stand-in above.
+  unsafe { clock::get_posix_time(&mut month, &mut day, &mut hour, &mut minute, entity) };
+  assert_eq!((month, day, hour, minute), (7, 8, 11, 40));
 }

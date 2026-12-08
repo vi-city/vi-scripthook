@@ -226,12 +226,14 @@ pub unsafe fn is_weapon_melee_weapon(weapon_hash: u32) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_current_ped_vehicle_weapon(ped: crate::Ped, weapon_hash: *mut ::core::ffi::c_void) -> bool {
+pub unsafe fn get_current_ped_vehicle_weapon(ped: crate::Ped, weapon_hash: &mut u32) -> bool {
   let __p0 = ped.to_cells();
-  let mut __args = [__p0[0], __p0[1], weapon_hash as u64];
+  let mut __p1: [u32; 4] = [*weapon_hash, 0, 0, 0];
+  let mut __args = [__p0[0], __p0[1], __p1.as_mut_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x32C7CD23EFE8A7D4, &mut __args, &mut __ret) };
+  *weapon_hash = __p1[0];
   __ret[0] != 0
 }
 
@@ -340,21 +342,23 @@ pub unsafe fn set_current_ped_vehicle_weapon(ped: crate::Ped, weapon_hash: u32) 
 #[inline]
 pub unsafe fn get_current_ped_weapon(
   ped: crate::Ped,
-  weapon_hash: *mut ::core::ffi::c_void,
+  weapon_hash: &mut u32,
   slot_index: i32,
   do_dead_check: bool,
 ) -> bool {
   let __p0 = ped.to_cells();
+  let mut __p1: [u32; 4] = [*weapon_hash, 0, 0, 0];
   let mut __args = [
     __p0[0],
     __p0[1],
-    weapon_hash as u64,
+    __p1.as_mut_ptr() as u64,
     i64::from(slot_index) as u64,
     u64::from(do_dead_check),
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x465FE2ABC5781BB4, &mut __args, &mut __ret) };
+  *weapon_hash = __p1[0];
   __ret[0] != 0
 }
 
@@ -574,14 +578,16 @@ pub unsafe fn get_best_ped_weapon(ped: crate::Ped, p1: bool, p2: bool) -> u32 {
 #[inline]
 pub unsafe fn get_ammo_in_clip_by_inventory_uid(
   ped: crate::Ped,
-  ammo: *mut ::core::ffi::c_void,
+  ammo: &mut i32,
   inventory_uid: *mut ::core::ffi::c_void,
 ) -> bool {
   let __p0 = ped.to_cells();
-  let mut __args = [__p0[0], __p0[1], ammo as u64, inventory_uid as u64];
+  let mut __p1: [i32; 4] = [*ammo, 0, 0, 0];
+  let mut __args = [__p0[0], __p0[1], __p1.as_mut_ptr() as u64, inventory_uid as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x767F0AE99870FF7A, &mut __args, &mut __ret) };
+  *ammo = __p1[0];
   __ret[0] != 0
 }
 
@@ -645,12 +651,14 @@ pub unsafe fn is_weapon_rifle(weapon_hash: u32) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_max_ammo(ped: crate::Ped, ammo: *mut ::core::ffi::c_void, weapon_hash: u32) -> bool {
+pub unsafe fn get_max_ammo(ped: crate::Ped, ammo: &mut i32, weapon_hash: u32) -> bool {
   let __p0 = ped.to_cells();
-  let mut __args = [__p0[0], __p0[1], ammo as u64, u64::from(weapon_hash)];
+  let mut __p1: [i32; 4] = [*ammo, 0, 0, 0];
+  let mut __args = [__p0[0], __p0[1], __p1.as_mut_ptr() as u64, u64::from(weapon_hash)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x85DF36CC23E9EDD3, &mut __args, &mut __ret) };
+  *ammo = __p1[0];
   __ret[0] != 0
 }
 

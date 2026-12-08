@@ -181,13 +181,15 @@ pub unsafe fn inventory_get_children_in_slot_count(
 #[inline]
 pub unsafe fn inventory_get_inventory_item_compatible_slots(
   item: u32,
-  out_slot_ids: *mut ::core::ffi::c_void,
+  out_slot_ids: &mut i32,
   max_results: i32,
 ) -> bool {
-  let mut __args = [u64::from(item), out_slot_ids as u64, i64::from(max_results) as u64];
+  let mut __p1: [i32; 4] = [*out_slot_ids, 0, 0, 0];
+  let mut __args = [u64::from(item), __p1.as_mut_ptr() as u64, i64::from(max_results) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x6F84BBD7653AC349, &mut __args, &mut __ret) };
+  *out_slot_ids = __p1[0];
   __ret[0] != 0
 }
 
@@ -266,12 +268,14 @@ pub unsafe fn get_default_item_slot_info(i0: i32, item: u32, p1: u32) -> u32 {
 pub unsafe fn inventory_create_item_collection_with_filter(
   inventory_id: i32,
   filter: *mut ::core::ffi::c_void,
-  num_in_collection: *mut ::core::ffi::c_void,
+  num_in_collection: &mut i32,
 ) -> i32 {
-  let mut __args = [i64::from(inventory_id) as u64, filter as u64, num_in_collection as u64];
+  let mut __p2: [i32; 4] = [*num_in_collection, 0, 0, 0];
+  let mut __args = [i64::from(inventory_id) as u64, filter as u64, __p2.as_mut_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC1A5C0029BF076F3, &mut __args, &mut __ret) };
+  *num_in_collection = __p2[0];
   __ret[0] as i32
 }
 
