@@ -2,6 +2,7 @@
 
 mod bridge;
 mod console;
+mod eval;
 mod marshal;
 mod timers;
 
@@ -74,6 +75,7 @@ impl Engine {
       .with(|ctx| {
         console::install(&ctx)?;
         timers::install(&ctx)?;
+        eval::install(&ctx)?;
         bridge::install(&ctx)
       })
       .map_err(start)?;
@@ -105,23 +107,39 @@ impl Engine {
     })
   }
 
-  /// Runs every `.js` file of `dir`, in name order. Returns how many loaded; the others are logged.
-  pub fn run_dir(&self, dir: &Path, now: Instant) -> io::Result<usize> {
+  /// Runs every `.js` file of `dir`, in name order. Returns the names of those that loaded; the others are logged.
+  pub fn run_dir(&self, dir: &Path, now: Instant) -> io::Result<Vec<String>> {
     let mut scripts: Vec<_> = fs::read_dir(dir)?.collect::<io::Result<Vec<_>>>()?;
     scripts.retain(|entry| entry.path().extension().is_some_and(|extension| extension == "js"));
     scripts.sort_by_key(fs::DirEntry::file_name);
-    let mut loaded = 0;
+    let mut loaded = Vec::new();
     for script in scripts {
       let name = script.file_name().to_string_lossy().into_owned();
       match self.run(&name, &fs::read_to_string(script.path())?, now) {
         Ok(()) => {
           info!(script = %name, "script loaded");
-          loaded += 1;
+          loaded.push(name);
         }
         Err(error) => error!(script = %name, %error, "script not loaded"),
       }
     }
     Ok(loaded)
+  }
+
+  /// Starts `source` beside the scripts and runs it to its first `await`: the body of an async function, or a single
+  /// expression. Returns the number to ask for its result by.
+  pub fn eval(&self, source: &str, now: Instant) -> Result<u32, ScriptError> {
+    self.enter(now, false, |ctx| {
+      let id = eval::start(ctx, source).map_err(ScriptError)?;
+      drain(ctx);
+      Ok(id)
+    })
+  }
+
+  /// What the code started under `id` came to: its value as text, or what it threw. `None` while it is running, and
+  /// once the result has been taken.
+  pub fn eval_result(&self, id: u32) -> Option<Result<String, String>> {
+    self.context.with(|ctx| eval::result(&ctx, id))
   }
 
   /// Gives the scripts their turn: resolves the waits that are due at `now`, and runs what that wakes.

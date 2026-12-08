@@ -105,7 +105,8 @@ in a frame. The scripthook keeps the engine behind the lock of its tick.
 
 | Module    | What it holds                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------- |
-| `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)` and `tick(now)`.              |
+| `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)`, `tick(now)`, and `eval(source, now)` with `eval_result(id)`. |
+| `eval`    | Code run on request, written in JavaScript: started beside the scripts, its value kept as text until asked for. |
 | `console` | `console`, on `tracing` with the target `script`.                                                    |
 | `timers`  | `wait`, written in JavaScript: the waits are kept on the scripts' side, and told the time each tick. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
@@ -131,6 +132,11 @@ script that is waiting cannot be taken out of an engine that goes on.
 
 **The time budget** is QuickJS's interrupt handler: it stops the running script once the tick has used its budget.
 The failure ends that tick's run of ready work; what is left runs in the next tick, with a budget of its own.
+
+**Code on request** (`eval`) is the body of an async function, or a single expression whose value is the result. It
+is started beside the scripts and shares their `globalThis`, `natives`, `wait` and `console`. `eval` runs it to its
+first `await` and returns a number; `eval_result` gives what it came to, once: its value as JSON text (a bigint as
+`"123n"`), or what it threw.
 
 ## Tests
 

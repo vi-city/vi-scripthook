@@ -205,7 +205,7 @@ fn load_scripts(engine: &Engine, dir: &Path) {
     return;
   }
   match engine.run_dir(dir, Instant::now()) {
-    Ok(loaded) => info!(loaded, dir = %dir.display(), "scripts started"),
+    Ok(loaded) => info!(loaded = loaded.len(), dir = %dir.display(), "scripts started"),
     Err(error) => warn!(%error, dir = %dir.display(), "the scripts folder could not be read"),
   }
 }

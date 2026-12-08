@@ -296,3 +296,45 @@ fn an_engine_goes_on_from_another_thread() {
   engine.tick(start + Duration::from_millis(3));
   assert_eq!(shown(), [[3, 0, 0, 0]]);
 }
+
+#[test]
+fn code_run_on_request_gives_its_value_or_what_it_threw() {
+  let engine = engine(&[(GET_CLOCK_HOURS, &[14])]);
+  let start = Instant::now();
+  let run = |source: &str| {
+    let id = engine.eval(source, start).expect("the code compiles");
+    engine.eval_result(id).expect("it finished at once")
+  };
+  // An expression, statements with a return, and values JSON has no word for.
+  assert_eq!(run("natives.clock.getClockHours() + 1"), Ok("15".to_owned()));
+  assert_eq!(
+    run("const hours = natives.clock.getClockHours(); return { hours };"),
+    Ok(
+      "{
+  \"hours\": 14
+}"
+      .to_owned()
+    )
+  );
+  assert_eq!(run("0x10n"), Ok("\"16n\"".to_owned()));
+  assert_eq!(run("let nothing;"), Ok("undefined".to_owned()));
+  let thrown = run("null.missing").expect_err("it throws");
+  assert!(thrown.contains("TypeError"), "{thrown}");
+  assert!(engine.eval("let = ;", start).is_err());
+}
+
+#[test]
+fn code_run_on_request_can_wait_and_shares_the_scripts_globals() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  engine
+    .run("script.js", "globalThis.counter = 41;", start)
+    .expect("the script loads");
+  let id = engine
+    .eval("await wait(100); return ++counter;", start)
+    .expect("the code compiles");
+  assert_eq!(engine.eval_result(id), None);
+  engine.tick(start + Duration::from_millis(150));
+  assert_eq!(engine.eval_result(id), Some(Ok("42".to_owned())));
+  assert_eq!(engine.eval_result(id), None, "a result is taken once");
+}
