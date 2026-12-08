@@ -16,7 +16,7 @@ use interprocess::{
 };
 use tracing::debug;
 
-use crate::message::{Answer, Evaluation, Output, Request, Status};
+use crate::message::{Answer, Costs, Evaluation, Output, Request, Run, Status};
 
 /// The pipe the scripthook serves in the game's process.
 pub const PIPE: &str = r"\\.\pipe\vi-scripthook";
@@ -126,11 +126,13 @@ impl Client {
     }
   }
 
-  /// Runs `source` in the game and waits up to `timeout` for it to finish.
-  pub fn eval(&self, source: &str, timeout: Duration) -> Result<Evaluation, LinkError> {
+  /// Runs `source` in the game and waits up to `timeout` for it to finish. `name` is what the run is called while it
+  /// lasts, where the costs are told.
+  pub fn eval(&self, source: &str, name: Option<&str>, timeout: Duration) -> Result<Evaluation, LinkError> {
     let request = Request::Eval {
       source: source.to_owned(),
       timeout_ms: u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
+      name: name.map(str::to_owned),
     };
     match self.request(&request)? {
       Answer::Eval(evaluation) => Ok(evaluation),
@@ -166,6 +168,36 @@ impl Client {
   pub fn output(&self, after: u64) -> Result<Output, LinkError> {
     match self.request(&Request::Output { after })? {
       Answer::Output(output) => Ok(output),
+      other => Err(unexpected(other)),
+    }
+  }
+
+  /// What the scripts cost since the tick `after` of the measuring `series`; zeros for all there is. `detail` names
+  /// the script whose commands and memory are told too.
+  pub fn costs(&self, series: u64, after: u64, detail: Option<&str>) -> Result<Costs, LinkError> {
+    let request = Request::Costs {
+      series,
+      after,
+      detail: detail.map(str::to_owned),
+    };
+    match self.request(&request)? {
+      Answer::Costs(costs) => Ok(costs),
+      other => Err(unexpected(other)),
+    }
+  }
+
+  /// Stops the code run on request under the number `run`. Whether there was such a run, not over yet.
+  pub fn stop(&self, run: u32) -> Result<bool, LinkError> {
+    match self.request(&Request::Stop { run })? {
+      Answer::Stop { stopped } => Ok(stopped),
+      other => Err(unexpected(other)),
+    }
+  }
+
+  /// The code run on request that is not over.
+  pub fn runs(&self) -> Result<Vec<Run>, LinkError> {
+    match self.request(&Request::Runs)? {
+      Answer::Runs { runs } => Ok(runs),
       other => Err(unexpected(other)),
     }
   }

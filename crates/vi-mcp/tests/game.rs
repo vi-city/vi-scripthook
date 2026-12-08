@@ -93,7 +93,7 @@ fn a_run_gives_the_value_with_what_was_logged_meanwhile() {
     let mut log = log.lock().expect("no holder panics");
     match request {
       Request::Output { after } => output(&log, after),
-      Request::Eval { source, timeout_ms } => {
+      Request::Eval { source, timeout_ms, .. } => {
         let number = log.len() as u64 + 1;
         log.push(line(number, &format!("ran for at most {timeout_ms} ms")));
         match source.as_str() {

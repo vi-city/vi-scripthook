@@ -88,7 +88,7 @@ impl Game {
 
   pub fn run(&self, source: &str, timeout: Duration) -> Run {
     let started = Instant::now();
-    let (outcome, text, line) = match self.client.eval(source, timeout) {
+    let (outcome, text, line) = match self.client.eval(source, None, timeout) {
       Ok(Evaluation::Returned { value }) => (Outcome::Returned, value, None),
       Ok(Evaluation::Threw { error }) => {
         let (text, line) = in_the_codes_own_lines(&error);

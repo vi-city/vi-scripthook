@@ -155,7 +155,7 @@ fn check_link(build: Option<&str>) -> Result<(), String> {
   {
     return Err("the log over the link does not have the lines of the log file".to_owned());
   }
-  match client.eval("1", Duration::from_secs(1)) {
+  match client.eval("1", None, Duration::from_secs(1)) {
     Err(LinkError::NotTicking) => {}
     other => return Err(format!("code run with no tick was answered {other:?}")),
   }

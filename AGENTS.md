@@ -49,9 +49,10 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   notation (`declare`), and measures what each script costs while that is asked for (`meter`). It knows nothing of
   Windows or the process, and its tests run scripts against a stand-in for the game.
 - `crates/vi-link` (`vi-link`): the link between the scripthook in the game and the programs that drive it — the
-  requests and answers (`message`: status, eval, reload, output) and the named pipe `\\.\pipe\vi-scripthook` they
-  cross as one line of JSON each way per connection (`pipe`: `Server`, `Client`). The pipe is open to its owner's
-  programs on this machine only. Windows only. No game, no engine: its tests run a real pipe inside the test process.
+  requests and answers (`message`: status, eval, runs, stop, reload, output, costs) and the named pipe
+  `\\.\pipe\vi-scripthook` they cross as one line of JSON each way per connection (`pipe`: `Server`, `Client`). The
+  pipe is open to its owner's programs on this machine only. Windows only. No game, no engine: its tests run a real
+  pipe inside the test process.
 - `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's
   image among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
   (`handlers`), hooks the VM's dispatch of commands with MinHook (`PLAYER_PED_ID`'s handler where it is not found)

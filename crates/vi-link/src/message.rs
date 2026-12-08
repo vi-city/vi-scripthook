@@ -9,7 +9,17 @@ pub enum Request {
     source: String,
     /// How long to wait for the code to finish, once the game has started it.
     timeout_ms: u64,
+    /// What to call the run where the runs that last are told: a snippet's file, as a rule.
+    #[serde(default)]
+    name: Option<String>,
   },
+  /// Stops the code run on request under the number `run`, as the costs tell it: its timers go, and nothing of it
+  /// runs again.
+  Stop {
+    run: u32,
+  },
+  /// The code run on request that is not over: its code has not finished, or a timer of it is still to come.
+  Runs,
   /// Stops every script and loads the scripts folder again.
   Reload,
   /// Loads the script `name` again from its files, or for the first time; the others go on. Answered as `Reload`.
@@ -24,6 +34,14 @@ pub enum Request {
   Output {
     after: u64,
   },
+  /// What the scripts cost. Asking starts the measuring, which stops a few seconds after it is last asked for. Of
+  /// the measuring `series`, only what came after the tick `after` is told again; zeros ask for all there is.
+  Costs {
+    series: u64,
+    after: u64,
+    /// The script whose commands and memory are told too.
+    detail: Option<String>,
+  },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +54,14 @@ pub enum Answer {
     scripts: Vec<String>,
   },
   Output(Output),
+  Costs(Costs),
+  Stop {
+    /// Whether there was such a run, not over yet.
+    stopped: bool,
+  },
+  Runs {
+    runs: Vec<Run>,
+  },
   /// The game is not running scripts now (loading, paused), so the request was not started.
   NotTicking,
   /// The request cannot be done, and why.
@@ -77,7 +103,7 @@ pub enum Evaluation {
   },
   /// Not finished in the time asked for. It goes on in the game, and its result goes to the log.
   Running,
-  /// A reload stopped it before it finished.
+  /// A reload, or whoever asked for it to stop, ended it before it finished.
   Stopped,
 }
 
@@ -99,6 +125,69 @@ pub struct LogLine {
   /// Who logged it: `script` for what scripts print, a module of the scripthook otherwise.
   pub source: String,
   pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Costs {
+  /// Which measuring these are of: another number means it began again, and its ticks are counted from one again.
+  pub series: u64,
+  /// How long a script may run in one tick before it is stopped.
+  pub budget_ms: u64,
+  /// The number of the first tick of `frames`.
+  pub first_tick: u64,
+  /// For each tick, the microseconds since the tick before it.
+  pub frames: Vec<u32>,
+  /// For each tick, the microseconds of every turn in it: those of the scripts and the runs told below, and of
+  /// those that are gone.
+  pub totals: Vec<u32>,
+  pub scripts: Vec<ScriptCost>,
+  /// The code run on request that is not over, each run apart.
+  pub runs: Vec<ScriptCost>,
+}
+
+/// Code run on request that is not over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Run {
+  /// The number it is stopped by.
+  pub id: u32,
+  /// What whoever started it called it.
+  pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScriptCost {
+  /// A script's name, or `<run 12>` for code run on request: what `detail` asks about it by.
+  pub name: String,
+  pub run: Option<Run>,
+  /// The number of the first tick of `turns`.
+  pub first_tick: u64,
+  /// For each tick, the microseconds the script's turn took.
+  pub turns: Vec<u32>,
+  /// The commands it has called since the measuring began, and the microseconds spent in them.
+  pub commands: u64,
+  pub command_micros: u64,
+  /// The same for each command, the costliest first. Only for the script asked about.
+  pub by_command: Vec<CommandCost>,
+  pub timers: Timers,
+  /// The bytes its engine holds. Only for the script asked about.
+  pub memory: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommandCost {
+  /// As a script calls it: `getEntityCoords`.
+  pub name: String,
+  pub calls: u64,
+  pub micros: u64,
+}
+
+/// What a script is waiting for, by what it asked with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Timers {
+  pub waits: u32,
+  pub timeouts: u32,
+  pub intervals: u32,
+  pub ticks: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,4 +1,4 @@
-use std::{fs, time::Duration};
+use std::{fs, path::Path, time::Duration};
 
 use vi_link::{Client, Evaluation, Level, LogLine, PIPE};
 
@@ -24,11 +24,14 @@ pub fn status(_options: &Options<'_>) -> Result<(), String> {
 }
 
 pub fn run(options: &Options<'_>) -> Result<(), String> {
-  let source = match (options.value("--eval"), options.unnamed()) {
+  let file = options.unnamed();
+  let source = match (options.value("--eval"), file) {
     (Some(code), _) => code.to_owned(),
     (None, Some(file)) => fs::read_to_string(file).map_err(|error| format!("{file}: {error}"))?,
     (None, None) => return Err("run: give a script file, or --eval \"<code>\"".to_owned()),
   };
+  // What the run is called while it lasts: the file's name.
+  let name = file.and_then(|file| Path::new(file).file_name()?.to_str());
   let timeout_ms = match options.value("--timeout") {
     Some(text) => text
       .parse()
@@ -36,7 +39,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     None => DEFAULT_TIMEOUT_MS,
   };
   let evaluation = client()
-    .eval(&source, Duration::from_millis(timeout_ms))
+    .eval(&source, name, Duration::from_millis(timeout_ms))
     .map_err(|error| error.to_string())?;
   match evaluation {
     Evaluation::Returned { value } => {
@@ -48,7 +51,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     Evaluation::Running => Err(format!(
       "still running after {timeout_ms} ms: it goes on in the game, and its result goes to the log"
     )),
-    Evaluation::Stopped => Err("a reload stopped it before it finished".to_owned()),
+    Evaluation::Stopped => Err("it was stopped before it finished".to_owned()),
   }
 }
 

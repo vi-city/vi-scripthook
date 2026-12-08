@@ -57,7 +57,7 @@ impl Game {
     let mark = self.client.output(u64::MAX).map_err(sentence)?.last;
     let evaluation = self
       .client
-      .eval(source, Duration::from_millis(timeout_ms))
+      .eval(source, None, Duration::from_millis(timeout_ms))
       .map_err(sentence)?;
     let logged = match self.client.output(mark) {
       Ok(output) if output.lines.is_empty() => "\n\nNothing was logged while it ran.".to_owned(),
@@ -73,7 +73,7 @@ impl Game {
          (`read_log`). Code that is waiting cannot be stopped short of `reload_scripts`.{logged}"
       )),
       Evaluation::Stopped => Err(format!(
-        "A reload of the scripts stopped it before it finished.{logged}"
+        "It was stopped before it finished: by a reload of the scripts, or from the desktop app.{logged}"
       )),
     }
   }

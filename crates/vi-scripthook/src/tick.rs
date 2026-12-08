@@ -35,7 +35,7 @@ use vi_process::input;
 
 use crate::{
   handlers::{self, RegisterError},
-  link::{Inbox, Reply, Work},
+  link::{self, Inbox, Reply, Work},
 };
 
 const TICK_COMMAND: &str = "PLAYER_PED_ID";
@@ -284,9 +284,18 @@ impl State {
             None => no_engine(),
           });
         }
-        Work::Eval(source) => self.start_eval(&source, reply),
+        Work::Eval { source, name } => self.start_eval(&source, name.as_deref(), reply),
+        Work::Stop(run) => self.stop_run(run, reply),
+        Work::Runs => reply.send(match &self.engine {
+          Some(engine) => link::runs(engine.runs()),
+          None => no_engine(),
+        }),
         Work::ReloadScript(name) => self.change_script(&name, true, reply),
         Work::Unload(name) => self.change_script(&name, false, reply),
+        Work::Costs { series, after, detail } => reply.send(match &self.engine {
+          Some(engine) => link::costs(engine.costs(series, after, detail.as_deref(), Instant::now())),
+          None => no_engine(),
+        }),
       }
     }
   }
@@ -311,12 +320,27 @@ impl State {
     reply.send(Answer::Reload { scripts });
   }
 
-  fn start_eval(&mut self, source: &str, reply: Reply) {
+  /// Stops the code run on request under the number `run`, and tells who still waits for what it comes to.
+  fn stop_run(&mut self, run: u32, reply: Reply) {
     let Some(engine) = &self.engine else {
       reply.send(no_engine());
       return;
     };
-    match engine.eval(source, None, Instant::now()) {
+    let stopped = engine.stop_run(run);
+    if let Some(at) = self.evals.iter().position(|(id, _)| *id == run) {
+      let (_, waiting) = self.evals.swap_remove(at);
+      waiting.send(Answer::Eval(Evaluation::Stopped));
+    }
+    info!(run, stopped, "stopping code run on request, asked over the link");
+    reply.send(Answer::Stop { stopped });
+  }
+
+  fn start_eval(&mut self, source: &str, name: Option<&str>, reply: Reply) {
+    let Some(engine) = &self.engine else {
+      reply.send(no_engine());
+      return;
+    };
+    match engine.eval(source, name, Instant::now()) {
       Ok(id) => self.evals.push((id, reply)),
       Err(error) => reply.send(Answer::Eval(Evaluation::Rejected {
         reason: error.to_string(),
