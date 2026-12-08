@@ -18,8 +18,13 @@ const STATE_EVERY_MS = 1000;
 const LOG_EVERY_MS = 250;
 const PIPE = "\\\\.\\pipe\\vi-scripthook";
 
-/** What the editor and the pending saves know a file by. A file's name has no `/` in it. */
+/** What the editor and the pending saves know a file by: its path from `mods`. */
 const key = (file: FileRef) => `${file.place}/${file.name}`;
+/** Where a tab's file is: `scripts\racing\` before `main.js`. */
+const where = (file: FileRef) => {
+  const folders = file.name.slice(0, file.name.lastIndexOf("/") + 1).replace(/\//g, "\\");
+  return (file.place === "scripts" ? "scripts\\" : "") + folders;
+};
 const same = (one: FileRef | null, other: FileRef | null) =>
   one !== null && other !== null && one.place === other.place && one.name === other.name;
 
@@ -59,6 +64,13 @@ async function start(): Promise<void> {
     changed: (fileKey, text) => {
       const file = open.find((candidate) => key(candidate) === fileKey);
       if (file) saveSoon(file, text);
+    },
+    navigate: (fileKey, at) => {
+      // A key is the place, then the file's path in it.
+      const slash = fileKey.indexOf("/");
+      const place = fileKey.slice(0, slash);
+      if (place !== "snippets" && place !== "scripts") return;
+      void openFile({ place, name: fileKey.slice(slash + 1) }).then(() => editor.reveal(at));
     },
     moved: (next) => {
       position = next;
@@ -128,6 +140,21 @@ async function start(): Promise<void> {
       });
     }
     render();
+    await knowScripts();
+  }
+
+  /** Every script's files, given to the checker, so that what one imports from another is checked and completed. */
+  async function knowScripts(): Promise<void> {
+    const names = folders.scripts?.names ?? [];
+    const known = new Set([...names.map((name) => key({ place: "scripts", name })), ...open.map(key)]);
+    editor.keepOnly(known);
+    for (const name of names) {
+      const file: FileRef = { place: "scripts", name };
+      // Not read again if open: what is typed there is newer than the file.
+      if (open.some((candidate) => same(candidate, file)) || editor.knows(key(file))) continue;
+      const text = await app.read("scripts", name).catch(() => null);
+      if (text !== null) editor.know(key(file), text);
+    }
   }
   async function openFile(file: FileRef): Promise<void> {
     if (!open.some((candidate) => same(candidate, file))) {
@@ -307,7 +334,7 @@ async function start(): Promise<void> {
             onclick: () => void openFile(file),
           },
           icon("file"),
-          h("span", {}, file.place === "scripts" && h("span", { class: "where" }, "scripts\\"), file.name),
+          h("span", {}, h("span", { class: "where" }, where(file)), file.name.slice(file.name.lastIndexOf("/") + 1)),
           close,
         );
       }),

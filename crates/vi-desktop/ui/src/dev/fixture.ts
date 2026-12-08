@@ -70,10 +70,19 @@ const scripts = new Map<string, string>([
   ["broken.js", "return 1; // a script is a module: this does not load\n"],
   ["position.js", "while (true) {\n  console.log('position', natives.getEntityCoords(natives.playerPedId(), true));\n  await wait(1000);\n}\n"],
   ["selftest.js", "console.log('selftest: 25 passed, 0 failed');\n"],
+  ["racing/main.js", 'import { laps } from "./track/layout.js";\n\nexport function lap(n) {\n  return n % laps;\n}\n'],
+  ["racing/track/layout.js", "export const laps = 3;\n"],
+  ["hud/main.js", 'import { lap } from "script:racing";\n\nconsole.log(`lap ${lap(4)}`);\n'],
+  ["notes/todo.js", "// Not a script: this folder has no main.js.\n"],
 ]);
 const files: Record<Place, Map<string, string>> = { snippets, scripts };
-/** As the game would: every script but one that does not parse. */
-const loaded = () => [...scripts.keys()].filter((name) => name !== "broken.js").sort();
+/** As the game would: the files at the top and the folders with a main.js, but for one that does not parse. */
+const loaded = () =>
+  [...scripts.keys()]
+    .filter((name) => !name.includes("/") || name.endsWith("/main.js"))
+    .map((name) => name.replace(/\/main\.js$/, ""))
+    .filter((name) => name !== "broken.js")
+    .sort();
 
 export const fixture: Backend = {
   async gameState(): Promise<GameState> {

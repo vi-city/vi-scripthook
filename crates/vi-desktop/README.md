@@ -41,11 +41,16 @@ so in the status bar; `?game=off` shows it without the game and `?run=threw` mak
 
   The app learns where both are from the scripthook the first time it sees the game, and remembers them
   (`%APPDATA%\city.vi.scripthook.desktop\settings.json`), so both can be edited without the game from then on.
-  A folder's + makes a file; a row's pencil and bin rename and delete it. A file is saved as it is typed.
+  Folders show as a tree, at any depth. In `scripts`, a folder with a `main.js` is a script of several files
+  and has the dot; one without is not a script. A folder's + makes a file in it, and a `/` in the name makes
+  folders (`ui/hud.js`); a row's pencil renames or moves a file, its bin deletes it, and a folder left empty
+  goes. A file is saved as it is typed. The editor knows every script's files, so what one imports from another
+  (`./track/layout.js`, `script:racing`) is completed and checked.
 - **Run** (Ctrl+Enter) runs the open snippet in the game, or what is selected of it. With a script open, the same
   button and keys are **Reload scripts**: everything typed is saved, and the game loads the folder again. A
-  snippet is the body of an async function, or one expression: it may `await` and `return`, and shares
-  `globalThis` with the loaded scripts (`crates/vi-js/README.md`). It is given ten seconds; one that takes longer
+  snippet is the body of an async function, or one expression: it may `await` and `return`. It runs apart from
+  the loaded scripts, and calls what one exports with `(await import("script:racing")).getLap()`
+  (`crates/vi-js/README.md`). It is given ten seconds; one that takes longer
   goes on in the game and its result is written to the log.
 - **Result** shows the value as the engine prints it, or the error. An error's place is given in the snippet's own
   lines, the line is marked in the editor, and the line in the result leads to it.

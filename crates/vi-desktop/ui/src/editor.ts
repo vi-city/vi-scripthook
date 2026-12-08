@@ -25,17 +25,26 @@ export interface Editor {
   show(name: string | null, text?: string): void;
   close(name: string): void;
   rename(from: string, to: string): void;
+  knows(name: string): boolean;
+  /** Makes `name` known to the checker without showing it, for the files that import it. */
+  know(name: string, text: string): void;
+  /** Forgets the files not shown that are not among `names` any more. */
+  keepOnly(names: Set<string>): void;
   /** Puts `text` in place of what the open file `name` shows: the file has changed on disk. */
   replace(name: string, text: string): void;
   /** The selection and the line it starts on, or the whole text from line one. */
   code(): { source: string; firstLine: number } | null;
   markError(line: number | null): void;
+  /** Puts the cursor at `at` in the file shown, or selects it, and scrolls to it. */
+  reveal(at: monaco.IRange | monaco.IPosition | undefined): void;
   revealLine(line: number): void;
   focus(): void;
 }
 
 export interface EditorEvents {
   changed(name: string, text: string): void;
+  /** Go to a place in another file, from a definition or a usage: the file is to be shown, then `reveal`ed. */
+  navigate(name: string, at: monaco.IRange | monaco.IPosition | undefined): void;
   moved(position: Position): void;
   run(): void;
 }
@@ -82,7 +91,14 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
     checkJs: true,
     // No DOM: a script has `console` and `wait`, declared with the commands.
     lib: ["es2020"],
+    // `script:racing` is the script `racing`: its `main.js`, or a file of that name.
+    module: monaco.typescript.ModuleKind.ESNext,
+    moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
+    baseUrl: "file:///",
+    paths: { "script:*": ["scripts/*/main.js", "scripts/*.js"] },
   });
+  // Every file to the checker, not the shown one alone: what a file imports is checked against the others.
+  javascript.setEagerModelSync(true);
   javascript.setDiagnosticsOptions({ diagnosticCodesToIgnore: NOT_MISTAKES_IN_A_SNIPPET });
   javascript.addExtraLib(declarations, "file:///vi-scripthook.d.ts");
 
@@ -162,7 +178,8 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
   let shown: string | null = null;
   const errorMark = editor.createDecorationsCollection();
 
-  const uri = (name: string) => monaco.Uri.parse(`file:///${encodeURIComponent(name)}`);
+  // A file's place in its folders is kept in its address, for the checker to find what it imports.
+  const uri = (name: string) => monaco.Uri.parse(`file:///${name.split("/").map(encodeURIComponent).join("/")}`);
   const open = (name: string, text: string) => {
     const model = monaco.editor.createModel(text, "javascript", uri(name));
     model.onDidChangeContent(() => {
@@ -173,6 +190,16 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
     models.set(name, model);
     return model;
   };
+
+  // The standalone editor goes to a place in its own file only. Another file of the app's is opened as a tab.
+  monaco.editor.registerEditorOpener({
+    openCodeEditor(_source, resource, at) {
+      const name = resource.path.replace(/^\//, "");
+      if (!models.has(name)) return false;
+      events.navigate(name, at);
+      return true;
+    },
+  });
 
   editor.onDidChangeCursorPosition((event) =>
     events.moved({ line: event.position.lineNumber, column: event.position.column }),
@@ -219,6 +246,13 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
       views.set(to, view);
       if (wasShown) this.show(to);
     },
+    knows: (name) => models.has(name),
+    know(name, text) {
+      if (!models.has(name)) open(name, text);
+    },
+    keepOnly(names) {
+      for (const name of [...models.keys()]) if (!names.has(name) && name !== shown) this.close(name);
+    },
     replace(name, text) {
       const model = models.get(name);
       if (model && model.getValue() !== text) model.setValue(text);
@@ -245,6 +279,17 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
         },
       ]);
       editor.revealLineInCenterIfOutsideViewport(line);
+    },
+    reveal(at) {
+      if (!at) return;
+      if ("startLineNumber" in at) {
+        editor.setSelection(at);
+        editor.revealRangeInCenterIfOutsideViewport(at);
+      } else {
+        editor.setPosition(at);
+        editor.revealPositionInCenterIfOutsideViewport(at);
+      }
+      editor.focus();
     },
     revealLine(line) {
       editor.revealLineInCenter(line);

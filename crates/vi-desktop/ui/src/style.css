@@ -249,6 +249,15 @@ svg.icon {
   background: none;
 }
 
+.row.folder-row.nested {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.row.folder-row.nested:hover {
+  background: var(--bg-hover);
+}
+
 .row .folder-actions {
   display: flex;
   gap: 2px;

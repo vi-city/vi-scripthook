@@ -296,10 +296,24 @@ fn installing_copies_the_snippet_into_the_scripts_and_reloads_asking_before_it_r
 }
 
 #[test]
-fn a_snippet_is_one_js_file_of_the_folder_and_nothing_else() {
+fn a_file_is_a_js_file_of_the_folder_or_of_a_folder_in_it_and_nothing_else() {
   let snippets = Snippets::new(folder("names"));
   for name in [
-    "", ".js", "a.txt", r"..\a.js", "sub/a.js", "a:b.js", " a.js", "a..js", "con?.js",
+    "",
+    ".js",
+    "a.txt",
+    r"..\a.js",
+    "../a.js",
+    "sub/../a.js",
+    "/a.js",
+    "a//b.js",
+    r"sub\a.js",
+    "a:b.js",
+    " a.js",
+    "a..js",
+    "con?.js",
+    ".hidden/a.js",
+    "sub/",
   ] {
     assert!(
       matches!(snippets.create(name), Err(SnippetError::Name(_))),
@@ -316,6 +330,26 @@ fn a_snippet_is_one_js_file_of_the_folder_and_nothing_else() {
   snippets.rename("A.js", "a.js").expect("a change of case is no clash");
   snippets.rename("a.js", "c.js").expect("a free name");
   snippets.delete("b.js").expect("it is there");
+  assert_eq!(snippets.list().expect("readable"), ["c.js"]);
+
+  snippets.create("racing/track/layout.js").expect("its folders are made");
+  snippets
+    .write("racing/main.js", "import './track/layout.js';")
+    .expect("writable");
+  assert_eq!(
+    snippets.list().expect("readable"),
+    ["c.js", "racing/main.js", "racing/track/layout.js"]
+  );
+  snippets
+    .rename("racing/track/layout.js", "racing/layout.js")
+    .expect("moved up");
+  assert!(
+    !snippets.dir().join("racing").join("track").exists(),
+    "the folder it left empty goes"
+  );
+  snippets.delete("racing/layout.js").expect("it is there");
+  snippets.delete("racing/main.js").expect("it is there");
+  assert!(!snippets.dir().join("racing").exists());
   assert_eq!(snippets.list().expect("readable"), ["c.js"]);
 }
 
