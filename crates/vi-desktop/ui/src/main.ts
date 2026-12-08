@@ -11,6 +11,8 @@ import { fill, h, icon, must } from "./dom";
 import { type Editor, type Position, createEditor, editorReady } from "./editor";
 import { type ResultView, createConsole, createResult } from "./output";
 import { ask } from "./dialog";
+import { type Moved, followImports, relative } from "./imports";
+import { resizable } from "./resize";
 import { type FileRef, createSidebar } from "./sidebar";
 
 const RUN_TIMEOUT_MS = 10_000;
@@ -21,25 +23,31 @@ const PIPE = "\\\\.\\pipe\\vi-scripthook";
 
 /** What the editor and the pending saves know a file by: its path from `mods`. */
 const key = (file: FileRef) => `${file.place}/${file.name}`;
-/** Where a tab's file is: `scripts\racing\` before `main.js`. */
-const where = (file: FileRef) => {
-  const folders = file.name.slice(0, file.name.lastIndexOf("/") + 1).replace(/\//g, "\\");
-  return `${file.place}\\${folders}`;
+const fileName = (file: FileRef) => file.name.slice(file.name.lastIndexOf("/") + 1);
+/** The folders `file` is in, the nearest first, ending with its place. */
+const foldersUp = (file: FileRef) => [file.place, ...file.name.split("/").slice(0, -1)].reverse();
+/**
+ * What tells a tab apart from the others open with the same file name: the nearest folder of its that is not theirs
+ * at the same distance, `racing` for `scripts/racing/main.js` beside `scripts/hud/main.js`. `null` for a name no other
+ * open file has.
+ */
+const hint = (file: FileRef, open: FileRef[]): string | null => {
+  const others = open.filter((other) => !same(other, file) && fileName(other) === fileName(file)).map(foldersUp);
+  if (others.length === 0) return null;
+  const up = foldersUp(file);
+  const apart = up.find((folder, at) => others.every((theirs) => theirs[at] !== folder));
+  return apart ?? up.slice().reverse().join("\\");
 };
 /** Whether `file` is in the folder `folder` of its place, at any depth. */
 const within = (file: FileRef, place: Place, folder: string) => file.place === place && file.name.startsWith(`${folder}/`);
-/** The path to `to` from the folder `from`, both as parts: `./track/layout.js`, `../../main.js`. */
-const relative = (from: string[], to: string[]) => {
-  let shared = 0;
-  while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared++;
-  const up = from.length - shared;
-  return (up === 0 ? "./" : "../".repeat(up)) + to.slice(shared).join("/");
-};
+/** The name a script of one file is imported by: `position` for `position.js`. */
+const scriptName = (file: string) => file.replace(/\.js$/, "");
 const same = (one: FileRef | null, other: FileRef | null) =>
   one !== null && other !== null && one.place === other.place && one.name === other.name;
 
 async function start(): Promise<void> {
   const app: Backend = await backend();
+  resizable(must<HTMLElement>("#app"), must<HTMLElement>("#sidebar"));
   const tabs = must<HTMLElement>("#tabs");
   // A wheel turned over the tabs scrolls them sideways, as there is nothing to scroll the other way.
   tabs.addEventListener(
@@ -107,16 +115,19 @@ async function start(): Promise<void> {
       await openFile(main);
     },
     rename: async (file, to) => {
-      await saveNow(file);
+      const before = await beforeMoving(file.place);
       await app.rename(file.place, file.name, to);
-      moved(file.place, (name) => (name === file.name ? to : null));
-      await loadFolders();
+      const went: Moved = (name) => (name === file.name ? to : null);
+      moved(file.place, went);
+      const scripts = !file.name.includes("/") && !to.includes("/") ? [file.name, to].map(scriptName) : null;
+      await afterMoving(file.place, before, went, scripts);
     },
     renameFolder: async (place, from, to) => {
-      await Promise.all(open.filter((file) => within(file, place, from)).map(saveNow));
+      const before = await beforeMoving(place);
       await app.renameFolder(place, from, to);
-      moved(place, (name) => (name.startsWith(`${from}/`) ? to + name.slice(from.length) : null));
-      await loadFolders();
+      const went: Moved = (name) => (name.startsWith(`${from}/`) ? to + name.slice(from.length) : null);
+      moved(place, went);
+      await afterMoving(place, before, went, !from.includes("/") && !to.includes("/") ? [from, to] : null);
     },
     remove: async (file) => {
       forgetSave(file);
@@ -193,6 +204,46 @@ async function start(): Promise<void> {
       if (same(active, file)) active = renamed;
       return renamed;
     });
+  }
+
+  /** Saves what is still being typed, as the imports are read from the files. The paths `place` has before a move. */
+  async function beforeMoving(place: Place): Promise<Set<string>> {
+    await Promise.all([...saves.values()].map((pending) => saveNow(pending.file)));
+    return new Set(folders[place]?.names ?? []);
+  }
+
+  /**
+   * Points the imports of every file of `place` where the files that `went` are now, and, for a script at the top of
+   * the scripts renamed from `scripts[0]` to `scripts[1]`, the `script:` imports of the scripts and snippets at its
+   * new name. Then reads the folders again.
+   */
+  async function afterMoving(place: Place, before: Set<string>, went: Moved, scripts: string[] | null): Promise<void> {
+    const [from, to] = place === "scripts" && scripts !== null ? scripts : [];
+    const renamed = new Map(from !== undefined && to !== undefined && from !== to ? [[from, to]] : []);
+    const updated: string[] = [];
+    const follow = async (inPlace: Place, names: Iterable<string>, moves: Moved) => {
+      for (const was of names) {
+        const now = moves(was) ?? was;
+        const text = await app.read(inPlace, now).catch(() => null);
+        if (text === null) continue;
+        const next = followImports(text, was, now, before, moves, renamed, inPlace === "scripts");
+        for (const file of next.cannot) {
+          console_.mark("bad", `${now} imports ${file}, a file of another script now: import it by script: instead`);
+        }
+        if (next.text === text) continue;
+        await app.write(inPlace, now, next.text);
+        editor.replace(key({ place: inPlace, name: now }), next.text);
+        updated.push(now);
+      }
+    };
+    try {
+      await follow(place, before, went);
+      if (renamed.size > 0) await follow("snippets", folders.snippets?.names ?? [], () => null);
+    } catch (reason) {
+      failed("Not every import was updated")(reason);
+    }
+    if (updated.length > 0) console_.mark("ok", `imports updated in ${updated.join(", ")}`);
+    await loadFolders();
   }
 
   function notice(message: string | null, problem = false, ...buttons: HTMLElement[]): void {
@@ -441,15 +492,17 @@ async function start(): Promise<void> {
           },
           icon("x", 13),
         );
+        const apart = hint(file, open);
         return h(
           "div",
           {
             class: same(file, active) ? "tab active" : "tab",
-            title: `${file.place}\\${file.name}`,
+            title: `${file.place}\\${file.name.replace(/\//g, "\\")}`,
             onclick: () => void openFile(file),
           },
           icon("file"),
-          h("span", {}, h("span", { class: "where" }, where(file)), file.name.slice(file.name.lastIndexOf("/") + 1)),
+          h("span", { class: "name" }, fileName(file)),
+          apart !== null && h("span", { class: "where" }, apart),
           close,
         );
       }),

@@ -1,6 +1,7 @@
 import type { Folder, GameState, Place } from "./backend";
 import { ask } from "./dialog";
 import { fill, h, icon } from "./dom";
+import { type Dragged, destination, treeDragging } from "./drag";
 import { type MenuItem, showMenu } from "./menu";
 
 /** A file of one of the two folders, named by its path in it with `/`: `racing/track/layout.js`. */
@@ -43,9 +44,14 @@ type Branch = { folders: Map<string, Branch>; files: string[] };
 const PLACES: Place[] = ["snippets", "scripts"];
 /** The file of a script that is a folder, the one the game runs. */
 const MAIN = "main.js";
-const INDENT_PX = 14;
+/** The left padding of a place's own row, `snippets` or `scripts`. */
+const HEAD_PX = 8;
+/** A chevron, 14px, and the 6px gap after it. */
+const INDENT_PX = 20;
 /** Set once the person has asked not to be warned before main.js is renamed or deleted. */
 const NO_MAIN_WARNING = "vi-desktop.no-main-warning";
+/** Set once the person has asked not to be warned before a script of one file is moved into another script. */
+const NO_JOIN_WARNING = "vi-desktop.no-join-warning";
 
 /** `name`, with the ending a file here has if the person left it out. */
 function asFileName(typed: string): string {
@@ -77,10 +83,13 @@ function branches(folder: Folder): Branch {
   return top;
 }
 
+// Each level moves a row by the chevron and its gap, so a child's chevron sits under its parent's icon.
 const indented = (row: HTMLElement, depth: number) => {
-  row.style.paddingLeft = `${30 + depth * INDENT_PX}px`;
+  row.style.paddingLeft = `${HEAD_PX + (depth + 1) * INDENT_PX}px`;
   return row;
 };
+/** Where a file's chevron would be, so that its icon lines up with those of the folders beside it. */
+const noChevron = () => h("span", { class: "chevron-slot" });
 
 export interface Sidebar {
   render(view: SidebarView): void;
@@ -109,8 +118,38 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       },
     );
 
+  /** Whether a script that is one file may become a file of the script `into`: a warning first, unless turned off. */
+  async function scriptMayJoin(script: string, into: string): Promise<boolean> {
+    if (localStorage.getItem(NO_JOIN_WARNING) === "yes") return true;
+    const owner = into.split("/")[0] ?? into;
+    const answer = await ask({
+      title: `Move ${script} into ${owner}?`,
+      body: `${script} is a script of its own. In ${into} it is a file of ${owner}: the game no longer runs it by itself, and scripts that import script:${script.replace(/\.js$/, "")} do not load.`,
+      confirm: `Move ${script}`,
+      keep: "Keep it",
+      check: "Don't warn me about this again",
+    });
+    if (answer.confirmed && answer.checked) localStorage.setItem(NO_JOIN_WARNING, "yes");
+    return answer.confirmed;
+  }
+
+  /** Moves what was dragged into the folder `into`, after the warnings a rename would give. */
+  async function moveTo(dragged: Dragged, into: string): Promise<void> {
+    const to = destination(dragged, into);
+    if (to === null) return;
+    const { place, path } = dragged;
+    if (dragged.folder) {
+      await attempt(place, events.renameFolder(place, path, to));
+      return;
+    }
+    const file = { place, name: path };
+    if (isMain(file) && !(await mainMayGo(path.split("/")[0] ?? "", "Move"))) return;
+    if (place === "scripts" && !path.includes("/") && into !== "" && !(await scriptMayJoin(path, into))) return;
+    await attempt(place, events.rename(file, to));
+  }
+
   /** Whether main.js may go: a warning first, unless the person asked for none. */
-  async function mainMayGo(script: string, what: "Rename" | "Delete"): Promise<boolean> {
+  async function mainMayGo(script: string, what: "Rename" | "Delete" | "Move"): Promise<boolean> {
     if (localStorage.getItem(NO_MAIN_WARNING) === "yes") return true;
     const answer = await ask({
       title: `${what} ${script}/${MAIN}?`,
@@ -154,7 +193,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       const stem = start.replace(/\.js$/i, "");
       input.setSelectionRange(stem.lastIndexOf("/") + 1, stem.length);
     });
-    return indented(h("div", { class: "row file" }, icon(glyph, 14), input), depth);
+    return indented(h("div", { class: "row file" }, noChevron(), icon(glyph, 14), input), depth);
   }
 
   /** The state a script is in, as a mark at the end of its row. */
@@ -230,6 +269,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
         h(
           "div",
           { class: "row file confirm" },
+          noChevron(),
           h("span", { class: "name" }, `Delete ${baseName(name)}?`),
           h("button", { class: "text-button danger", onclick: () => void attempt(place, events.remove(file)) }, "Delete"),
           h("button", { class: "text-button", onclick: () => edit(null) }, "Keep"),
@@ -243,6 +283,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     const row = h(
       "div",
       { class: isActive ? "row file active" : "row file", title: baseName(name), onclick: () => events.open(file) },
+      noChevron(),
       icon("file"),
       h("span", { class: "name" }, baseName(name)),
       isScript && scriptMark(name, folder),
@@ -250,6 +291,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     row.setAttribute("role", "button");
     row.dataset.place = place;
     row.dataset.file = name;
+    row.dataset.drag = "";
     const items = (): MenuItem[] => [
       ...(isScript ? scriptItems(name, folder) : []),
       { icon: "pencil", label: "Rename", key: "F2", run: () => void renameFile(file) },
@@ -283,7 +325,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
           render();
         },
       },
-      icon(open ? "chevronDown" : "chevronRight", 13),
+      icon(open ? "chevronDown" : "chevronRight", 14),
       icon(isScript ? "script" : open ? "folderOpen" : "folder", 14),
       h("span", { class: "name" }, name),
       note !== null && h("span", { class: "note" }, note),
@@ -292,6 +334,8 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     row.setAttribute("role", "button");
     row.dataset.place = place;
     row.dataset.folder = path;
+    // A script that is a folder stays at the top: anywhere else it would be a folder and no longer a script.
+    if (!isScript) row.dataset.drag = "";
     const items = (): MenuItem[] => [
       ...(isScript ? scriptItems(name, folder) : []),
       ...creating(place, `${path}/`),
@@ -372,13 +416,15 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     };
     const head = h(
       "div",
-      { class: "row folder-row", title: folder?.dir ?? "", onclick: toggle },
+      { class: "row folder-row place-head", title: folder?.dir ?? "", onclick: toggle },
       icon(open ? "chevronDown" : "chevronRight", 14),
       icon(open ? "folderOpen" : "folder", 14),
       h("span", { class: "name" }, place),
       h("span", { class: "folder-actions" }, reload, plus),
     );
     head.setAttribute("role", "button");
+    head.dataset.place = place;
+    head.dataset.root = "";
     if (!open) return [head];
     if (!folder?.dir) return [head, h("div", { class: "hint nested" }, "Found once the game has run")];
     const rows: HTMLElement[] = [head, ...branchRows(place, branches(folder), "", 0, folder)];
@@ -387,12 +433,20 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     return rows;
   }
 
+  // Kept across renders, so that where it is scrolled to stays.
+  const list = h("div", { class: "list" });
+  const tree = h("div", { class: "tree" });
+  list.append(tree);
+  fill(host, h("div", { class: "section-head" }, h("span", { class: "section-title" }, "FILES")), list);
+  // The rows of `snippets` and `scripts` stay as wide as the sidebar, so that their buttons are in view however far
+  // the tree is scrolled sideways.
+  new ResizeObserver(() => list.style.setProperty("--tree-view", `${list.clientWidth}px`)).observe(list);
+
+  const dragging = treeDragging(tree, (dragged, into) => void moveTo(dragged, into));
+
   function render() {
-    fill(
-      host,
-      h("div", { class: "section-head" }, h("span", { class: "section-title" }, "FILES")),
-      h("div", { class: "list" }, ...PLACES.flatMap(placeRows)),
-    );
+    fill(tree, ...PLACES.flatMap(placeRows));
+    dragging.paint();
   }
 
   // F2 and Delete act on the row that has the focus, as its menu does.
