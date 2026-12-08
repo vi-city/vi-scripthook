@@ -2,7 +2,7 @@
 #![allow(unsafe_code)]
 
 use std::{
-  cell::RefCell,
+  cell::{Cell, RefCell},
   collections::HashMap,
   ffi::{CStr, c_char},
   time::{Duration, Instant},
@@ -18,10 +18,14 @@ const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
 const GET_HASH_KEY: u64 = 0x36D4_0BF6_D8EA_1B16;
 const GET_MODEL_DIMENSIONS: u64 = 0x2FAB_5818_2347_222A;
 const GET_POSIX_TIME: u64 = 0x587B_1BAA_6FCC_752B;
+const GET_FRAME_COUNT: u64 = 0x030E_FF3E_8820_56A7;
+const GET_CURR_WEATHER_STATE: u64 = 0xCBD0_EB0D_F539_864D;
+const DOES_ENTITY_EXIST: u64 = 0xD1F0_E988_2BD4_2914;
 
 thread_local! {
   static ANSWERS: RefCell<HashMap<u64, Vec<u64>>> = RefCell::new(HashMap::new());
   static CALLS: RefCell<Vec<(u64, Vec<u64>)>> = const { RefCell::new(Vec::new()) };
+  static FRAME: Cell<u64> = const { Cell::new(0) };
 }
 
 /// Records the call and answers with the cells the test set for the command; for three commands, does what their
@@ -33,6 +37,9 @@ unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
       ret.copy_from_slice(&cells[..ret.len()]);
     }
   });
+  if hash == GET_FRAME_COUNT {
+    ret[0] = FRAME.get();
+  }
   // SAFETY: the engine under test passes pointers to live values of these layouts, which is what is being tested.
   unsafe {
     match hash {
@@ -219,4 +226,73 @@ fn scripts_are_modules_with_scopes_of_their_own_and_no_imports_or_timers() {
   engine.run("second.js", script, now).expect("the script loads");
   assert_eq!(shown(), [[1, 5, 1, 0]]);
   assert!(engine.run("import.js", "import other from './first.js';", now).is_err());
+}
+
+/// The scripts of `examples/` are what a person copies first: each must load and, given frames, run to its end.
+#[test]
+fn the_selftest_example_runs_to_its_summary() {
+  let source = include_str!("../../../examples/selftest.js");
+  let engine = engine(&[(PLAYER_PED_ID, &[0xAAAA, 0xBBBB]), (DOES_ENTITY_EXIST, &[1])]);
+  let start = Instant::now();
+  engine.run("selftest.js", source, start).expect("the script loads");
+  for frame in 1..=400 {
+    FRAME.set(frame);
+    engine.tick(start + Duration::from_millis(20 * frame));
+  }
+  // The weather is the last thing it asks the game.
+  assert!(CALLS.take().iter().any(|(hash, _)| *hash == GET_CURR_WEATHER_STATE));
+}
+
+#[test]
+fn the_position_example_reports_every_second() {
+  let source = include_str!("../../../examples/position.js");
+  let engine = engine(&[(PLAYER_PED_ID, &[0xAAAA, 0xBBBB])]);
+  let start = Instant::now();
+  engine.run("position.js", source, start).expect("the script loads");
+  for second in 1..=3 {
+    engine.tick(start + Duration::from_secs(second));
+  }
+  let coords = CALLS
+    .take()
+    .into_iter()
+    .filter(|(hash, _)| *hash == GET_ENTITY_COORDS)
+    .count();
+  assert_eq!(coords, 4);
+}
+
+#[test]
+fn replacing_the_engine_stops_its_scripts_and_starts_clean() {
+  let first = engine(&[]);
+  let start = Instant::now();
+  let script =
+    "globalThis.kept = 7; for (let i = 0; ; i++) { natives.clock.setClockTime(i, 0, 0, false); await wait(0); }";
+  first.run("loop.js", script, start).expect("the script loads");
+  first.tick(start + Duration::from_millis(1));
+  assert_eq!(shown(), [[0, 0, 0, 0], [1, 0, 0, 0]]);
+
+  drop(first);
+  let second = Engine::new(Duration::from_millis(200)).expect("the engine starts");
+  let script = "natives.clock.setClockTime(typeof kept === 'undefined' ? 100 : 0, 0, 0, false);";
+  second.run("fresh.js", script, start).expect("the script loads");
+  second.tick(start + Duration::from_millis(2));
+  assert_eq!(shown(), [[100, 0, 0, 0]]);
+}
+
+#[test]
+fn an_engine_goes_on_from_another_thread() {
+  let engine = engine(&[]);
+  let start = Instant::now();
+  let script = "for (let i = 0; ; i++) { natives.clock.setClockTime(i, 0, 0, false); await wait(0); }";
+  engine.run("loop.js", script, start).expect("the script loads");
+  assert_eq!(shown(), [[0, 0, 0, 0]]);
+
+  let elsewhere = std::thread::spawn(move || {
+    engine.tick(start + Duration::from_millis(1));
+    engine.tick(start + Duration::from_millis(2));
+    (shown(), engine)
+  });
+  let (calls, engine) = elsewhere.join().expect("the other thread ran the engine");
+  assert_eq!(calls, [[1, 0, 0, 0], [2, 0, 0, 0]]);
+  engine.tick(start + Duration::from_millis(3));
+  assert_eq!(shown(), [[3, 0, 0, 0]]);
 }
