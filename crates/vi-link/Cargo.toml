@@ -1,0 +1,16 @@
+[package]
+name = "vi-link"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "The link between the scripthook in the game and the programs that drive it: requests and answers over a named pipe"
+
+[dependencies]
+interprocess.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
