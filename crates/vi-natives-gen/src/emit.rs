@@ -237,12 +237,60 @@ pub struct GeneratedFile {
   pub source: String,
 }
 
+fn value_info(plain: Plain) -> String {
+  match plain {
+    Plain::Int { wide } => format!("V::Int {{ wide: {wide} }}"),
+    Plain::Float => "V::Float".to_owned(),
+    Plain::Bool => "V::Bool".to_owned(),
+    Plain::Hash { wide } => format!("V::Hash {{ wide: {wide} }}"),
+    Plain::Raw => "V::Raw".to_owned(),
+    Plain::Vector3 => "V::Vector3".to_owned(),
+    Plain::Handle(_) => "V::Entity".to_owned(),
+    Plain::Scalar(_) => "V::Handle".to_owned(),
+  }
+}
+
+fn param_info(param: Param) -> String {
+  let reference =
+    |pointee: Pointee, access: &str| format!("P::Reference {{ pointee: T::{pointee:?}, access: A::{access} }}");
+  match param {
+    Param::Plain(plain) => format!("P::Value({})", value_info(plain)),
+    Param::Text => "P::Text".to_owned(),
+    Param::Pointer { .. } => "P::Pointer".to_owned(),
+    Param::Out { pointee, inout: false } => reference(pointee, "Out"),
+    Param::Out { pointee, inout: true } => reference(pointee, "InOut"),
+    Param::Declared(pointee) => reference(pointee, "Unchecked"),
+  }
+}
+
+/// The signature of a wrapper as data, for a host that passes values it only knows at run time.
+fn info(wrapper: &Wrapper) -> String {
+  let params: Vec<String> = wrapper
+    .params
+    .iter()
+    .map(|(name, param)| format!("(\"{name}\", {})", param_info(*param)))
+    .collect();
+  let ret = match wrapper.ret {
+    Ret::Void => "None".to_owned(),
+    Ret::Plain(plain) => format!("Some({})", value_info(plain)),
+  };
+  format!(
+    "  crate::NativeInfo {{ namespace: \"{}\", name: \"{}\", hash: 0x{:016X}, params: &[{}], ret: {ret} }},\n",
+    wrapper.namespace,
+    wrapper.command,
+    wrapper.hash,
+    params.join(", "),
+  )
+}
+
 /// A file of wrappers per namespace, and `mod.rs` with the modules and the table of what was wrapped. `wrappers` are
 /// grouped by namespace, and `module` gives the module of one.
 pub fn emit(wrappers: &[Wrapper], module: impl Fn(&str) -> String) -> Vec<GeneratedFile> {
   let mut index = format!(
     "//! `unsafe`: every wrapper runs a handler of the game.\n\n{HEADER}#![allow(unsafe_code)]\n\
-     #![allow(clippy::too_many_arguments, reason = \"a wrapper takes what the command takes\")]\n\n"
+     #![allow(clippy::too_many_arguments, reason = \"a wrapper takes what the command takes\")]\n\n\
+     #[allow(unused_imports, reason = \"which of them the table uses depends on the catalog\")]\n\
+     use crate::signature::{{Access as A, Param as P, Pointee as T, Value as V}};\n\n"
   );
   let mut files = Vec::new();
   for group in wrappers.chunk_by(|a, b| a.namespace == b.namespace) {
@@ -254,14 +302,9 @@ pub fn emit(wrappers: &[Wrapper], module: impl Fn(&str) -> String) -> Vec<Genera
       source: format!("{HEADER}{}", functions.join("\n")),
     });
   }
-  // One entry a line: rustfmt would spread each over five.
+  // One entry a line: rustfmt would spread each over many.
   index.push_str("\n#[rustfmt::skip]\npub static NATIVES: &[crate::NativeInfo] = &[\n");
-  for wrapper in wrappers {
-    index.push_str(&format!(
-      "  crate::NativeInfo {{ namespace: \"{}\", name: \"{}\", hash: 0x{:016X} }},\n",
-      wrapper.namespace, wrapper.command, wrapper.hash
-    ));
-  }
+  index.extend(wrappers.iter().map(info));
   index.push_str("];\n");
   files.push(GeneratedFile {
     name: "mod.rs".to_owned(),

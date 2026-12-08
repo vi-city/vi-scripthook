@@ -68,7 +68,10 @@ fn a_command_becomes_an_unsafe_function_in_its_namespace_module() {
   assert!(source.contains("pub unsafe fn get_entity_coords(entity: crate::Entity, alive: bool) -> crate::Vector3 {"));
   assert!(source.contains("let mut __args = [__p0[0], __p0[1], u64::from(alive)];"));
   assert!(source.contains("unsafe { crate::invoke(0x6C660BB25792A0F9, &mut __args, &mut __ret) };"));
-  assert!(index.contains(r#"NativeInfo { namespace: "ENTITY", name: "GET_ENTITY_COORDS", hash: 0x6C660BB25792A0F9 }"#));
+  assert!(index.contains(concat!(
+    r#"NativeInfo { namespace: "ENTITY", name: "GET_ENTITY_COORDS", hash: 0x6C660BB25792A0F9, "#,
+    r#"params: &[("entity", P::Value(V::Entity)), ("alive", P::Value(V::Bool))], ret: Some(V::Vector3) }"#
+  )));
 }
 
 #[test]
@@ -122,6 +125,10 @@ fn an_unchecked_pointer_is_a_reference_of_the_declared_type_passed_through_a_tem
   assert!(source.contains("let mut __args = [__p0.as_mut_ptr() as u64, __p1.as_mut_ptr() as u64, data as u64];"));
   assert!(source.contains("*height = __p0[0];"));
   assert!(source.contains("*normal = crate::Vector3::from_lanes(__p1);"));
+  assert!(file(&files, "mod.rs").contains(concat!(
+    r#"params: &[("height", P::Reference { pointee: T::Float, access: A::Unchecked }), "#,
+    r#"("normal", P::Reference { pointee: T::Vector3, access: A::Unchecked }), ("data", P::Pointer)], ret: None"#
+  )));
 }
 
 #[test]

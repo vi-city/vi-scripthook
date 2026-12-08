@@ -25,10 +25,13 @@ pub fn set_invoker(invoker: Invoker) -> Result<(), InvokerAlreadySet> {
   INVOKER.set(invoker).map_err(|_| InvokerAlreadySet)
 }
 
+/// Runs the command with this hash on argument cells, as the wrappers do.
+///
 /// # Safety
 ///
-/// The contract of the wrapper that calls this (see the crate's documentation).
-pub(crate) unsafe fn invoke(hash: u64, args: &mut [u64], ret: &mut [u64]) {
+/// The crate's contract for a wrapper, and `args` and `ret` must hold the cells the command takes and returns, laid
+/// out as [`crate::NativeInfo`] describes.
+pub unsafe fn invoke(hash: u64, args: &mut [u64], ret: &mut [u64]) {
   let invoker = INVOKER
     .get()
     .expect("the host sets the invoker before any command is called");

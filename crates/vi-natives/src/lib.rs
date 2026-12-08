@@ -13,12 +13,12 @@
 mod generated;
 mod handles;
 mod invoker;
+pub mod signature;
 mod text;
 
 pub use generated::*;
 pub use handles::*;
-pub(crate) use invoker::invoke;
-pub use invoker::{Invoker, InvokerAlreadySet, set_invoker};
+pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
 pub use text::VmString;
 pub use vi_core::call::Vector3;
 
@@ -27,4 +27,7 @@ pub struct NativeInfo {
   pub namespace: &'static str,
   pub name: &'static str,
   pub hash: u64,
+  /// The wrapper's parameters, by name.
+  pub params: &'static [(&'static str, signature::Param)],
+  pub ret: Option<signature::Value>,
 }
