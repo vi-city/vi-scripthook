@@ -6,6 +6,7 @@
 
 mod deploy;
 mod install;
+mod link;
 mod natives;
 mod scan;
 mod selftest;
@@ -37,6 +38,22 @@ cargo xtask <command>
             mods/vi_scripthook.dll.
               --larp <folder>    default: ../../Larp
               --proxy <name>     xinput1_4 (default) or winmm
+
+  The rest talk to the scripthook in the running game, over its pipe:
+
+  status    The scripthook's version, the game's build, the last tick and the
+            scripts loaded.
+
+  run       Run code in the game beside the scripts and print its value: the
+            body of an async function, or a single expression.
+              <file.js>          the code, or
+              --eval <code>
+              --timeout <ms>     default: 10000
+
+  reload    Stop every script and load the scripts folder again, as F11 does.
+
+  log       Print the scripthook's log from memory.
+              --after <number>   only the lines after this one
 ";
 
 fn main() -> ExitCode {
@@ -46,6 +63,10 @@ fn main() -> ExitCode {
     Some("natives") => natives::run(&Options::new(&args[1..])),
     Some("selftest") => selftest::run(&Options::new(&args[1..])),
     Some("deploy") => deploy::run(&Options::new(&args[1..])),
+    Some("status") => link::status(&Options::new(&args[1..])),
+    Some("run") => link::run(&Options::new(&args[1..])),
+    Some("reload") => link::reload(&Options::new(&args[1..])),
+    Some("log") => link::log(&Options::new(&args[1..])),
     _ => {
       eprint!("{USAGE}");
       return ExitCode::from(2);
@@ -67,6 +88,18 @@ pub struct Options<'a> {
 impl<'a> Options<'a> {
   fn new(args: &'a [String]) -> Self {
     Self { args }
+  }
+
+  /// The argument a command takes without a name, wherever it stands. Every `--name` is followed by its value.
+  pub fn unnamed(&self) -> Option<&'a str> {
+    let mut args = self.args.iter();
+    while let Some(arg) = args.next() {
+      if !arg.starts_with("--") {
+        return Some(arg);
+      }
+      args.next();
+    }
+    None
   }
 
   pub fn value(&self, name: &str) -> Option<&'a str> {

@@ -481,6 +481,7 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "vi-core",
+ "vi-link",
  "vi-natives-gen",
  "vi-process",
 ]

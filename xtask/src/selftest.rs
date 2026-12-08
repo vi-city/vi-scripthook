@@ -7,9 +7,11 @@ use std::{
 };
 
 use vi_core::{
+  builds,
   natives::{self, NativeScan},
   pe::ImageView,
 };
+use vi_link::{Client, LinkError, PIPE, Status};
 use vi_process::module;
 
 use crate::{Options, install, workspace_root};
@@ -35,7 +37,7 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     fs::remove_dir_all(&stage).map_err(|error| format!("{}: {error}", stage.display()))?;
   }
   let installed = install::install(&built, &stage, proxy)?;
-  let expected = scan_file(&exe)?;
+  let (expected, build) = scan_file(&exe)?;
 
   let game = module::map_image(&exe).map_err(|error| error.to_string())?;
   println!("game image mapped at {game:#X}");
@@ -48,17 +50,60 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
   print!("{log}");
   println!("---");
   check_log(&log, game, &expected)?;
-  println!("selftest passed: the scripthook found the image and its handlers, and hooked the tick");
+  check_link(build)?;
+  println!("selftest passed: the scripthook found the image and its handlers, hooked the tick and answers its pipe");
   Ok(())
 }
 
-fn scan_file(exe: &Path) -> Result<NativeScan, String> {
+/// The scan of the file, and the version of the build it is, if a known one.
+fn scan_file(exe: &Path) -> Result<(NativeScan, Option<&'static str>), String> {
   let data = fs::read(exe).map_err(|error| format!("{}: {error}", exe.display()))?;
   let image = ImageView::from_file(&data).map_err(|error| format!("{}: {error}", exe.display()))?;
-  natives::scan(&image).map_err(|error| error.to_string())
+  let build = builds::identify(image.headers()).map(|build| build.version);
+  Ok((natives::scan(&image).map_err(|error| error.to_string())?, build))
+}
+
+/// Known limit: with no tick here, what the tick does for the link (running code, reloading) is not exercised.
+fn check_link(build: Option<&str>) -> Result<(), String> {
+  let client = Client::new(PIPE);
+  let status = client
+    .status()
+    .map_err(|error| format!("status over the link: {error}"))?;
+  let expected = Status {
+    version: env!("CARGO_PKG_VERSION").to_owned(),
+    build: build.map(str::to_owned),
+    tick: None,
+    scripts: Vec::new(),
+    scripts_dir: status.scripts_dir.clone(),
+  };
+  if status != expected {
+    return Err(format!("the link's status is {status:?}, not {expected:?}"));
+  }
+  if !Path::new(&status.scripts_dir).ends_with("mods/scripts") {
+    return Err(format!("the link's scripts folder is {}", status.scripts_dir));
+  }
+  let output = client
+    .output(0)
+    .map_err(|error| format!("the log over the link: {error}"))?;
+  if !output
+    .lines
+    .iter()
+    .any(|line| line.text.starts_with("tick hook installed"))
+  {
+    return Err("the log over the link does not have the lines of the log file".to_owned());
+  }
+  match client.eval("1", Duration::from_secs(1)) {
+    Err(LinkError::NotTicking) => {}
+    other => return Err(format!("code run with no tick was answered {other:?}")),
+  }
+  println!("the link answers: status, the log, and that the game is not running scripts");
+  Ok(())
 }
 
 fn check_log(log: &str, game: usize, expected: &NativeScan) -> Result<(), String> {
+  if log.contains("link not open") {
+    return Err("the scripthook could not open its pipe, which the selftest needs: is the game running?".to_owned());
+  }
   let tick_rva = expected
     .entries
     .iter()
@@ -66,6 +111,7 @@ fn check_log(log: &str, game: usize, expected: &NativeScan) -> Result<(), String
     .ok_or("the scan of the file finds no PLAYER_PED_ID handler")?
     .rva;
   let wanted = [
+    "link open".to_owned(),
     format!("base={game:#X}"),
     format!("handlers={}", expected.entries.len()),
     format!("fingerprint={:016X}", expected.fingerprint()),
