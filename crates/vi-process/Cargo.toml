@@ -1,0 +1,18 @@
+[package]
+name = "vi-process"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "The process the scripthook runs in, from inside: its memory and its modules"
+
+[dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+] }
+
+[lints]
+workspace = true

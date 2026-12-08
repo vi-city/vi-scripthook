@@ -1,1 +1,12 @@
+# Rust
 /target
+
+# Scratch: one-off scripts, dumps, captures, worktrees (AGENTS.md)
+.tmp/
+
+# Logs
+*.log
+
+# Editors and OS
+.idea/
+.vscode/

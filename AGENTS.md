@@ -1,0 +1,100 @@
+# Agent Instructions
+
+vi-scripthook is a script hook for GTA VI, written in Rust: a DLL inside the process that runs the game. It finds the
+game's native commands, runs code on the game's script thread, and will load script plugins. The game is the Xbox
+Series build, run on Windows by larp, whose network commands are stubbed out: the scripthook is for story mode.
+
+- The repository holds no game files. The tools look for them two folders above the workspace, and each takes a flag
+  to look elsewhere: `game_scarlett_master.exe` (the executable), `natives/natives.json` (the native catalog) and
+  `Larp/` (larp's folder).
+- What is known about the game's insides is written where the code relies on it, in the module's own documentation:
+  the shape of a native handler (`crates/vi-core/src/natives.rs`), how one is called (`crates/vi-core/src/call.rs`),
+  how the game's image is found (`crates/vi-scripthook/src/image.rs`), where the tick runs
+  (`crates/vi-scripthook/src/tick.rs`).
+- The toolchain is Rust 1.94.0 (`rust-toolchain.toml`). Nightly is used for rustfmt only.
+
+Workspace layout. A crate appears with the work that fills it; no empty placeholder crates.
+
+- `crates/vi-core` (`vi-core`): what needs no operating system — reading PE images (`pe`), the scan that finds every
+  native handler and the hash it answers to (`natives`), the builds the scripthook is checked against (`builds`), and
+  the call of a handler with the values that cross it (`call`). It works on byte slices and function pointers, so the
+  same code runs on the executable file and on the image in the game's process.
+- `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions (`memory`)
+  and its loaded modules (`module`). Windows only. Nothing of the game.
+- `crates/vi-loader` (`vi-loader`): the way into the process. A proxy for a system DLL `larp.exe` loads (`xinput1_4`
+  by default, `winmm` with `VI_PROXY_DLL`): `build.rs` turns every export of the system's copy into a forwarder, and
+  the DLL loads `mods\vi_scripthook.dll`. It does nothing else.
+- `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's image
+  among the loaded modules (`image`), scans its natives, hooks `PLAYER_PED_ID` with MinHook for a tick on the script
+  thread (`tick`), calls the few commands it needs by hash (`commands`), and logs through `tracing` to
+  `vi_scripthook.log` beside itself (`logging`).
+- `xtask`: the project's tasks, run as `cargo xtask <command>`:
+  - `scan` runs the native scan on the executable file and checks it against the native catalog;
+  - `selftest` loads the loader and the scripthook into its own process beside the mapped game image, without starting
+    the game, and checks what they report;
+  - `deploy` builds and installs into larp's folder (`bin\<proxy>.dll`, `mods\vi_scripthook.dll`).
+- Planned, each with the work that needs it: typed wrappers generated from the native catalog, and the crate a script
+  plugin is written against.
+
+Skills live in `.claude/skills/` (`rust-code-quality`). Agents without a skill loader read
+`.claude/skills/<name>/SKILL.md` directly and ignore its YAML frontmatter.
+
+Hard requirements:
+
+0. The scripthook runs on Windows x64, inside larp's process, and nowhere else. Code that needs Windows sits in crates
+   that say so (`#![cfg(windows)]`); `vi-core` stays free of the operating system, so its tests and `xtask scan` need
+   only the files.
+1. Before writing or reviewing Rust code, read `.claude/skills/rust-code-quality/SKILL.md` and follow it.
+2. Rust source files stay under 600 lines. At 600+, split by responsibility first; never create a 600+ line file.
+3. Functions stay small: clippy's `too_many_lines` (80) and `cognitive_complexity` (25) are warnings, and warnings
+   fail the check.
+4. Never go outside the requested scope. Report unrelated issues or tempting improvements instead of doing them.
+5. No stubs that pretend to work: no `todo!`/`unimplemented!`, silent no-ops, hardcoded fake results, or success
+   shown for work that did not happen. What is not implemented is visibly unavailable or an explicit error.
+6. Errors are typed and propagated. No `unwrap()` in production code; `expect("why this cannot fail")` only for true
+   invariants. Never discard a `Result` with `let _ =` or `.ok()` unless a comment says why that is correct.
+7. No speculative code: no trait with a single implementation unless it is a real boundary, no generic parameters or
+   config knobs "for later", no dead or commented-out code.
+8. `unsafe` is denied workspace-wide. It is allowed only where the work cannot be done without it — FFI, the game's
+   memory, calls into the game, link-level items — in a module that says `#![allow(unsafe_code)]`, explains why at
+   the top, keeps each `unsafe` block minimal and precedes it with a `// SAFETY:` comment. List each such module here:
+   `crates/vi-core/src/call.rs` (a handler is called through a pointer); `crates/vi-process/src/memory.rs`
+   (`VirtualQuery`, and slices of memory no Rust code owns) and `module.rs` (the Windows loader);
+   `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
+   `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `commands.rs` (calls
+   of the game's handlers) and `tick.rs` (MinHook's hook, and the detour the game calls). Among the tests:
+   `crates/vi-core/tests/call.rs`.
+9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
+   (what a file's headers say, the game's own layouts).
+10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.
+11. Inside the game's process the scripthook is a guest. Code the game calls (a hook's detour, the tick) never lets a
+    panic unwind into the game, never waits on a lock another of the game's threads may hold, and reports through
+    `tracing`, never to the console. The game's image is read, and written only by a hook. Hooks are MinHook's
+    (the `minhook` crate): no hand-written patching of the game's code.
+12. Tests live in the `tests/` folder of the crate they cover, not in inline modules. Every `cargo test` carries a
+    name filter (`cargo test -p <crate> --test <binary> <filter>`); batch edits and run the affected tests once per
+    milestone. `cargo check` and `cargo clippy` are fine at any time.
+13. The game is the person's to start and close. Never start it, end its process, send input to the desktop or
+    capture the screen. What needs no running game is checked by `cargo xtask selftest`; what does is checked in
+    `vi_scripthook.log` after the person has started the game. `cargo xtask deploy` cannot replace the DLLs while the
+    game runs: ask.
+14. A fact about the game — an address, a layout, a hash, what a command takes — enters the code only once it is
+    checked in the executable (in IDA, or by `cargo xtask scan`), and the comment beside it says where it comes from
+    and for which build. A catalog's entry is a lead, not a check. No bytes of the game enter the repository: tests
+    build the code they need.
+15. Dependencies go into `[workspace.dependencies]` and are pulled with `workspace = true`. Do not add a crate for
+    what a few lines of code can do, and do not write by hand what an established library already does well (inline
+    hooks, disassembly, logging): state why a new dependency is needed, or why none fits.
+16. Before reporting work as done, run `powershell -File tools/check.ps1` (rustfmt, clippy with warnings denied, the
+    600-line limit) and report its result, the tests you ran, and plainly what you did not run. Its format check runs
+    `cargo +nightly fmt`, since `rustfmt.toml` uses nightly-only options: install it once with
+    `rustup toolchain install nightly --profile minimal --component rustfmt`.
+
+Scratch files: throwaway artifacts (one-off scripts, dumps, captures) go in the git-ignored `.tmp/<topic>/`, never in
+OS temp folders or the source tree.
+
+Worktrees: only inside this repository, at `.tmp/worktrees/<agent>-<name>` (`<agent>` is `codex` or `claude`,
+`<name>` a short kebab-case task name). Remove one with `git worktree remove` once its work is merged or abandoned.
+
+Commits: only when asked. Conventional messages (`feat(core): …`, `fix(hook): …`, `refactor(…)`, `docs: …`,
+`chore: …`), one logical change per commit.

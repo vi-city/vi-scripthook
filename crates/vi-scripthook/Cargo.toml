@@ -4,21 +4,20 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-description = "The scripthook itself: finds the game image in the process and its native handlers"
+description = "The scripthook itself: finds the game and its native handlers, and runs a tick on the game's script thread"
 
 [lib]
 name = "vi_scripthook"
 crate-type = ["cdylib"]
 
 [dependencies]
+minhook.workspace = true
+parking_lot.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 vi-core.workspace = true
-windows-sys = { workspace = true, features = [
-    "Win32_Foundation",
-    "Win32_System_LibraryLoader",
-    "Win32_System_Memory",
-    "Win32_System_SystemInformation",
-    "Win32_System_SystemServices",
-    "Win32_System_Threading",
-] }
+vi-process.workspace = true
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_SystemServices"] }
+
+[lints]
+workspace = true

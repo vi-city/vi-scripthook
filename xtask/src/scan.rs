@@ -1,12 +1,8 @@
 //! `cargo xtask scan`: the native scan, run on the executable file.
 
-use std::collections::HashMap;
-use std::fs;
-use std::path::Path;
+use std::{collections::HashMap, fs, path::Path};
 
-use vi_core::builds;
-use vi_core::natives;
-use vi_core::pe::ImageView;
+use vi_core::{builds, natives, pe::ImageView};
 
 use crate::Options;
 
@@ -14,136 +10,127 @@ use crate::Options;
 const SHOWN: usize = 15;
 
 pub fn run(options: &Options<'_>) -> Result<(), String> {
-    let exe = options.path("--exe", "game_scarlett_master.exe");
-    let catalog = options.path("--catalog", "natives/natives.json");
+  let exe = options.path("--exe", "game_scarlett_master.exe");
+  let catalog = options.path("--catalog", "natives/natives.json");
 
-    let data = fs::read(&exe).map_err(|error| format!("{}: {error}", exe.display()))?;
-    let image =
-        ImageView::from_file(&data).map_err(|error| format!("{}: {error}", exe.display()))?;
-    let headers = image.headers();
-    println!("image     {}", exe.display());
-    println!(
-        "build     {} (stamp {:#010X}, image size {:#X})",
-        builds::identify(headers).map_or("unknown", |build| build.version),
-        headers.time_date_stamp,
-        headers.size_of_image,
-    );
-    if let Some(pdb) = image.pdb_info() {
-        println!("pdb       {} {}", pdb.signature(), pdb.path);
-    }
+  let data = fs::read(&exe).map_err(|error| format!("{}: {error}", exe.display()))?;
+  let image = ImageView::from_file(&data).map_err(|error| format!("{}: {error}", exe.display()))?;
+  let headers = image.headers();
+  println!("image     {}", exe.display());
+  println!(
+    "build     {} (stamp {:#010X}, image size {:#X})",
+    builds::identify(headers).map_or("unknown", |build| build.version),
+    headers.time_date_stamp,
+    headers.size_of_image,
+  );
+  if let Some(pdb) = image.pdb_info() {
+    println!("pdb       {} {}", pdb.signature(), pdb.path);
+  }
 
-    let scan = natives::scan(&image).map_err(|error| error.to_string())?;
-    println!(
-        "handlers  {} in {} functions, fingerprint {:016X}",
-        scan.entries.len(),
-        scan.functions_examined,
-        scan.fingerprint(),
-    );
-    let found = scan
-        .by_hash()
-        .map_err(|hash| format!("two handlers report the hash {hash:#018X}"))?;
+  let scan = natives::scan(&image).map_err(|error| error.to_string())?;
+  println!(
+    "handlers  {} in {} functions, fingerprint {:016X}",
+    scan.entries.len(),
+    scan.functions_examined,
+    scan.fingerprint(),
+  );
+  let found = scan
+    .by_hash()
+    .map_err(|hash| format!("two handlers report the hash {hash:#018X}"))?;
 
-    if !catalog.exists() {
-        println!(
-            "catalog   {} not found: nothing to compare with",
-            catalog.display()
-        );
-        return Ok(());
-    }
-    compare(&found, &read_catalog(&catalog)?)
+  if !catalog.exists() {
+    println!("catalog   {} not found: nothing to compare with", catalog.display());
+    return Ok(());
+  }
+  compare(&found, &read_catalog(&catalog)?)
 }
 
 struct CatalogEntry {
-    name: String,
-    hash: u64,
-    rva: u32,
+  name: String,
+  hash: u64,
+  rva: u32,
 }
 
 fn read_catalog(path: &Path) -> Result<Vec<CatalogEntry>, String> {
-    let fail = |what: &str| format!("{}: {what}", path.display());
-    let text = fs::read_to_string(path).map_err(|error| fail(&error.to_string()))?;
-    let root: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{FEFF}'))
-        .map_err(|error| fail(&error.to_string()))?;
+  let fail = |what: &str| format!("{}: {what}", path.display());
+  let text = fs::read_to_string(path).map_err(|error| fail(&error.to_string()))?;
+  let root: serde_json::Value =
+    serde_json::from_str(text.trim_start_matches('\u{FEFF}')).map_err(|error| fail(&error.to_string()))?;
 
-    let hex = |text: &str| {
-        text.strip_prefix("0x")
-            .and_then(|digits| u64::from_str_radix(digits, 16).ok())
-    };
-    let mut entries = Vec::new();
-    for natives in root
-        .as_object()
-        .ok_or_else(|| fail("not an object of namespaces"))?
-        .values()
+  // Text that is not a hex number is no value: the entry it stands in is reported below.
+  let hex = |text: &str| {
+    text
+      .strip_prefix("0x")
+      .and_then(|digits| u64::from_str_radix(digits, 16).ok())
+  };
+  let mut entries = Vec::new();
+  for natives in root
+    .as_object()
+    .ok_or_else(|| fail("not an object of namespaces"))?
+    .values()
+  {
+    for (hash, record) in natives
+      .as_object()
+      .ok_or_else(|| fail("a namespace is not an object"))?
     {
-        for (hash, record) in natives
-            .as_object()
-            .ok_or_else(|| fail("a namespace is not an object"))?
-        {
-            let rva = record["vi"]["rva"].as_str().and_then(hex);
-            let (Some(hash_value), Some(rva)) = (hex(hash), rva) else {
-                return Err(fail(&format!("{hash}: no usable hash or vi.rva")));
-            };
-            entries.push(CatalogEntry {
-                name: record["name"].as_str().unwrap_or("?").to_owned(),
-                hash: hash_value,
-                rva: rva as u32,
-            });
-        }
+      let rva = record["vi"]["rva"].as_str().and_then(hex);
+      let (Some(hash_value), Some(rva)) = (hex(hash), rva) else {
+        return Err(fail(&format!("{hash}: no usable hash or vi.rva")));
+      };
+      entries.push(CatalogEntry {
+        name: record["name"].as_str().unwrap_or("?").to_owned(),
+        hash: hash_value,
+        rva: rva as u32,
+      });
     }
-    Ok(entries)
+  }
+  Ok(entries)
 }
 
 fn compare(found: &HashMap<u64, u32>, catalog: &[CatalogEntry]) -> Result<(), String> {
-    let mut missing = Vec::new();
-    let mut moved = Vec::new();
-    for entry in catalog {
-        match found.get(&entry.hash) {
-            None => missing.push(format!(
-                "{:#018X} {} (catalog RVA {:#010X})",
-                entry.hash, entry.name, entry.rva
-            )),
-            Some(&rva) if rva != entry.rva => moved.push(format!(
-                "{:#018X} {}: catalog RVA {:#010X}, scan {:#010X}",
-                entry.hash, entry.name, entry.rva, rva
-            )),
-            Some(_) => {}
-        }
+  let mut missing = Vec::new();
+  let mut moved = Vec::new();
+  for entry in catalog {
+    match found.get(&entry.hash) {
+      None => missing.push(format!(
+        "{:#018X} {} (catalog RVA {:#010X})",
+        entry.hash, entry.name, entry.rva
+      )),
+      Some(&rva) if rva != entry.rva => moved.push(format!(
+        "{:#018X} {}: catalog RVA {:#010X}, scan {:#010X}",
+        entry.hash, entry.name, entry.rva, rva
+      )),
+      Some(_) => {}
     }
-    let cataloged: HashMap<u64, ()> = catalog.iter().map(|entry| (entry.hash, ())).collect();
-    let mut extra: Vec<_> = found
-        .iter()
-        .filter(|(hash, _)| !cataloged.contains_key(hash))
-        .collect();
-    extra.sort_by_key(|&(_, rva)| *rva);
-    let extra: Vec<String> = extra
-        .iter()
-        .map(|(hash, rva)| format!("{hash:#018X} at RVA {rva:#010X}"))
-        .collect();
+  }
+  let cataloged: HashMap<u64, ()> = catalog.iter().map(|entry| (entry.hash, ())).collect();
+  let mut extra: Vec<_> = found.iter().filter(|(hash, _)| !cataloged.contains_key(hash)).collect();
+  extra.sort_by_key(|&(_, rva)| *rva);
+  let extra: Vec<String> = extra
+    .iter()
+    .map(|(hash, rva)| format!("{hash:#018X} at RVA {rva:#010X}"))
+    .collect();
 
-    println!(
-        "catalog   {} natives: {} agree, {} missing from the scan, {} at another address; {} scanned handlers are not in the catalog",
-        catalog.len(),
-        catalog.len() - missing.len() - moved.len(),
-        missing.len(),
-        moved.len(),
-        extra.len(),
-    );
-    for (title, lines) in [
-        ("missing", &missing),
-        ("moved", &moved),
-        ("not in catalog", &extra),
-    ] {
-        for line in lines.iter().take(SHOWN) {
-            println!("  {title}: {line}");
-        }
-        if lines.len() > SHOWN {
-            println!("  {title}: ... and {} more", lines.len() - SHOWN);
-        }
+  println!(
+    "catalog   {} natives: {} agree, {} missing from the scan, {} at another address; {} scanned handlers are not in the catalog",
+    catalog.len(),
+    catalog.len() - missing.len() - moved.len(),
+    missing.len(),
+    moved.len(),
+    extra.len(),
+  );
+  for (title, lines) in [("missing", &missing), ("moved", &moved), ("not in catalog", &extra)] {
+    for line in lines.iter().take(SHOWN) {
+      println!("  {title}: {line}");
     }
+    if lines.len() > SHOWN {
+      println!("  {title}: ... and {} more", lines.len() - SHOWN);
+    }
+  }
 
-    if missing.is_empty() && moved.is_empty() {
-        Ok(())
-    } else {
-        Err("the scan disagrees with the catalog".to_owned())
-    }
+  if missing.is_empty() && moved.is_empty() {
+    Ok(())
+  } else {
+    Err("the scan disagrees with the catalog".to_owned())
+  }
 }

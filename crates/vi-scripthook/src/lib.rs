@@ -1,122 +1,126 @@
 //! The scripthook: a DLL in the process that runs the game.
 //!
-//! So far it finds the game's image and the native handlers in it, and writes
-//! what it found to `vi_scripthook.log` beside itself.
+//! It finds the game's image and the native handlers in it, then runs a tick on the game's script thread, and
+//! reports through `tracing` to `vi_scripthook.log` beside itself.
 
 #![cfg(windows)]
 
+mod commands;
+mod entry;
 mod image;
 mod logging;
-mod memory;
+mod tick;
 
-use std::ffi::{OsString, c_void};
-use std::os::windows::ffi::OsStringExt;
-use std::panic;
-use std::path::PathBuf;
-use std::thread;
-use std::time::{Duration, Instant};
+use std::{
+  collections::HashMap,
+  panic,
+  path::PathBuf,
+  thread,
+  time::{Duration, Instant},
+};
 
 use tracing::{error, info, warn};
 use vi_core::natives;
-use windows_sys::Win32::Foundation::HMODULE;
-use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
-use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
+use vi_process::module;
 
 use crate::image::GameImage;
 
 const LOG_FILE: &str = "vi_scripthook.log";
 
-/// How long to wait for larp to load the game. It does so within a second of
-/// starting; a process that never does (one of larp's other commands) is left
-/// alone after this.
+/// How long to wait for larp to load the game. It does so within a second of starting; a process that never does (one
+/// of larp's other commands) is left alone after this.
 const GAME_IMAGE_TIMEOUT: Duration = Duration::from_secs(120);
 const GAME_IMAGE_POLL: Duration = Duration::from_millis(100);
 
-#[unsafe(no_mangle)]
-extern "system" fn DllMain(module: HMODULE, reason: u32, _reserved: *mut c_void) -> i32 {
-    if reason == DLL_PROCESS_ATTACH {
-        // Nothing here may run under the loader lock, which DllMain holds.
-        let module = module as usize;
-        thread::spawn(move || start(module));
-    }
-    1
-}
-
+/// The scripthook's own thread, started when the DLL is loaded. `module` is this DLL.
 fn start(module: usize) {
-    let log_path = module_path(module).map(|path| path.with_file_name(LOG_FILE));
-    // Without a log there is no way to report anything; carry on regardless.
-    let _ = log_path.map(|path| logging::init(&path));
-    panic::set_hook(Box::new(|info| error!("panic: {info}")));
-    // A panic must not unwind into the thread's foreign caller.
-    let _ = panic::catch_unwind(run);
+  // Without a log there is no way to report anything, a failure to open it included; carry on regardless.
+  let _ = module::path(module).map(|path| logging::init(&path.with_file_name(LOG_FILE)));
+  panic::set_hook(Box::new(|info| error!("panic: {info}")));
+  // A panic must not take the thread, and with it the process, down: the hook above has logged it.
+  let _ = panic::catch_unwind(run);
 }
 
 fn run() {
-    let host = module_path(0).map_or_else(|| "?".to_owned(), |path| path.display().to_string());
-    info!(version = env!("CARGO_PKG_VERSION"), %host, "scripthook loaded");
+  info!(version = env!("CARGO_PKG_VERSION"), host = %path_text(module::path(0)), "scripthook loaded");
 
-    let Some(game) = wait_for_game() else {
-        let waited_s = GAME_IMAGE_TIMEOUT.as_secs();
-        warn!(waited_s, "no game image: nothing to do in this process");
-        return;
-    };
-    let file =
-        module_path(game.base).map_or_else(|| "?".to_owned(), |path| path.display().to_string());
-    let headers = game.view.headers();
-    info!(base = format_args!("{:#X}", game.base), %file, "game image found");
-    info!(
-        version = game.build.map_or("unknown", |build| build.version),
-        stamp = format_args!("{:#010X}", headers.time_date_stamp),
-        image_size = format_args!("{:#X}", headers.size_of_image),
-        "game build"
-    );
-    if game.build.is_none() {
-        warn!("the scripthook has not been checked against this game build");
-    }
-    if let Some(pdb) = game.view.pdb_info() {
-        info!(signature = %pdb.signature(), path = pdb.path, "game pdb");
-    }
+  let Some(game) = wait_for_game() else {
+    let waited_s = GAME_IMAGE_TIMEOUT.as_secs();
+    warn!(waited_s, "no game image: nothing to do in this process");
+    return;
+  };
+  info!(base = format_args!("{:#X}", game.base), file = %path_text(module::path(game.base)), "game image found");
+  describe_build(&game);
+  if let Some(natives) = scan_natives(&game) {
+    start_tick(&game, &natives);
+  }
+}
 
-    let started = Instant::now();
-    match natives::scan(&game.view) {
-        Ok(scan) => {
-            info!(
-                handlers = scan.entries.len(),
-                functions = scan.functions_examined,
-                fingerprint = format_args!("{:016X}", scan.fingerprint()),
-                elapsed_ms = started.elapsed().as_millis() as u64,
-                "natives scanned"
-            );
-            if let Err(hash) = scan.by_hash() {
-                error!(
-                    hash = format_args!("{hash:#018X}"),
-                    "two handlers report one hash"
-                );
-            }
-        }
-        Err(error) => error!(%error, "native scan failed"),
-    }
+fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>) {
+  match tick::install(game.base, natives) {
+    Ok(address) => info!(address = format_args!("{address:#X}"), "tick hook installed"),
+    Err(error) => error!(%error, "tick hook not installed"),
+  }
 }
 
 fn wait_for_game() -> Option<GameImage> {
-    let deadline = Instant::now() + GAME_IMAGE_TIMEOUT;
-    loop {
-        if let Some(game) = image::find() {
-            return Some(game);
-        }
-        if Instant::now() >= deadline {
-            return None;
-        }
-        thread::sleep(GAME_IMAGE_POLL);
+  let deadline = Instant::now() + GAME_IMAGE_TIMEOUT;
+  loop {
+    if let Some(game) = image::find() {
+      return Some(game);
     }
+    if Instant::now() >= deadline {
+      return None;
+    }
+    thread::sleep(GAME_IMAGE_POLL);
+  }
 }
 
-/// The file a module was loaded from. `0` is the process's program.
-fn module_path(module: usize) -> Option<PathBuf> {
-    let mut buffer = vec![0u16; 1024];
-    // SAFETY: the buffer is writable for the length passed.
-    let len =
-        unsafe { GetModuleFileNameW(module as HMODULE, buffer.as_mut_ptr(), buffer.len() as u32) }
-            as usize;
-    (len != 0 && len < buffer.len()).then(|| PathBuf::from(OsString::from_wide(&buffer[..len])))
+fn describe_build(game: &GameImage) {
+  let headers = game.view.headers();
+  info!(
+    version = game.build.map_or("unknown", |build| build.version),
+    stamp = format_args!("{:#010X}", headers.time_date_stamp),
+    image_size = format_args!("{:#X}", headers.size_of_image),
+    "game build"
+  );
+  if game.build.is_none() {
+    warn!("the scripthook has not been checked against this game build");
+  }
+  if let Some(pdb) = game.view.pdb_info() {
+    info!(signature = %pdb.signature(), path = pdb.path, "game pdb");
+  }
+}
+
+/// The game's native handlers, RVA by hash. `None` once the reason is logged.
+fn scan_natives(game: &GameImage) -> Option<HashMap<u64, u32>> {
+  let started = Instant::now();
+  let scan = match natives::scan(&game.view) {
+    Ok(scan) => scan,
+    Err(error) => {
+      error!(%error, "native scan failed");
+      return None;
+    }
+  };
+  info!(
+    handlers = scan.entries.len(),
+    functions = scan.functions_examined,
+    fingerprint = format_args!("{:016X}", scan.fingerprint()),
+    elapsed_ms = started.elapsed().as_millis() as u64,
+    "natives scanned"
+  );
+  match scan.by_hash() {
+    Ok(natives) => Some(natives),
+    Err(hash) => {
+      error!(
+        hash = format_args!("{hash:#018X}"),
+        "native scan failed: two handlers report one hash"
+      );
+      None
+    }
+  }
+}
+
+fn path_text(path: Option<PathBuf>) -> String {
+  path.map_or_else(|| "?".to_owned(), |path| path.display().to_string())
 }
