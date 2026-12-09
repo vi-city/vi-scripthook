@@ -19,6 +19,7 @@ mod network_group_text;
 pub mod own;
 pub mod pool;
 mod script_lock;
+mod script_table;
 pub mod sources;
 mod spatial_record_query;
 pub mod task_types;
@@ -121,6 +122,14 @@ fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Set
     game.base,
     &game.view,
     natives.get(&vi_natives::INDEXED_EMERGENT_ENTRY).copied(),
+  );
+  script_table::register(
+    game.base,
+    &game.view,
+    natives.get(&vi_natives::script_table::COPY_SCRIPT_TABLE_ENTRY).copied(),
+    natives
+      .get(&vi_natives::script_table::COPY_SCRIPT_TABLE_ENTRY_IF_AVAILABLE)
+      .copied(),
   );
   spatial_record_query::register(
     game.base,

@@ -6793,7 +6793,7 @@ pub unsafe fn copy_runtime_pool_request_link(
 #[inline]
 pub unsafe fn copy_script_table_entry(
   source: crate::types::ManagedObject,
-  table_key: i32,
+  table_key: u64,
   index: i32,
   type_descriptor: crate::types::HandlePair,
   reserved: u64,
@@ -6801,7 +6801,7 @@ pub unsafe fn copy_script_table_entry(
 ) {
   let mut __args = [
     source.0[0],
-    i64::from(table_key) as u64,
+    table_key,
     i64::from(index) as u64,
     type_descriptor.0[0],
     type_descriptor.0[1],
@@ -6821,7 +6821,7 @@ pub unsafe fn copy_script_table_entry(
 #[inline]
 pub unsafe fn copy_script_table_entry_if_available(
   source: crate::types::ManagedObject,
-  table_key: i32,
+  table_key: u64,
   index: i32,
   type_descriptor: crate::types::HandlePair,
   reserved: u64,
@@ -6829,7 +6829,7 @@ pub unsafe fn copy_script_table_entry_if_available(
 ) -> bool {
   let mut __args = [
     source.0[0],
-    i64::from(table_key) as u64,
+    table_key,
     i64::from(index) as u64,
     type_descriptor.0[0],
     type_descriptor.0[1],

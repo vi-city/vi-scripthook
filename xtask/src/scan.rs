@@ -182,6 +182,12 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
       .ok_or(vm::VmError::NotFound),
   );
   println!("tables    indexed emergent entry lookup {emergent_table}");
+  let script_table = place(
+    vi_core::script_table::routines(image)
+      .map(|rvas| rvas.component_by_hash)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("tables    script component page layout and lookup {script_table}");
   let query_volumes = place(
     vm::spatial_query_volumes(image)
       .map(|rvas| rvas.lookup)

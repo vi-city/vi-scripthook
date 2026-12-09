@@ -326,6 +326,19 @@ An unavailable scope, including a busy lock, throws. A custom host registers the
 with `vi_natives::set_emergent_entry_scope`. Rust callers can use `vi_natives::with_emergent_entry`
 to hold the selected entry through the generated wrapper.
 
+Use `natives.copyScriptTableEntry(tableKey, index, componentHash)` to get a `Uint8Array` copy
+of a registered script table component. Pass the full table key and the registered component hash
+as `bigint`, and a nonnegative signed 32-bit element index. The host checks the key generations,
+component presence and index while holding the script lock. It derives the copy size from the live
+type descriptor and rejects records the VM traces for references. Editing the returned bytes
+has no effect on the table.
+
+`natives.copyScriptTableEntryIfAvailable` returns `null` for an expired key, missing component, or
+out-of-range element. The strict form throws in those cases. Both throw if the host is unavailable
+or the registered type cannot be copied as plain bytes. Rust callers can use the corresponding
+functions in `vi_natives::script_table`. A custom host can register a snapshot reader with
+`vi_natives::script_table::set_reader`.
+
 `natives.submitSpatialRecordQuery({ position, radius, maxResults })` returns the request ID. Only
 `position` is required. The initializer defaults to a radius of 100 and up to 100 results. This family
 accepts a maximum result count from 0 to 65,535. Pass `volumeRequirements` and `volumePreferences`

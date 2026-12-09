@@ -363,7 +363,7 @@ pub fn network_record_text_writer(image: &ImageView<'_>) -> Option<u32> {
   verified_rva(image, RVA, BODY)
 }
 
-fn verified_rva(image: &ImageView<'_>, rva: u32, body: &str) -> Option<u32> {
+pub(crate) fn verified_rva(image: &ImageView<'_>, rva: u32, body: &str) -> Option<u32> {
   if builds::identify(image.headers())?.version != "1.0.2.1" {
     return None;
   }

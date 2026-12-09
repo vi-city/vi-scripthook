@@ -48,6 +48,7 @@ mod render_record;
 mod scoped_options;
 mod scoped_query;
 mod script_context;
+pub mod script_table;
 mod shape_tests;
 pub mod signature;
 mod spatial_record_query;
