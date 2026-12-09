@@ -1,6 +1,25 @@
 use vi_core::scoped_event::{Registry, batch};
 
 #[test]
+fn direct_event_snapshots_include_network_records_and_check_the_writer() {
+  use vi_core::scoped_event::payload::{Layout, direct_layout};
+
+  for (hash, vtable, writer, bytes) in [
+    (0x1A42_1B89, 0x0618_7370, 0x0220_7B30, 12),
+    (0xB9E4_3EC4, 0x0624_6D70, 0x0220_C860, 8),
+    (0xD72D_7FF2, 0x063A_6980, 0x02F5_93E0, 140),
+    (0x545C_9E04, 0x063D_C260, 0x0323_C1F0, 272),
+  ] {
+    assert_eq!(
+      direct_layout(hash, vtable, writer),
+      Some(Layout { bytes, reference: None })
+    );
+    assert_eq!(direct_layout(hash ^ 1, vtable, writer), None);
+    assert_eq!(direct_layout(hash, vtable, writer ^ 1), None);
+  }
+}
+
+#[test]
 fn category_four_reads_records_from_both_verified_queued_event_natives() {
   use vi_core::scoped_event::payload::{Layout, queued_layout};
 
