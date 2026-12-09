@@ -2,6 +2,9 @@
 //!
 //! What a script asks is sent to vi-rml's own thread and done there. The tick never waits for it: the thread that
 //! presents the game's frames may be waiting for the tick.
+//!
+//! What the scripts ask in one tick is sent as one piece when the tick ends (`flush`), so a frame is drawn with all
+//! of it or none: an element moved by two properties is not shown with one of them.
 
 use std::{
   collections::HashMap,
@@ -18,10 +21,14 @@ use vi_rml::{Document, InFrame, Ui};
 /// characters another font lacks, and the bold.
 const FONTS: [(&str, bool); 2] = [("segoeui.ttf", true), ("segoeuib.ttf", false)];
 
+type Work = Box<dyn FnOnce(&Drawn, &mut Ui) + Send>;
+
 struct Drawn {
   frames: InFrame,
   /// The documents by the numbers the scripts know them by. Touched on vi-rml's thread alone.
   documents: Mutex<HashMap<u32, Document>>,
+  /// What the scripts asked since the last tick ended. Only the tick adds to it and takes it, one tick at a time.
+  asked: Mutex<Vec<Work>>,
 }
 
 static DRAWN: OnceLock<Drawn> = OnceLock::new();
@@ -39,6 +46,7 @@ pub fn start() {
   let drawn = Drawn {
     frames,
     documents: Mutex::new(HashMap::new()),
+    asked: Mutex::new(Vec::new()),
   };
   if DRAWN.set(drawn).is_err() {
     return;
@@ -67,7 +75,18 @@ fn load_fonts(ui: &mut Ui) {
 
 fn send(work: impl FnOnce(&Drawn, &mut Ui) + Send + 'static) {
   if let Some(drawn) = DRAWN.get() {
-    drawn.frames.send(move |ui| work(drawn, ui));
+    drawn.asked.lock().push(Box::new(work));
+  }
+}
+
+/// Sends what the scripts asked in the tick that ends, to be done together before the next frame is drawn.
+pub fn flush() {
+  let Some(drawn) = DRAWN.get() else { return };
+  let asked = std::mem::take(&mut *drawn.asked.lock());
+  if !asked.is_empty() {
+    drawn
+      .frames
+      .send(move |ui| asked.into_iter().for_each(|work| work(drawn, ui)));
   }
 }
 

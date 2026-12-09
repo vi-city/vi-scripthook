@@ -295,6 +295,7 @@ impl State {
     self.inbox.note_tick(frame);
     self.do_jobs(settings);
     self.finish_evals();
+    crate::ui::flush();
     let seen = self.tasks.look(now);
     self.tasks.report(&seen);
     self.scripts.note(context::Script::current());
