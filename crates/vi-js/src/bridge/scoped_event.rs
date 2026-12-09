@@ -1,10 +1,16 @@
 use rquickjs::{Array, Ctx, Exception, Object, TypedArray, Value};
-use vi_natives::scoped_event::{
-  ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT, EventPayload, ReferenceValue,
-  TRIGGER_NETWORK_SCRIPT_EVENT, advance_cursor, dispatch, enqueue, trigger_network_script_event,
+use vi_natives::{
+  NativeInfo,
+  scoped_event::{
+    ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT, EventPayload, ReferenceValue,
+    TRIGGER_NETWORK_SCRIPT_EVENT, advance_cursor, dispatch, enqueue, trigger_network_script_event,
+  },
 };
 
 use crate::marshal;
+
+const PREPARE_EVENT_LIST: u64 = 0x4566_E7F7_29CA_9638;
+const REGISTER_SUBSCRIPTION: u64 = 0xC148_E399_94ED_217E;
 
 pub(crate) fn signature(hash: u64) -> Option<String> {
   let signature = match hash {
@@ -15,6 +21,7 @@ pub(crate) fn signature(hash: u64) -> Option<String> {
       "(eventCategory: number, eventIndex: number): [status: number, payload: { bytes: Uint8Array; reference: { offset: number; value: string | Uint32Array | BigUint64Array | null } | null } | null]"
     }
     ENQUEUE_TYPED_EVENT | TRIGGER_NETWORK_SCRIPT_EVENT => "(eventTypeHash: number, payload: Uint8Array): void",
+    PREPARE_EVENT_LIST => "(eventCategory: number): number",
     _ => return None,
   };
   Some(signature.to_owned())
@@ -25,6 +32,26 @@ pub(super) fn handles(hash: u64) -> bool {
     hash,
     ADVANCE_EVENT_CURSOR | DISPATCH_SCOPED_EVENT | ENQUEUE_TYPED_EVENT | TRIGGER_NETWORK_SCRIPT_EVENT
   )
+}
+
+pub(super) fn prepares_event_list(hash: u64) -> bool {
+  matches!(hash, PREPARE_EVENT_LIST | REGISTER_SUBSCRIPTION)
+}
+
+pub(super) fn prepare<'js>(
+  ctx: &Ctx<'js>,
+  native: &'static NativeInfo,
+  args: &[Value<'js>],
+) -> rquickjs::Result<Value<'js>> {
+  let Some(category) = args.first() else {
+    return super::call(ctx, native, args);
+  };
+  let category = integer(ctx, "eventCategory", category)?;
+  // 0x14124C9C0 indexes the subscription lists by category. The context has nine lists at +0..+144.
+  if vi_core::scoped_event::Registry::for_category(category).is_none() {
+    return Err(Exception::throw_range(ctx, "Event category must be between 0 and 8"));
+  }
+  super::call(ctx, native, args)
 }
 
 pub(super) fn call<'js>(ctx: &Ctx<'js>, hash: u64, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {

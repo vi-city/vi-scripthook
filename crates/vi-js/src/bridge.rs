@@ -66,7 +66,7 @@ pub fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
         let (promised, raw) = forms.of(ctx, native, of)?;
         (promised, Some(raw))
       }
-      None => match special::function(ctx, native.hash)? {
+      None => match special::function(ctx, native)? {
         Some(function) => (function, None),
         None => {
           let call = move |ctx: Ctx<'js>, args: Rest<Value<'js>>| call(&ctx, native, &args.0);

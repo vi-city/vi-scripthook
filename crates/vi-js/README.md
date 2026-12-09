@@ -415,8 +415,10 @@ scope throws before submission. For these filters a custom host registers
 `vi_natives::set_spatial_volume_scope`. Rust callers can use `vi_natives::with_spatial_volumes`.
 
 `natives.tryAdvanceScopedEntryCursor(eventCategory, cursor, capacity)` returns
-`[hasMore, nextCursor, eventTypes]`. Prepare the list for that category with
-`natives.getCurrentScriptContextIndexedValue(eventCategory)` and start at cursor zero.
+`[hasMore, nextCursor, eventTypes]`. First subscribe to the event hash with
+`natives.registerScriptEventSubscription(eventCategory, eventTypeHash)`. In each script tick,
+prepare the list with `natives.getCurrentScriptContextIndexedValue(eventCategory)`.
+It returns the number of matching slots. Categories range from 0 through 8. Start at cursor zero.
 The returned `Uint32Array` contains exactly the event type IDs for this batch. A zero capacity
 checks whether there is more data and leaves the cursor in place. Read each list in the same
 script tick and prepare a new list after switching categories. An unavailable registry or stale
@@ -432,6 +434,21 @@ If the record has a managed field, `payload.reference` gives its byte offset and
 The stock host handles verified layouts from the category-0 name table, verified classes
 that store their event hash directly, and category-4 queued events with known untraced VM types. It throws for an unsupported layout before invoking its
 serializer. The Rust entry point is `vi_natives::scoped_event::dispatch`.
+
+```js
+const category = 4;
+const eventType = 0xA50E1864;
+natives.registerScriptEventSubscription(category, eventType);
+
+// Call in the tick where you want to read events, after the game publishes them.
+function readEvents() {
+  const count = natives.getCurrentScriptContextIndexedValue(category);
+  for (let index = 0; index < count; index++) {
+    const [status, payload] = natives.dispatchScopedScriptOperation(category, index);
+    if (status === 0 && payload !== null) console.log(payload.bytes);
+  }
+}
+```
 
 `natives.dispatchTypedEventToTarget(eventTypeHash, payload)` queues an event in the game's
 script event registry. Pass the hash of a known untraced VM record and a `Uint8Array` of exactly

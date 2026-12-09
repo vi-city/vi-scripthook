@@ -59,6 +59,45 @@ fn scoped_event_cursor_returns_only_written_hashes_and_rejects_bad_arguments() {
 }
 
 #[test]
+fn scoped_event_registration_and_preparation_only_forward_valid_categories() {
+  use std::sync::atomic::{AtomicUsize, Ordering};
+
+  static CALLS: AtomicUsize = AtomicUsize::new(0);
+  vi_natives::set_invoker(|hash, args, ret| {
+    match hash {
+      0xC148_E399_94ED_217E => {
+        assert_eq!(args, [4, 0xA50E_1864]);
+        assert!(ret.is_empty());
+      }
+      0x4566_E7F7_29CA_9638 => {
+        assert_eq!(args, [4]);
+        ret[0] = 3;
+      }
+      _ => panic!("unexpected call"),
+    }
+    CALLS.fetch_add(1, Ordering::Relaxed);
+  })
+  .expect("test invoker");
+  let engine = Engine::new(Duration::from_millis(200)).expect("test engine");
+  let script = r"
+    const subscribe = natives.registerScriptEventSubscription;
+    const prepare = natives.getCurrentScriptContextIndexedValue;
+    for (const category of [-1, 9, 1.5]) {
+      for (const call of [() => subscribe(category, 0xA50E1864), () => prepare(category)]) {
+        try { call(); return false; } catch (error) {
+          if (!error.message.includes('eventCategory') && !error.message.includes('Event category')) return false;
+        }
+      }
+    }
+    subscribe(4, 0xA50E1864);
+    return prepare(4) === 3;
+  ";
+  let id = engine.eval(script, None, Instant::now()).expect("run script");
+  assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
+  assert_eq!(CALLS.load(Ordering::Relaxed), 2);
+}
+
+#[test]
 fn scoped_event_dispatch_returns_owned_bytes_and_typed_references() {
   use vi_natives::scoped_event::{DispatchResult, EventPayload, EventReference, ReferenceValue, set_dispatcher};
 
