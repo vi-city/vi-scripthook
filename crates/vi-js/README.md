@@ -243,6 +243,11 @@ What a script passes for a reference is its direction in the prototype:
 
 For `in` and `inout`, `undefined` and `null` stand for a value that is all zero.
 
+`natives.getEntityFactionTraceInfo(entity, traceInstanceKey)` returns `[found, trace]`. A miss returns
+`[false, null]`. On success, `trace` contains copied fields and an `entryIds` array. The stock host runs this
+call inside a verified VM dispatch tick. A host using its own invoker must supply a managed output scope for
+the bridge to call it.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

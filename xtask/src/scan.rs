@@ -140,4 +140,10 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
     place(vm::dispatch(image)),
     place(counter)
   );
+  let roots = if vm::supports_native_stack_roots(image) {
+    "verified"
+  } else {
+    "unavailable"
+  };
+  println!("vm roots  native stack capture {roots}");
 }

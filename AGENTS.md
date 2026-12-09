@@ -135,16 +135,17 @@ Hard requirements:
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
    `crates/vi-natives/src/generated/` (the generated wrappers), `invoker.rs` (the host's function pointer)
    and `entity_reference.rs` (calls the game's entity resolver);
-   `crates/vi-js/src/bridge.rs` (a script's call of a command);
+   `crates/vi-js/src/bridge.rs` (a script's call of a command) and `bridge/faction_trace.rs` (copies a VM object);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
-   of the game's handlers) and `tick.rs` (MinHook's hook, and the detour the game calls). Among the tests:
+   of the game's handlers), `native_scope.rs` (the VM's thread-local native depth) and `tick.rs` (MinHook's hook,
+   and the detour the game calls). Among the tests:
    `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs` and the `crates/vi-js/tests/` files
    `scripts.rs`, `costs.rs`, `volume_component.rs`, `ped_interaction.rs`, `interaction_target.rs` and
    `fixed_output_records.rs`, `sized_output_buffer.rs`, `native_input_records.rs`, `native_dword_records.rs` and
    `camera_event_records.rs`, `native_embedded_records.rs`, `native_descriptors.rs`, `spatial_requests.rs` and
    `shape_test_entities.rs`, `task_requests.rs`, `keyed_interaction_records.rs`, `render_record.rs`
    `ability_and_entity_status.rs`, `transport_entry.rs`, `entity_reference.rs`, `scoped_entry_query.rs`
-   and `scoped_options.rs`.
+   `scoped_options.rs` and `faction_trace.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.

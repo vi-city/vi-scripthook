@@ -39,6 +39,11 @@ type ScriptContextSlotFlags = {
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
 type WorldSample = { position: Vector3; angleDegrees: number };
+type FactionTraceInfo = {
+  key: number; relatedEntity: Entity | null; traceType: number; entryIds: number[]; position: Vector3;
+  value56: number; value60: number; flag64: boolean; flag65: boolean;
+  elapsedTicks68: number; elapsedTicks72: number; dword76: number; byte80: number;
+};
 type ItemInteractionStartParameters = {
   interactionKey: number; cachedInteractionId: number; dword12: number; dword52: number;
   options: readonly [byte62: number, byte63: number, byte64: number, byte65: number, byte66: number];
@@ -393,6 +398,7 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Pointer if parameter.nullable => taken.push((parameter.name, "null".to_owned(), false)),
       Param::Pointer => return None,
+      kind if kind.is_faction_trace_output() => written.push("FactionTraceInfo | null".to_owned()),
       Param::Reference { pointee, access, .. } => {
         if access != Access::Out {
           let ty = taken_type(pointee);

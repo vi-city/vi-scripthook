@@ -158,3 +158,19 @@ pub enum Param {
     access: Access,
   },
 }
+
+impl Param {
+  pub fn is_faction_trace_output(self) -> bool {
+    matches!(
+      self,
+      Self::Reference {
+        pointee: Value::Opaque {
+          name: "managedFactionTraceInfo",
+          cells: 1
+        },
+        bytes: 8,
+        access: Access::Out,
+      }
+    )
+  }
+}

@@ -20,6 +20,8 @@
 //! - The signature is the prototype's, worked out from the game's handler and the scripts that call it. A wrong one
 //!   makes the handler read cells that were not passed or write more than was reserved.
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
+//! - Keep managed outputs, such as the object reference from `GET_ENTITY_FACTION_TRACE_INFO`, rooted for the call and
+//!   any subsequent read. The JS bridge uses the host's managed output scope and copies the fields.
 
 mod buffer;
 mod descriptors;
@@ -56,7 +58,9 @@ pub use hash32_array::{Hash32ArrayError, PackedHash32Array};
 pub use input_records::{
   InputRecordCells, InteractionActionSettings, PreparedInputRecord, UiStateEventData, VehicleManagementEventData,
 };
-pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
+pub use invoker::{
+  Invoker, InvokerAlreadySet, ManagedOutputScope, invoke, set_invoker, set_managed_output_scope, with_managed_output,
+};
 pub use physical_attachment::{AttachmentBone, AttachmentRotationOrder, PhysicalAttachmentParameters};
 pub use records::{
   CameraStateRecord, EventStartData, InteractionTargetState, KeyCodeInfo, KeyedRecordData, KeyedRecordState,

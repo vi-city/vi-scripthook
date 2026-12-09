@@ -93,6 +93,26 @@ pub fn dispatch(image: &ImageView<'_>) -> Result<u32, VmError> {
   find_unique(image, &pattern)
 }
 
+/// Checks the TLS accesses used by the dispatcher, the GC read gate and the native stack capture in build 1.0.2.1.
+pub fn supports_native_stack_roots(image: &ImageView<'_>) -> bool {
+  builds::identify(image.headers()).is_some_and(|build| build.version == "1.0.2.1")
+    && [
+      (
+        0x03DE_22E3,
+        "65 48 8B 04 25 58 00 00 00 48 8B 18 48 8B 83 70 14 00 00 8B 80 88 39 00 00 FF 84 83 70 12 00 00",
+      ),
+      (0x0067_1607, "41 8B 86 88 39 00 00 48 8B 09 83 BC 81 60 14 00 00 00"),
+      (0x03E1_B0E3, "8B 89 88 39 00 00 48 8B 00 83 BC 88 70 12 00 00 00"),
+    ]
+    .into_iter()
+    .all(|(rva, bytes)| {
+      let pattern = Pattern::parse(bytes).expect("the native stack root pattern is well formed");
+      image
+        .slice(rva, pattern.len())
+        .is_some_and(|code| pattern.matches(code))
+    })
+}
+
 /// The RVA of the game's frame counter, a 32-bit number one higher each frame: what `GET_FRAME_COUNT` returns. It
 /// is found from that command's handler, at `handler`, which reads it through a function of its own.
 pub fn frame_counter(image: &ImageView<'_>, handler: u32) -> Result<u32, VmError> {

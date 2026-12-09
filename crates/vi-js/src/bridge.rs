@@ -11,8 +11,11 @@
 
 #![allow(unsafe_code)]
 
+mod faction_trace;
+
 use std::ffi::CString;
 
+use faction_trace::FactionTrace;
 use rquickjs::{Array, Ctx, Exception, Function, Object, TypedArray, Value, function::Rest, qjs};
 use smallvec::SmallVec;
 use tracing::error;
@@ -80,6 +83,7 @@ enum Passed {
     target: usize,
   },
   ByteBuffer(usize),
+  FactionTrace,
   Zero,
 }
 
@@ -87,6 +91,7 @@ enum Passed {
 enum Written {
   Slot { kind: Kind, bytes: u16, at: usize },
   ByteBuffer(usize),
+  FactionTrace,
 }
 
 /// Everything a call passes, laid out before any address is taken of it. Each list holds in place what a command
@@ -325,6 +330,10 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
     let arg = if takes(parameter) { arguments.next() } else { None };
     let given = arg.filter(|arg| !arg.is_null() && !arg.is_undefined());
     let passed = match (parameter.param, given) {
+      (kind, _) if kind.is_faction_trace_output() => {
+        laid.written.push(Written::FactionTrace);
+        Passed::FactionTrace
+      }
       // What a command writes always has somewhere to go, so the script gets as many values every time: only a
       // reference the command reads and no more is zero for `null`.
       (Param::Reference { pointee, bytes, access }, given)
@@ -410,6 +419,8 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
   // Nothing grows from here on, so the strings, records and slots stay in place through the call.
   let slot_base = slots.as_mut_ptr();
   let mut cells = Cells::new();
+  let mut faction_trace_cell = 0u64;
+  let mut writes_faction_trace = false;
   for passed in &laid.passed {
     match *passed {
       Passed::Cells(at, count) => cells.extend_from_slice(&laid.values[at..at + count]),
@@ -429,27 +440,56 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
           .ok_or_else(|| Exception::throw_type(ctx, "Native output byte buffer is detached"))?;
         cells.push(bytes.as_ptr().cast::<u8>() as u64);
       }
+      Passed::FactionTrace => {
+        writes_faction_trace = true;
+        cells.push((&raw mut faction_trace_cell) as u64);
+      }
       Passed::Zero => cells.push(0),
     }
   }
   let mut ret = Cells::from_elem(0, native.ret.map_or(0, Kind::cells));
   let began = meter::calling();
-  // SAFETY: the cells are laid out as the prototype of this command says, with every pointer among them aimed at a
-  // string, record, zeroed cells or a private byte buffer, sized by the prototype and live through the call.
-  // Scripts run in the tick, on the game's script thread. Whether the prototype is right is vi-decompiler's word, as
-  // for the generated wrappers.
-  unsafe { vi_natives::invoke(native.hash, &mut cells, &mut ret) };
+  let invoke = |cells: &mut [u64], ret: &mut [u64]| {
+    // SAFETY: the cells are laid out as the prototype says. The pointed-to values stay live through the native,
+    // and managed output calls run inside the host's scope on the script thread.
+    unsafe { vi_natives::invoke(native.hash, cells, ret) };
+  };
+  let faction_trace = if writes_faction_trace {
+    vi_natives::with_managed_output(|| {
+      invoke(&mut cells, &mut ret);
+      if ret.first() == Some(&0) {
+        return Ok(None);
+      }
+      // SAFETY: the native's output cell is stack-resident and the host keeps the object live during this copy.
+      unsafe { FactionTrace::copy_from_vm(faction_trace_cell) }.map(Some)
+    })
+    .ok_or_else(|| Exception::throw_message(ctx, "Managed native output is unavailable on this script thread"))?
+    .map_err(|error| Exception::throw_message(ctx, &error.to_string()))?
+  } else {
+    invoke(&mut cells, &mut ret);
+    None
+  };
   meter::called(native, began);
-
-  let undefined = Value::new_undefined(ctx.clone());
   let result = native
     .ret
     .map(|kind| marshal::from_cells(ctx, kind, &ret))
     .transpose()?;
-  if laid.written.is_empty() {
+  finish(ctx, result, slots, &laid.written, &laid.byte_buffers, faction_trace)
+}
+
+fn finish<'js>(
+  ctx: &Ctx<'js>,
+  result: Option<Value<'js>>,
+  slots: &mut [u64],
+  written: &[Written],
+  byte_buffers: &[TypedArray<'js, u8>],
+  mut faction_trace: Option<FactionTrace>,
+) -> rquickjs::Result<Value<'js>> {
+  let undefined = Value::new_undefined(ctx.clone());
+  if written.is_empty() {
     return Ok(result.unwrap_or(undefined));
   }
-  for written in &laid.written {
+  for written in written {
     // The handler wrote that many bytes: what is above them in the cell is not the value's.
     if let Written::Slot { bytes, at, .. } = *written
       && bytes < 8
@@ -457,12 +497,16 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
       slots[at] &= (1 << (bytes * 8)) - 1;
     }
   }
-  let mut written = laid.written.iter().map(|written| match *written {
+  let written_count = written.len();
+  let mut written = written.iter().map(|written| match *written {
     Written::Slot { kind, at, .. } => marshal::from_cells(ctx, kind, &slots[at..]),
-    Written::ByteBuffer(index) => Ok(laid.byte_buffers[index].clone().into_value()),
+    Written::ByteBuffer(index) => Ok(byte_buffers[index].clone().into_value()),
+    Written::FactionTrace => faction_trace
+      .take()
+      .map_or_else(|| Ok(Value::new_null(ctx.clone())), |trace| trace.into_js(ctx)),
   });
   // The one value of a command that gives nothing else is that value, not an array of it.
-  if result.is_none() && laid.written.len() == 1 {
+  if result.is_none() && written_count == 1 {
     return written.next().unwrap_or(Ok(undefined));
   }
   let returned = Array::new(ctx.clone())?;

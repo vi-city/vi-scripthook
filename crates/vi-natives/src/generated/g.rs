@@ -4189,10 +4189,13 @@ pub unsafe fn get_entity_discoverable_name_string(entity: impl Into<crate::types
 pub unsafe fn get_entity_faction_trace_info(
   source_entity: impl Into<crate::types::Entity>,
   trace_instance_key: u64,
-  trace_info: *mut ::core::ffi::c_void,
+  trace_info: &mut crate::types::ManagedFactionTraceInfo,
 ) -> bool {
   let __p0: crate::types::Entity = source_entity.into();
-  let mut __args = [__p0.0[0], __p0.0[1], trace_instance_key, trace_info as u64];
+  let mut __args = [__p0.0[0], __p0.0[1], trace_instance_key, {
+    trace_info.0 = [0; 1];
+    trace_info.0.as_mut_ptr() as u64
+  }];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB508B6766FBBCC27, &mut __args, &mut __ret) };

@@ -194,7 +194,7 @@ unsafe extern "win64" fn on_dispatch(vm: *mut c_void, method: u32, args: *mut u6
   // life; the game writes it once a frame, between the frames' scripts.
   let frame = unsafe { (counter as *const i32).read_volatile() };
   if ticker.claimed.load(Ordering::Relaxed) != frame && ticker.claimed.swap(frame, Ordering::AcqRel) != frame {
-    ticker.on_script_thread();
+    crate::native_scope::during_dispatch_tick(|| ticker.on_script_thread());
   }
   result
 }

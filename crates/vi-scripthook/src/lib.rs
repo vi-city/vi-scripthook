@@ -8,6 +8,7 @@ mod image;
 mod link;
 mod logging;
 mod mcp;
+mod native_scope;
 mod tick;
 
 use std::{
@@ -86,6 +87,7 @@ fn start_mcp(own_path: Option<&Path>, config: &config::Config, log_dir: &Path) {
 
 fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Settings, inbox: Inbox) {
   handlers::register_entity_resolver(game.base, &game.view);
+  native_scope::register(&game.view);
   if let Err(error) = vi_js::keys::set_namer(input::key_named) {
     warn!(%error, "the scripts name the keys as before");
   }
