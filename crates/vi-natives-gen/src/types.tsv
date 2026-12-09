@@ -1,5 +1,6 @@
 # name	cells	bytes behind a reference (- where not known)
-# Copied from `ValueType` of vi-decompiler (src/catalog.rs, commit a89ffb4): `cells()` and `reference_bytes()`.
+# Copied from `ValueType` of vi-decompiler (src/catalog.rs, commit 653aab4 and its working tree of 2026-12-09, which adds
+# objectComponentSpatialDescriptor): `cells()` and `reference_bytes()`.
 activeCameraState	5	40
 activityTransitionParameters	8	64
 animSceneReference	2	16
@@ -8,7 +9,9 @@ bool	1	1
 bool32	1	4
 cString	1	-
 camera	1	4
+cameraActionEventData	4	28
 cameraDofParameters	4	29
+cameraStateRecord	4	32
 cameraVectorPairBlendData	5	40
 catalogItemDetails	11	88
 cell	1	-
@@ -30,11 +33,16 @@ controlTargetId	1	8
 crowdAudioDefinitionId	1	4
 crowdAudioDefinitionSetId	1	4
 dataBindingId	1	4
+descriptorQueueRequest	5	40
 durationSpatialCommandData	4	32
+engineEntityReference	1	8
 enterCoverParameters	16	128
 entity	2	16
 entityCallbackHandle	2	16
+entityComponent33DefaultDescriptor	6	44
+entityComponent33Descriptor	6	48
 entityContextRecord	5	40
+entityOrPositionSpatialRequest	7	49
 entityRecordData	5	40
 entityReferenceId	1	4
 entityReferenceParameters	6	48
@@ -44,6 +52,7 @@ entitySpatialRequestSettings	14	112
 entitySpatialRequestTarget	6	48
 entityTargetTaskParameters	16	128
 entityType	1	4
+eventStartData	7	52
 exitTransportTaskParameters	22	176
 extendedCharacterSwitchPedPair	5	40
 fireId	1	4
@@ -62,6 +71,7 @@ hash32	1	4
 hash32CellSpan	2	16
 hash32Span	2	-
 hash64	1	8
+ikPointAtParameters	10	76
 incidentEntryData	6	48
 incidentId	1	4
 indexedEntityComponentData	2	16
@@ -71,12 +81,14 @@ int64	1	8
 int8	1	1
 interactionActionCreationConfiguration	22	176
 interactionActionId	1	4
+interactionActionSettings	3	24
 interactionActionTargetConfiguration	8	64
 interactionActionTargetData	6	48
 interactionActionTargetDwords	2	12
 interactionPositionOptions	1	8
 interactionPromptId	1	4
 interactionPromptParameters	18	144
+interactionTargetState	8	64
 interior	1	4
 inventoryChangeId	1	4
 inventoryChangeReceiptId	1	4
@@ -102,17 +114,22 @@ itemDatabaseItemValue	3	24
 itemDatabasePriceModifier	3	24
 itemDatabaseSlotInfo	2	12
 itemDatabaseUiData	3	24
+itemInteractionStartParameters	9	67
 itemPromptInfoRequest	11	84
 itemSet	1	4
 itemSetEntryId	1	4
+keyCodeInfo	6	48
 keyedCollectionPayload	2	16
 keyedLookupPairs	3	24
 keyedManagedCollectionData	4	28
 keyedManagedCollectionHeader	2	16
+keyedRecordData	7	52
 keyedRecordState	2	12
 keyedRegistryEntryRecord	8	64
 keyedSpatialSample	4	28
 keyedTransformAuxiliaryData	2	16
+linkedEntriesDescriptor	5	40
+locationActionEventData	5	36
 lookAtRequestParameters	15	120
 lookupRecordDetails	4	28
 lookupRecordHeader	2	12
@@ -208,6 +225,8 @@ managedWantedIncidentInformation	1	-
 managedWeaponStateDataArray	1	8
 managedWorldEventRequestHandleArray	1	8
 managedWorldSample	1	-
+meleeTaskParameters	9	68
+microgameOverEventData	4	28
 missionInventoryOptions	1	7
 missionSectionOptions	4	32
 missionSectionSelection	1	7
@@ -216,14 +235,18 @@ nativeDataPointer	1	-
 nativeWorldEventRequestHandle	1	4
 navmeshBlockingObjectId	1	4
 navmeshPath	1	4
+networkEntryDescriptor	3	20
 nonInteractiveEventParameters	22	176
 object	2	16
+objectComponentSpatialDescriptor	13	104
 objectComponentTaskParameters	14	112
 objectLookupSpatialData	6	48
 objectSpatialQueryResult	10	80
 offsetLookupEntryData	3	22
 outfitCollectionId	1	4
 packedCommandParameters	7	56
+packedFourEntryRequestData	3	24
+packedHash32Array	1	-
 packedKeyPairOptions	5	40
 packedRuntimeRequestParameters	4	32
 particleFxHandle	1	4
@@ -240,11 +263,13 @@ pedVehicleTaskRequest	7	56
 pedWaypointConfiguration	16	128
 pedWeaponRequest	12	96
 photoModeCameraSettings	4	32
+physicalAttachmentParameters	12	96
 pickup	2	16
 playerControllerActionRequest	1	8
 playerEntityCommandOptions	5	40
 playerEntityOptions	1	2
 playerIndex	1	-
+playerProgressEventData	4	32
 playerRecordId	1	4
 playerRegistryResultSpan	2	16
 playerTransitionParameters	12	96
@@ -259,6 +284,7 @@ registryAggregateResult	5	40
 registryComponentData	2	16
 registryEntryIdCellSpan	2	16
 registryEntryIndex	1	8
+renderRecordParameters	16	128
 requestSlotConfiguration	8	64
 rigidTransform	4	32
 routeProjectionRequest	11	84
@@ -273,6 +299,8 @@ scopedEntityQuery	29	228
 scopedEntitySelection	3	22
 scopedEntryInformation	6	48
 scopedPlacement	6	48
+scopedRecordOptions	5	33
+scopedRecordSlot	1	4
 scopedRecordSnapshot	10	80
 scopedRecordTaggedValue	2	12
 scriptAreaEntryData	32	256
@@ -281,6 +309,7 @@ scriptCollectionQuery	4	32
 scriptContextAssociationOptions	1	6
 scriptContextEntryData	6	48
 scriptContextEntryOptions	1	7
+scriptContextSlotFlags	8	64
 scriptEventPayload	2	16
 scriptGuid	2	16
 scriptIndexedDescriptor	2	12
@@ -291,7 +320,9 @@ scriptSpeechId	1	4
 scriptedSceneId	1	4
 secondaryVariantRecord	3	24
 selectedRegistryRecord	2	16
+shapeTestEntityList	1	-
 shapeTestId	1	4
+sharedState24	3	24
 shockingEventId	1	4
 shockingEventParameters	20	160
 shootTaskParameters	13	104
@@ -300,26 +331,36 @@ shopTemplateItemGroup	3	24
 shopTemplateItemGroupFilter	5	40
 shopTemplateItemSpan	2	16
 simulatedRoute	1	4
+skyCameraSwitchParameters	8	64
 spatialCollectionQuery	9	72
+spatialCollectionRequest	9	72
+spatialContextPositions	4	32
 spatialEntryData	2	16
 spatialEntryMetadata	2	12
 spatialRegionEntryIndex	1	4
 spatialRegionIndex	1	4
 spatialRequestConfiguration	16	128
 spatialSelectionResult	5	37
+specialAbilityParameters	2	12
+specialAbilitySlot	1	4
 stageData	6	48
 stageRequestOptions	1	-
 stageRequestParameters	4	32
 stageUpdatePayload	4	32
 statId	2	12
 taskSequenceId	1	4
+taskSlotTarget	6	48
 taskSubmissionParameters	12	96
 textMessageRegistryRecordFields	2	16
 timestampedRegistryEntry	2	16
+trackedLookupRecord	4	32
 trackedPointId	1	-
+transportEntryParameters	20	160
 typeIndex	1	-
 uiFeedMessageId	1	4
 uiPromptId	1	4
+uiQueueMessage	3	24
+uiStateEventData	4	32
 uint16	1	2
 uint32	1	4
 uint64	1	8
@@ -334,6 +375,7 @@ vehicleComponent14cRecord	7	52
 vehicleComponent479Configuration	4	28
 vehicleConfigurationData	12	96
 vehicleCreationParameters	12	96
+vehicleManagementEventData	3	24
 vehicleNodeId	1	4
 vehicleNodeQueryParameters	10	80
 vehicleSpawnParameters	6	48
@@ -345,6 +387,7 @@ volumeComponentC2Parameters	8	64
 volumeComponentValue	2	16
 volumeHandle	1	4
 volumeId	1	4
+volumeLockRequest	10	76
 volumeLockRequestId	1	4
 volumeNieComponentsInfo	8	64
 waypointPlaybackTarget	3	24
@@ -354,3 +397,4 @@ weaponRegistryEntryData	4	28
 wideKeyedRegistryValue	2	16
 worldEventRequestData	2	16
 worldItemCreationParameters	18	144
+worldSample	4	28

@@ -2636,7 +2636,7 @@ pub unsafe fn apply_entity_banked_component_descriptor(
 #[inline]
 pub unsafe fn apply_entity_component_33_descriptor(
   entity: impl Into<crate::types::Entity>,
-  descriptor: *const ::core::ffi::c_void,
+  descriptor: &crate::types::EntityComponent33Descriptor,
   mode: i32,
   flags: i32,
 ) {
@@ -2644,7 +2644,7 @@ pub unsafe fn apply_entity_component_33_descriptor(
   let mut __args = [
     __p0.0[0],
     __p0.0[1],
-    descriptor as u64,
+    descriptor.0.as_ptr() as u64,
     i64::from(mode) as u64,
     i64::from(flags) as u64,
   ];
@@ -2661,10 +2661,10 @@ pub unsafe fn apply_entity_component_33_descriptor(
 #[inline]
 pub unsafe fn apply_entity_component_33_descriptor_with_default_mode(
   entity: impl Into<crate::types::Entity>,
-  descriptor: *const ::core::ffi::c_void,
+  descriptor: &crate::types::EntityComponent33DefaultDescriptor,
 ) {
   let __p0: crate::types::Entity = entity.into();
-  let mut __args = [__p0.0[0], __p0.0[1], descriptor as u64];
+  let mut __args = [__p0.0[0], __p0.0[1], descriptor.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x6DDF1206165E7BFC, &mut __args, &mut []) };
 }
@@ -3572,8 +3572,8 @@ pub unsafe fn apply_keyed_volume_manager_entry(volume_id: crate::types::VolumeId
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_linked_entries_for_descriptor(descriptor: *const ::core::ffi::c_void) {
-  let mut __args = [descriptor as u64];
+pub unsafe fn apply_linked_entries_for_descriptor(descriptor: &crate::types::LinkedEntriesDescriptor) {
+  let mut __args = [descriptor.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x23B6603D00ED49EC, &mut __args, &mut []) };
 }
@@ -3755,8 +3755,8 @@ pub unsafe fn apply_nested_registry_entry_mode_1(group_key: u32, entry_key: u32)
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_network_entry_descriptor(descriptor: *const ::core::ffi::c_void) {
-  let mut __args = [descriptor as u64];
+pub unsafe fn apply_network_entry_descriptor(descriptor: &crate::types::NetworkEntryDescriptor) {
+  let mut __args = [descriptor.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4D96E0CBD540401B, &mut __args, &mut []) };
 }
@@ -3776,7 +3776,8 @@ pub unsafe fn apply_network_entry_reference(reference: crate::types::HandlePair)
   __ret[0] as u8
 }
 
-/// `APPLY_OBJECT_COMPONENT_SPATIAL_DESCRIPTOR` (`0x1DAF9AF03C1C9880`), name confidence 96 of 100. No return value.
+/// `APPLY_OBJECT_COMPONENT_SPATIAL_DESCRIPTOR` (`0x1DAF9AF03C1C9880`), name confidence 96 of 100. Applies the spatial
+/// component operation to the object when its configuration key resolves.
 ///
 /// # Safety
 ///
@@ -3784,9 +3785,9 @@ pub unsafe fn apply_network_entry_reference(reference: crate::types::HandlePair)
 #[inline]
 pub unsafe fn apply_object_component_spatial_descriptor(
   object: crate::types::Object,
-  descriptor: *const ::core::ffi::c_void,
+  descriptor: &crate::types::ObjectComponentSpatialDescriptor,
 ) {
-  let mut __args = [object.0[0], object.0[1], descriptor as u64];
+  let mut __args = [object.0[0], object.0[1], descriptor.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x1DAF9AF03C1C9880, &mut __args, &mut []) };
 }
@@ -5373,8 +5374,8 @@ pub unsafe fn apply_runtime_updates_for_matching_key(entry_key: u32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_scoped_descriptor_keyed_update(descriptor: *const ::core::ffi::c_void) {
-  let mut __args = [descriptor as u64];
+pub unsafe fn apply_scoped_descriptor_keyed_update(descriptor: &crate::types::Guid128) {
+  let mut __args = [descriptor.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE42A08FE3A4C3E6A, &mut __args, &mut []) };
 }
@@ -5495,14 +5496,15 @@ pub unsafe fn apply_script_context_slot_parameters(parameters: *const ::core::ff
   unsafe { crate::invoke(0x4099BB3CF947ADCE, &mut __args, &mut []) };
 }
 
-/// `APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS_2` (`0x516368F76EA0F2D6`), name confidence 95 of 100. No return value.
+/// `APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS_2` (`0x516368F76EA0F2D6`), name confidence 95 of 100. Merges the current
+/// script context flags into the supplied record.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_script_context_slot_parameters_2(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn apply_script_context_slot_parameters_2(flags: &mut crate::types::ScriptContextSlotFlags) {
+  let mut __args = [flags.0.as_mut_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x516368F76EA0F2D6, &mut __args, &mut []) };
 }
@@ -5623,8 +5625,8 @@ pub unsafe fn apply_spatial_request_configuration(parameters: &crate::types::Spa
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_stat_value_with_key_triple(keys: *const ::core::ffi::c_void, value: u32) {
-  let mut __args = [keys as u64, u64::from(value)];
+pub unsafe fn apply_stat_value_with_key_triple(stat_id: &crate::types::StatId, value: u32) {
+  let mut __args = [stat_id.0.as_ptr() as u64, u64::from(value)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFE12A1B36E5B0A71, &mut __args, &mut []) };
 }
@@ -6448,7 +6450,8 @@ pub unsafe fn attach_entity_to_entity(
   unsafe { crate::invoke(0x54F86920946442C7, &mut __args, &mut []) };
 }
 
-/// `ATTACH_ENTITY_TO_ENTITY_PHYSICALLY` (`0x5E9BCB7E49D65BC3`), name confidence 97 of 100. No return value.
+/// `ATTACH_ENTITY_TO_ENTITY_PHYSICALLY` (`0x5E9BCB7E49D65BC3`), name confidence 97 of 100. Attaches the entity with a
+/// physical constraint using the supplied parent, offsets and rotation. A null parent anchors the entity to the world.
 ///
 /// # Safety
 ///
@@ -6456,10 +6459,10 @@ pub unsafe fn attach_entity_to_entity(
 #[inline]
 pub unsafe fn attach_entity_to_entity_physically(
   entity: impl Into<crate::types::Entity>,
-  parameters: *const ::core::ffi::c_void,
+  parameters: &crate::types::PhysicalAttachmentParameters,
 ) {
   let __p0: crate::types::Entity = entity.into();
-  let mut __args = [__p0.0[0], __p0.0[1], parameters as u64];
+  let mut __args = [__p0.0[0], __p0.0[1], parameters.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5E9BCB7E49D65BC3, &mut __args, &mut []) };
 }

@@ -8009,9 +8009,9 @@ pub unsafe fn set_interaction_action_queued_float_value(action: crate::types::In
 #[inline]
 pub unsafe fn set_interaction_action_settings_and_text(
   action_id: crate::types::InteractionActionId,
-  settings: *const ::core::ffi::c_void,
+  settings: &crate::types::InteractionActionSettings,
 ) {
-  let mut __args = [action_id.0[0], settings as u64];
+  let mut __args = [action_id.0[0], settings.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF48DDC9DEA4ABEAA, &mut __args, &mut []) };
 }
@@ -16803,10 +16803,15 @@ pub unsafe fn set_scoped_record_flag_1bc_bit_0(record: crate::types::HandlePair,
 #[inline]
 pub unsafe fn set_scoped_record_indexed_options(
   reference: crate::types::HandlePair,
-  options: *const ::core::ffi::c_void,
-  slot_index: u32,
+  options: &crate::types::ScopedRecordOptions,
+  slot_index: crate::types::ScopedRecordSlot,
 ) {
-  let mut __args = [reference.0[0], reference.0[1], options as u64, u64::from(slot_index)];
+  let mut __args = [
+    reference.0[0],
+    reference.0[1],
+    options.0.as_ptr() as u64,
+    slot_index.0[0],
+  ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x1201450B0E4B25BA, &mut __args, &mut []) };
 }
@@ -17884,10 +17889,10 @@ pub unsafe fn set_special_ability_infinite_trail_vision(
 #[inline]
 pub unsafe fn set_special_ability_parameters(
   ped: crate::types::Ped,
-  ability_index: i32,
-  parameters: *const ::core::ffi::c_void,
+  ability_index: crate::types::SpecialAbilitySlot,
+  parameters: &crate::types::SpecialAbilityParameters,
 ) {
-  let mut __args = [ped.0[0], ped.0[1], i64::from(ability_index) as u64, parameters as u64];
+  let mut __args = [ped.0[0], ped.0[1], ability_index.0[0], parameters.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF6D6BFE6D03EA251, &mut __args, &mut []) };
 }
@@ -18029,8 +18034,8 @@ pub unsafe fn set_stunt_jumps_can_trigger(enabled: bool) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_task_slot_target_from_descriptor(task_slot: u32, parameters: *const ::core::ffi::c_void) {
-  let mut __args = [u64::from(task_slot), parameters as u64];
+pub unsafe fn set_task_slot_target_from_descriptor(task_slot: u32, target: &crate::types::TaskSlotTarget) {
+  let mut __args = [u64::from(task_slot), target.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xDE0658B8A0336CC0, &mut __args, &mut []) };
 }
@@ -18175,10 +18180,10 @@ pub unsafe fn set_timed_keyed_request(request_key: u32, duration_ms: i32, option
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn set_timed_or_immediate_camera_state_record(
-  state: *const ::core::ffi::c_void,
+  state: &crate::types::CameraStateRecord,
   duration_milliseconds: i32,
 ) {
-  let mut __args = [state as u64, i64::from(duration_milliseconds) as u64];
+  let mut __args = [state.0.as_ptr() as u64, i64::from(duration_milliseconds) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE7F3E8D743D569FC, &mut __args, &mut []) };
 }
@@ -23264,7 +23269,7 @@ pub unsafe fn start_extended_character_switch_between_peds(parameters: &crate::t
 }
 
 /// `START_NEW_SCRIPT_WITH_NAME_HASH` (`0x5ACCC56D14E3983C`), name confidence 96 of 100. ID of the started script
-/// thread.
+/// thread, or 0 when the script is not loaded or the entry point does not match.
 ///
 /// # Safety
 ///
@@ -23273,10 +23278,15 @@ pub unsafe fn start_extended_character_switch_between_peds(parameters: &crate::t
 pub unsafe fn start_new_script_with_name_hash(
   script_hash: u32,
   arguments: crate::types::ManagedObject,
-  stack_size: u32,
+  entry_point_key: u32,
   reserved: u64,
 ) -> u32 {
-  let mut __args = [u64::from(script_hash), arguments.0[0], u64::from(stack_size), reserved];
+  let mut __args = [
+    u64::from(script_hash),
+    arguments.0[0],
+    u64::from(entry_point_key),
+    reserved,
+  ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5ACCC56D14E3983C, &mut __args, &mut __ret) };
@@ -23706,8 +23716,8 @@ pub unsafe fn start_shape_test_box(
   crate::types::ShapeTestId(__ret)
 }
 
-/// `START_SHAPE_TEST_BOX_WITH_IGNORED_ENTITIES` (`0x50842C300C43409C`), name confidence 96 of 100. Returns the signed
-/// identifier produced by the spatial query, or zero if no record was created.
+/// `START_SHAPE_TEST_BOX_WITH_IGNORED_ENTITIES` (`0x50842C300C43409C`), name confidence 96 of 100. Starts a box shape
+/// test with an ignore list and returns its ID for polling, or zero when no query was created.
 ///
 /// # Safety
 ///
@@ -23717,11 +23727,11 @@ pub unsafe fn start_shape_test_box_with_ignored_entities(
   position: crate::Vector3,
   dimensions: crate::Vector3,
   rotation: crate::Vector3,
-  ignored_entities: *mut ::core::ffi::c_void,
-  mode: u32,
-  flags: u32,
+  ignored_entities: crate::types::ShapeTestEntityList,
   rotation_order: u32,
-) -> i32 {
+  trace_flags: u32,
+  options: u32,
+) -> crate::types::ShapeTestId {
   let __p0 = position.to_cells();
   let __p1 = dimensions.to_cells();
   let __p2 = rotation.to_cells();
@@ -23732,15 +23742,15 @@ pub unsafe fn start_shape_test_box_with_ignored_entities(
     __p1[1],
     __p2[0],
     __p2[1],
-    ignored_entities as u64,
-    u64::from(mode),
-    u64::from(flags),
+    ignored_entities.0[0],
     u64::from(rotation_order),
+    u64::from(trace_flags),
+    u64::from(options),
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x50842C300C43409C, &mut __args, &mut __ret) };
-  __ret[0] as i32
+  crate::types::ShapeTestId(__ret)
 }
 
 /// `START_SHAPE_TEST_CAPSULE` (`0x7075537FD7A862E4`), name confidence 99 of 100. ID for polling the issued capsule
@@ -23846,14 +23856,15 @@ pub unsafe fn start_shape_test_swept_sphere(
   crate::types::ShapeTestId(__ret)
 }
 
-/// `START_SKY_CAMERA_CHARACTER_SWITCH` (`0x4FE0642E29F94E2F`), name confidence 91 of 100. No return value.
+/// `START_SKY_CAMERA_CHARACTER_SWITCH` (`0x4FE0642E29F94E2F`), name confidence 91 of 100. Starts the sky-camera
+/// character switch when the switch subsystem is idle and the supplied type is supported.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn start_sky_camera_character_switch(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn start_sky_camera_character_switch(parameters: &crate::types::SkyCameraSwitchParameters) {
+  let mut __args = [parameters.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4FE0642E29F94E2F, &mut __args, &mut []) };
 }
@@ -23887,19 +23898,21 @@ pub unsafe fn stat_id_get_bool(stat_id: &crate::types::StatId, value: &mut bool)
   __ret[0] != 0
 }
 
-/// `STAT_ID_GET_DATE` (`0x870F945DF6893C47`), name confidence 96 of 100. True when the stat date was read into the
-/// supplied output storage.
+/// `STAT_ID_GET_DATE`: another name for [`stat_id_get_value_bytes`](crate::commands::stat_id_get_value_bytes), the same
+/// command.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
+#[deprecated(note = "another name for `stat_id_get_value_bytes`: use that")]
 #[inline]
-pub unsafe fn stat_id_get_date(stat_id: &crate::types::StatId, date: *mut ::core::ffi::c_void, capacity: u32) -> bool {
-  let mut __args = [stat_id.0.as_ptr() as u64, date as u64, u64::from(capacity)];
-  let mut __ret = [0u64; 1];
+pub unsafe fn stat_id_get_date(
+  stat_id: &crate::types::StatId,
+  value: *mut ::core::ffi::c_void,
+  byte_length: u32,
+) -> bool {
   // SAFETY: the caller's, by this function's contract.
-  unsafe { crate::invoke(0x870F945DF6893C47, &mut __args, &mut __ret) };
-  __ret[0] != 0
+  unsafe { crate::commands::stat_id_get_value_bytes(stat_id, value, byte_length) }
 }
 
 /// `STAT_ID_GET_FLOAT` (`0x63953AB228519363`), name confidence 99 of 100. True when the stat value was available.
@@ -23929,6 +23942,25 @@ pub unsafe fn stat_id_get_int(stat_id: &crate::types::StatId, value: &mut i32) -
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x37FD10C1898043D5, &mut __args, &mut __ret) };
+  __ret[0] != 0
+}
+
+/// `STAT_ID_GET_VALUE_BYTES` (`0x870F945DF6893C47`), name confidence 99 of 100. Also `STAT_ID_GET_DATE`. True when the
+/// requested byte length matches the stat's storage size and its writer is called.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn stat_id_get_value_bytes(
+  stat_id: &crate::types::StatId,
+  value: *mut ::core::ffi::c_void,
+  byte_length: u32,
+) -> bool {
+  let mut __args = [stat_id.0.as_ptr() as u64, value as u64, u64::from(byte_length)];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x870F945DF6893C47, &mut __args, &mut __ret) };
   __ret[0] != 0
 }
 
@@ -24347,8 +24379,8 @@ pub unsafe fn stop_scripted_sound(sound_id: crate::types::ScriptSoundId, stop_op
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_camera_action_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_camera_action_event(event_data: &crate::types::CameraActionEventData) {
+  let mut __args = [event_data.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB69F133EADFB8D13, &mut __args, &mut []) };
 }
@@ -24360,8 +24392,8 @@ pub unsafe fn submit_camera_action_event(event_data: *const ::core::ffi::c_void)
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_entity_or_position_spatial_request(request: *const ::core::ffi::c_void) -> u32 {
-  let mut __args = [request as u64];
+pub unsafe fn submit_entity_or_position_spatial_request(request: &crate::types::EntityOrPositionSpatialRequest) -> u32 {
+  let mut __args = [request.0.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0E602F844822A017, &mut __args, &mut __ret) };
@@ -24401,14 +24433,14 @@ pub unsafe fn submit_entity_spatial_request_with_settings(
   __ret[0] as i32
 }
 
-/// `SUBMIT_EVENT_START_EVENT` (`0xB072DED4B6622B03`), name confidence 99 of 100. No return value.
+/// `SUBMIT_EVENT_START_EVENT` (`0xB072DED4B6622B03`), name confidence 99 of 100. Submits an EVENT_START payload.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_event_start_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_event_start_event(event_data: &crate::types::EventStartData) {
+  let mut __args = [event_data.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB072DED4B6622B03, &mut __args, &mut []) };
 }
@@ -24675,8 +24707,8 @@ pub unsafe fn submit_local_ped_scoped_position_request() {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_location_action_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_location_action_event(event_data: &crate::types::LocationActionEventData) {
+  let mut __args = [event_data.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBCCFDDF43BD542E9, &mut __args, &mut []) };
 }
@@ -24718,8 +24750,8 @@ pub unsafe fn submit_managed_inventory_operation(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_microgame_over_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_microgame_over_event(event_data: &crate::types::MicrogameOverEventData) {
+  let mut __args = [event_data.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBA43A917EB3B7F52, &mut __args, &mut []) };
 }
@@ -24754,8 +24786,8 @@ pub unsafe fn submit_move_over_event_for_key_pair(first_key: u32, second_key: u3
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_packed_four_entry_request(request_data: *const ::core::ffi::c_void) {
-  let mut __args = [request_data as u64];
+pub unsafe fn submit_packed_four_entry_request(request_data: &crate::types::PackedFourEntryRequestData) {
+  let mut __args = [request_data.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB156FF787B8057AC, &mut __args, &mut []) };
 }
@@ -24925,8 +24957,8 @@ pub unsafe fn submit_player_loadout_event_type_9(target: crate::types::HandlePai
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_player_progress_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_player_progress_event(event_data: &crate::types::PlayerProgressEventData) {
+  let mut __args = [event_data.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB91544EC9476D61C, &mut __args, &mut []) };
 }
@@ -25113,8 +25145,8 @@ pub unsafe fn submit_ui_field_reference_with_index(field_reference: u64, index: 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_ui_state_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_ui_state_event(event_data: &crate::types::UiStateEventData) {
+  let mut __args = [event_data.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB632FA114CF4ED4F, &mut __args, &mut []) };
 }
@@ -25125,8 +25157,8 @@ pub unsafe fn submit_ui_state_event(event_data: *const ::core::ffi::c_void) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_vehicle_management_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_vehicle_management_event(event_data: &crate::types::VehicleManagementEventData) {
+  let mut __args = [event_data.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB3F48E673F454605, &mut __args, &mut []) };
 }

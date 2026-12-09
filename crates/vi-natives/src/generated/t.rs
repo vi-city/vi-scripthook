@@ -455,8 +455,8 @@ pub unsafe fn task_enter_cover(parameters: crate::types::EnterCoverParameters) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_enter_transport(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_enter_transport(parameters: &crate::types::TransportEntryParameters) {
+  let mut __args = [parameters.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x77D63490511C522F, &mut __args, &mut []) };
 }
@@ -1372,15 +1372,15 @@ pub unsafe fn task_goto_entity_offset(
   unsafe { crate::invoke(0x021421D81C64B00B, &mut __args, &mut []) };
 }
 
-/// `TASK_GRAPPLE` (`0x310515848865D005`), name confidence 96 of 100. Returns true after submitting the command to the
-/// handler.
+/// `TASK_GRAPPLE` (`0x310515848865D005`), name confidence 96 of 100. Returns true on handler return, including when
+/// task allocation fails.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_grapple(parameters: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_grapple(parameters: &crate::types::MeleeTaskParameters) -> bool {
+  let mut __args = [parameters.0.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x310515848865D005, &mut __args, &mut __ret) };
@@ -1725,15 +1725,15 @@ pub unsafe fn task_look_at_with_cancel_params(
   unsafe { crate::invoke(0x794E332BFAC1C285, &mut __args, &mut []) };
 }
 
-/// `TASK_MELEE` (`0x4C72E4F5B7D3662F`), name confidence 96 of 100. Returns true after submitting the command to the
-/// handler.
+/// `TASK_MELEE` (`0x4C72E4F5B7D3662F`), name confidence 96 of 100. Returns true on handler return, including when task
+/// allocation fails.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_melee(parameters: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_melee(parameters: &crate::types::MeleeTaskParameters) -> bool {
+  let mut __args = [parameters.0.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4C72E4F5B7D3662F, &mut __args, &mut __ret) };
@@ -2307,8 +2307,8 @@ pub unsafe fn task_position_mode_9e_with_movement_anchor(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_put_ped_directly_into_grapple(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_put_ped_directly_into_grapple(parameters: &crate::types::MeleeTaskParameters) {
+  let mut __args = [parameters.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x776285A45FA0C0DF, &mut __args, &mut []) };
 }
@@ -2319,8 +2319,8 @@ pub unsafe fn task_put_ped_directly_into_grapple(parameters: *const ::core::ffi:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_put_ped_directly_into_melee(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_put_ped_directly_into_melee(parameters: &crate::types::MeleeTaskParameters) {
+  let mut __args = [parameters.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x789001C6E3932EB5, &mut __args, &mut []) };
 }
@@ -5412,15 +5412,18 @@ pub unsafe fn try_copy_keyed_combat_context_data(entry_key: u32, destination: *m
   __ret[0] != 0
 }
 
-/// `TRY_COPY_KEYED_RECORD_ENTRY_ARRAY` (`0x0D3B02C0A1B2C9A8`), name confidence 98 of 100. True when the entry resolves
-/// and the supplied record is populated.
+/// `TRY_COPY_KEYED_RECORD_ENTRY_ARRAY` (`0x0D3B02C0A1B2C9A8`), name confidence 98 of 100. True when the entry resolves.
+/// Writes the stored key and its list of signed key-code values.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_copy_keyed_record_entry_array(entry_key: u32, record_out: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [u64::from(entry_key), record_out as u64];
+pub unsafe fn try_copy_keyed_record_entry_array(entry_key: u32, key_code_info: &mut crate::types::KeyCodeInfo) -> bool {
+  let mut __args = [u64::from(entry_key), {
+    key_code_info.0 = [0; 6];
+    key_code_info.0.as_mut_ptr() as u64
+  }];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0D3B02C0A1B2C9A8, &mut __args, &mut __ret) };
@@ -5883,23 +5886,26 @@ pub unsafe fn try_find_registry_slot_along_spatial_query(
   __ret[0] as i32
 }
 
-/// `TRY_FIND_SCOPED_ENTRY_EXCLUDING_KEYS` (`0xAC4B7EBCA298778F`), name confidence 97 of 100. Returns whether the query
-/// selected a matching identifier and wrote it to the output.
+/// `TRY_FIND_SCOPED_ENTRY_EXCLUDING_KEYS` (`0xAC4B7EBCA298778F`), name confidence 97 of 100. True when the query
+/// selects a nearby entry. Writes the matching ID and the copied entry record on success.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_find_scoped_entry_excluding_keys(
-  query: *mut ::core::ffi::c_void,
+  position: &crate::Vector3,
   matched_id: &mut u32,
-  options: *mut ::core::ffi::c_void,
-  excluded_ids: crate::types::ManagedHash32Array,
+  entry: &mut crate::types::KeyedRecordData,
+  excluded_ids: crate::types::PackedHash32Array,
 ) -> bool {
   let mut __args = [
-    query as u64,
+    ::core::ptr::from_ref(position) as u64,
     ::core::ptr::from_mut(matched_id) as u64,
-    options as u64,
+    {
+      entry.0 = [0; 7];
+      entry.0.as_mut_ptr() as u64
+    },
     excluded_ids.0[0],
   ];
   let mut __ret = [0u64; 1];
@@ -6392,12 +6398,12 @@ pub unsafe fn try_get_entity_faction_trace_id_for_ped(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_get_entity_keyed_component_computed_float(
-  entity_reference: *const ::core::ffi::c_void,
+  entity: &crate::types::EngineEntityReference,
   component_key: u32,
   value: &mut f32,
 ) -> bool {
   let mut __args = [
-    entity_reference as u64,
+    entity.0.as_ptr() as u64,
     u64::from(component_key),
     ::core::ptr::from_mut(value) as u64,
   ];
@@ -6415,12 +6421,12 @@ pub unsafe fn try_get_entity_keyed_component_computed_float(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_get_entity_keyed_component_float_14(
-  entity_reference: *const ::core::ffi::c_void,
+  entity: &crate::types::EngineEntityReference,
   component_key: u32,
   value: &mut f32,
 ) -> bool {
   let mut __args = [
-    entity_reference as u64,
+    entity.0.as_ptr() as u64,
     u64::from(component_key),
     ::core::ptr::from_mut(value) as u64,
   ];
@@ -6556,7 +6562,7 @@ pub unsafe fn try_get_flow_stage_data(data_key: u32, stage_key: u32, stage_data:
 }
 
 /// `TRY_GET_GAME_CONFIG_16_BYTE_VALUE` (`0xB4FC8C80A0C07ECD`), name confidence 99 of 100. True when the field resolves
-/// and the virtual getter writes a 16-byte value to the supplied buffer.
+/// and the getter writes its 128-bit GUID.
 ///
 /// # Safety
 ///
@@ -6565,9 +6571,12 @@ pub unsafe fn try_get_flow_stage_data(data_key: u32, stage_key: u32, stage_data:
 pub unsafe fn try_get_game_config_16_byte_value(
   config_key: u32,
   field_key: u32,
-  destination: *mut ::core::ffi::c_void,
+  guid: &mut crate::types::Guid128,
 ) -> bool {
-  let mut __args = [u64::from(config_key), u64::from(field_key), destination as u64];
+  let mut __args = [u64::from(config_key), u64::from(field_key), {
+    guid.0 = [0; 2];
+    guid.0.as_mut_ptr() as u64
+  }];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB4FC8C80A0C07ECD, &mut __args, &mut __ret) };
@@ -7596,14 +7605,17 @@ pub unsafe fn try_get_keyed_record_and_elapsed_time(
 }
 
 /// `TRY_GET_KEYED_RECORD_DATA_34` (`0xE88811CD02DE54CE`), name confidence 96 of 100. True when the keyed lookup
-/// populates the output record.
+/// completes. The default search path can return true without copying a record.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_get_keyed_record_data_34(entry_key: u32, destination: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [u64::from(entry_key), destination as u64];
+pub unsafe fn try_get_keyed_record_data_34(entry_key: u32, destination: &mut crate::types::KeyedRecordData) -> bool {
+  let mut __args = [u64::from(entry_key), {
+    destination.0 = [0; 7];
+    destination.0.as_mut_ptr() as u64
+  }];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE88811CD02DE54CE, &mut __args, &mut __ret) };
@@ -8326,9 +8338,12 @@ pub unsafe fn try_get_ped_inventory_entry_result_key(
 #[inline]
 pub unsafe fn try_get_ped_item_interaction_task_state_data(
   ped: crate::types::Ped,
-  destination: *mut ::core::ffi::c_void,
+  destination: &mut crate::types::InteractionTargetState,
 ) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], destination as u64];
+  let mut __args = [ped.0[0], ped.0[1], {
+    destination.0 = [0; 8];
+    destination.0.as_mut_ptr() as u64
+  }];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5680856F01EE7C7F, &mut __args, &mut __ret) };
@@ -8478,8 +8493,14 @@ pub unsafe fn try_get_player_component_entity(player: i32, entity: &mut crate::t
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_get_player_component_state_data(player: i32, data: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [i64::from(player) as u64, data as u64];
+pub unsafe fn try_get_player_component_state_data(
+  player: i32,
+  data: &mut crate::types::InteractionTargetState,
+) -> bool {
+  let mut __args = [i64::from(player) as u64, {
+    data.0 = [0; 8];
+    data.0.as_mut_ptr() as u64
+  }];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB845C964C7984C2E, &mut __args, &mut __ret) };
@@ -9500,26 +9521,46 @@ pub unsafe fn try_get_shop_secondary_record_packed_flags(shop_key: u32, flags: &
   __ret[0] != 0
 }
 
-/// `TRY_GET_SPATIAL_MATCH_KEY` (`0xDDEDEFC91E014B73`), name confidence 98 of 100. True when the position query finds a
-/// matching result.
+/// `TRY_GET_SPATIAL_MATCH_KEY`: another name for
+/// [`try_get_spatial_match_pose`](crate::commands::try_get_spatial_match_pose), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `try_get_spatial_match_pose`: use that")]
+#[inline]
+pub unsafe fn try_get_spatial_match_key(
+  position: crate::Vector3,
+  heading_radians: f32,
+  matched_position: &mut crate::Vector3,
+  matched_heading_degrees: &mut f32,
+) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::try_get_spatial_match_pose(position, heading_radians, matched_position, matched_heading_degrees)
+  }
+}
+
+/// `TRY_GET_SPATIAL_MATCH_POSE` (`0xDDEDEFC91E014B73`), name confidence 99 of 100. Also `TRY_GET_SPATIAL_MATCH_KEY`.
+/// True when the search finds a matching pose and writes its position and heading in degrees.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_get_spatial_match_key(
+pub unsafe fn try_get_spatial_match_pose(
   position: crate::Vector3,
-  value: f32,
-  query_context: *const ::core::ffi::c_void,
-  result_key: &mut u32,
+  heading_radians: f32,
+  matched_position: &mut crate::Vector3,
+  matched_heading_degrees: &mut f32,
 ) -> bool {
   let __p0 = position.to_cells();
   let mut __args = [
     __p0[0],
     __p0[1],
-    u64::from(value.to_bits()),
-    query_context as u64,
-    ::core::ptr::from_mut(result_key) as u64,
+    u64::from(heading_radians.to_bits()),
+    ::core::ptr::from_mut(matched_position) as u64,
+    ::core::ptr::from_mut(matched_heading_degrees) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
@@ -10345,7 +10386,7 @@ pub unsafe fn try_project_position_on_route(request: &mut crate::types::RoutePro
 }
 
 /// `TRY_QUERY_KEYED_ENTITY_DATA` (`0x96C24F740576EE02`), name confidence 97 of 100. True when the keyed query for the
-/// resolved entity succeeds.
+/// resolved entity succeeds. A failed query can still write a nonzero status code.
 ///
 /// # Safety
 ///
@@ -10355,7 +10396,7 @@ pub unsafe fn try_query_keyed_entity_data(
   entry_key: u32,
   entity: impl Into<crate::types::Entity>,
   option: bool,
-  result_data: *mut ::core::ffi::c_void,
+  status: &mut u8,
 ) -> bool {
   let __p1: crate::types::Entity = entity.into();
   let mut __args = [
@@ -10363,7 +10404,7 @@ pub unsafe fn try_query_keyed_entity_data(
     __p1.0[0],
     __p1.0[1],
     u64::from(option),
-    result_data as u64,
+    ::core::ptr::from_mut(status) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
@@ -10421,8 +10462,8 @@ pub unsafe fn try_query_scoped_record_tagged_value(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_queue_descriptor_request(request: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [request as u64];
+pub unsafe fn try_queue_descriptor_request(request: &crate::types::DescriptorQueueRequest) -> bool {
+  let mut __args = [request.0.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0C6D702E1CFE82CE, &mut __args, &mut __ret) };
@@ -10850,10 +10891,10 @@ pub unsafe fn try_remove_keyed_record_link(record_id: u32, entry_key: u32) -> bo
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_resolve_entity_from_record_key(
-  lookup_record: *const ::core::ffi::c_void,
+  record_guid: &crate::types::Guid128,
   entity: &mut crate::types::Entity,
 ) -> bool {
-  let mut __args = [lookup_record as u64, {
+  let mut __args = [record_guid.0.as_ptr() as u64, {
     entity.0 = [0; 2];
     entity.0.as_mut_ptr() as u64
   }];
@@ -11407,15 +11448,15 @@ pub unsafe fn try_set_spatial_context_position(position: crate::Vector3) -> bool
   __ret[0] != 0
 }
 
-/// `TRY_SET_SPATIAL_CONTEXT_POSITION_PAIR` (`0xBAC8226ED3D4F272`), name confidence 98 of 100. True when the worker
-/// accepts the descriptor and its position.
+/// `TRY_SET_SPATIAL_CONTEXT_POSITION_PAIR` (`0xBAC8226ED3D4F272`), name confidence 98 of 100. True when the primary and
+/// any nonzero secondary position are accepted.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_set_spatial_context_position_pair(positions: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [positions as u64];
+pub unsafe fn try_set_spatial_context_position_pair(positions: &crate::types::SpatialContextPositions) -> bool {
+  let mut __args = [positions.0.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBAC8226ED3D4F272, &mut __args, &mut __ret) };
@@ -11789,8 +11830,11 @@ pub unsafe fn try_submit_scoped_position_request(position: crate::Vector3) -> bo
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_submit_spatial_collection_request(parameters: *const ::core::ffi::c_void, enabled: bool) -> bool {
-  let mut __args = [parameters as u64, u64::from(enabled)];
+pub unsafe fn try_submit_spatial_collection_request(
+  parameters: &crate::types::SpatialCollectionRequest,
+  enabled: bool,
+) -> bool {
+  let mut __args = [parameters.0.as_ptr() as u64, u64::from(enabled)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5E4F8A54789BD137, &mut __args, &mut __ret) };
@@ -11824,8 +11868,8 @@ pub unsafe fn try_submit_spatial_collection_request_at_position(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_submit_spatial_volume_lock_request(parameters: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [parameters as u64];
+pub unsafe fn try_submit_spatial_volume_lock_request(parameters: &crate::types::SpatialCollectionRequest) -> bool {
+  let mut __args = [parameters.0.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xCC7409CF0061A380, &mut __args, &mut __ret) };
@@ -11865,8 +11909,8 @@ pub unsafe fn try_submit_vehicle_request_and_clear_entry(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_track_keyed_lookup_record(lookup_record: *const ::core::ffi::c_void, selector: u32) -> bool {
-  let mut __args = [lookup_record as u64, u64::from(selector)];
+pub unsafe fn try_track_keyed_lookup_record(lookup_record: &crate::types::TrackedLookupRecord, selector: u32) -> bool {
+  let mut __args = [lookup_record.0.as_ptr() as u64, u64::from(selector)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3F78690E9BF05522, &mut __args, &mut __ret) };

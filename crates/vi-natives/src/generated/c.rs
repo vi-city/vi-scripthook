@@ -170,9 +170,9 @@ pub unsafe fn can_queue_scoped_descriptor_request(descriptor: crate::types::Scop
 #[inline]
 pub unsafe fn can_start_item_interaction(
   ped: crate::types::Ped,
-  interaction_parameters: *mut ::core::ffi::c_void,
+  interaction_parameters: &mut crate::types::ItemInteractionStartParameters,
 ) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], interaction_parameters as u64];
+  let mut __args = [ped.0[0], ped.0[1], interaction_parameters.0.as_mut_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x09D93418D2E643B2, &mut __args, &mut __ret) };
@@ -6854,23 +6854,26 @@ pub unsafe fn copy_shared_dword_to_player_component_3084(player: i32) {
   unsafe { crate::invoke(0xDAAF288E4A0E2383, &mut __args, &mut []) };
 }
 
-/// `COPY_SHARED_STATE_24_BYTES` (`0x8F3A432BAA08CFCE`), name confidence 95 of 100. The wrapper writes true after
-/// copying the shared state field.
+/// `COPY_SHARED_STATE_24_BYTES` (`0x8F3A432BAA08CFCE`), name confidence 95 of 100. Copies the 24-byte shared state
+/// record and returns true.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn copy_shared_state_24_bytes(state: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [state as u64];
+pub unsafe fn copy_shared_state_24_bytes(state: &mut crate::types::SharedState24) -> bool {
+  let mut __args = [{
+    state.0 = [0; 3];
+    state.0.as_mut_ptr() as u64
+  }];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x8F3A432BAA08CFCE, &mut __args, &mut __ret) };
   __ret[0] != 0
 }
 
-/// `COPY_VM_STRING_TO_BUFFER` (`0x05F33D59170214EA`), name confidence 99 of 100. Copies at most byteLength minus one
-/// bytes followed by a zero terminator when given a positive capacity.
+/// `COPY_VM_STRING_TO_BUFFER` (`0x05F33D59170214EA`), name confidence 99 of 100. Copies up to byteLength minus one
+/// bytes and writes a zero terminator. Requires positive byteLength.
 ///
 /// # Safety
 ///
@@ -9327,8 +9330,8 @@ pub unsafe fn create_registry_entry_with_handle_and_index(reserved: u32, handle:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn create_render_record_from_parameters(parameters: *const ::core::ffi::c_void) -> i32 {
-  let mut __args = [parameters as u64];
+pub unsafe fn create_render_record_from_parameters(parameters: &crate::types::RenderRecordParameters) -> i32 {
+  let mut __args = [parameters.0.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD5FD8059A5ADD7F7, &mut __args, &mut __ret) };
