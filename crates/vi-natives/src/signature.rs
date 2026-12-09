@@ -26,6 +26,7 @@ pub enum Value {
   ScopedPlacement,
   VolumeComponent30Data,
   PedInteractionTask,
+  InteractionTargetState,
   /// A value that is only carried from one command to another: a handle, an identifier, a record. `name` is its type
   /// in the prototypes (`ped`, `inventoryId`). An entity is one of two cells; all zero names nothing.
   Opaque {
@@ -40,6 +41,7 @@ impl Value {
       Value::Vector3 | Value::Vector4 | Value::KeyedRecordState => 2,
       Value::ScopedPlacement | Value::VolumeComponent30Data => 6,
       Value::PedInteractionTask => 5,
+      Value::InteractionTargetState => 8,
       Value::Opaque { cells, .. } => usize::from(cells),
       _ => 1,
     }
@@ -48,6 +50,7 @@ impl Value {
   pub fn reference_alignment(self) -> usize {
     match self {
       Value::VolumeComponent30Data => align_of::<crate::VolumeComponent30Data>(),
+      Value::InteractionTargetState => align_of::<crate::InteractionTargetState>(),
       _ => align_of::<u64>(),
     }
   }

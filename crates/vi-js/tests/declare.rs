@@ -46,6 +46,14 @@ fn values_are_declared_as_a_script_passes_and_gets_them() {
 #[test]
 fn what_a_command_writes_through_references_is_declared_as_an_array() {
   assert_eq!(
+    declared("TRY_GET_PED_ITEM_INTERACTION_TASK_STATE_DATA"),
+    "tryGetPedItemInteractionTaskStateData(ped: Ped | null): [boolean, InteractionTargetState]"
+  );
+  assert_eq!(
+    declared("TRY_GET_PLAYER_COMPONENT_STATE_DATA"),
+    "tryGetPlayerComponentStateData(player: number): [boolean, InteractionTargetState]"
+  );
+  assert_eq!(
     declared("TRY_GET_PED_INTERACTION_TASK_C9843C43"),
     "tryGetPedInteractionTaskC9843c43(ped: Ped | null): [boolean, PedInteractionTask]"
   );
@@ -129,6 +137,11 @@ fn the_types_are_those_the_signatures_name() {
   );
   assert!(interaction.contains("type Entity = "));
   assert!(interaction.contains("type Guid128 = "));
+  let target = declare::types([native("TRY_GET_PLAYER_COMPONENT_STATE_DATA")]);
+  assert!(target.contains(
+    "type InteractionTargetState = { entity: Entity | null; relativePosition: Vector3; position: Vector3 };\n"
+  ));
+  assert!(target.contains("type Entity = "));
   assert!(
     all.contains("/** `blip`: 16 hex digits, as a command gave it. */\ntype Blip = string & GameType<\"blip\">;\n")
   );

@@ -54,6 +54,7 @@ fn extended(ty: &str) -> Option<&'static str> {
 pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   let mut carried = BTreeMap::new();
   let mut has_ped_interaction_task = false;
+  let mut has_interaction_target_state = false;
   let mut note_opaque = |name, cells| {
     // A type is declared with the types it extends, which its own declaration names.
     let mut ty = Some(name);
@@ -69,6 +70,10 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
       note_opaque("entity", 2);
       note_opaque("guid128", 2);
     }
+    Value::InteractionTargetState => {
+      has_interaction_target_state = true;
+      note_opaque("entity", 2);
+    }
     _ => {}
   };
   for native in natives {
@@ -83,6 +88,11 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   let mut text = String::from(BUILTIN_TYPES);
   if has_ped_interaction_task {
     text.push_str("type PedInteractionTask = { entity: Entity | null; guid: Guid128 | null; stateValue: number };\n");
+  }
+  if has_interaction_target_state {
+    text.push_str(
+      "type InteractionTargetState = { entity: Entity | null; relativePosition: Vector3; position: Vector3 };\n",
+    );
   }
   for (alias, (name, cells)) in carried {
     let digits = u32::from(cells) * 16;
@@ -209,6 +219,7 @@ fn given_type(kind: Value) -> String {
     Value::ScopedPlacement => "ScopedPlacement".to_owned(),
     Value::VolumeComponent30Data => "VolumeComponent30Data".to_owned(),
     Value::PedInteractionTask => "PedInteractionTask".to_owned(),
+    Value::InteractionTargetState => "InteractionTargetState".to_owned(),
     Value::Opaque { name, cells: 2.. } => format!("{} | null", type_name(name)),
     Value::Opaque { name, .. } => type_name(name),
   }

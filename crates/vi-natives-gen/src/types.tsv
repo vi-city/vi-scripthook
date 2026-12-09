@@ -74,6 +74,7 @@ interactionActionId	1	4
 interactionActionTargetConfiguration	8	64
 interactionActionTargetData	6	48
 interactionActionTargetDwords	2	12
+interactionTargetState	8	64
 interactionPositionOptions	1	8
 interactionPromptId	1	4
 interactionPromptParameters	18	144

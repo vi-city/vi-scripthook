@@ -112,3 +112,31 @@ impl PedInteractionTask {
     (self.0[4] >> 32) as i32
   }
 }
+
+// Build 1.0.2.1, IDA 0x142CEF3A0: aligned entity at +0x00, relative target vector at +0x20
+// through 0x144FFA230 or position at +0x30 through 0x144FA06B0, depending on the target variant.
+#[repr(C, align(16))]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct InteractionTargetState([u64; 8]);
+
+impl InteractionTargetState {
+  pub fn from_cells(cells: [u64; 8]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 8] {
+    self.0
+  }
+
+  pub fn entity(&self) -> Entity {
+    Entity([self.0[0], self.0[1]])
+  }
+
+  pub fn relative_position(&self) -> Vector3 {
+    Vector3::from_cells([self.0[4], self.0[5]])
+  }
+
+  pub fn position(&self) -> Vector3 {
+    Vector3::from_cells([self.0[6], self.0[7]])
+  }
+}

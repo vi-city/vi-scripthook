@@ -10,6 +10,7 @@
 //! | scopedPlacement                            | output object `{ position, heading }`                    |
 //! | volumeComponent30Data                      | output object `{ position, key, status }`                |
 //! | pedInteractionTask                         | output object `{ entity, guid, stateValue }`             |
+//! | interactionTargetState                     | output object `{ entity, relativePosition, position }`   |
 //! | vmString                                    | string                                                    |
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
@@ -18,7 +19,8 @@ use rquickjs::{BigInt, Ctx, Exception, Object, Value};
 use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};
 use vi_natives::{
-  KeyedRecordState, PedInteractionTask, ScopedPlacement, VolumeComponent30Data, signature::Value as Kind,
+  InteractionTargetState, KeyedRecordState, PedInteractionTask, ScopedPlacement, VolumeComponent30Data,
+  signature::Value as Kind,
 };
 
 /// The cells of a call. Nearly every command takes fewer than these hold in place, so a call asks the heap for none.
@@ -141,10 +143,12 @@ pub fn push_cells<'js>(
       cells.extend(state.to_cells());
       Ok(())
     }
-    Kind::ScopedPlacement | Kind::VolumeComponent30Data | Kind::PedInteractionTask => Err(Exception::throw_type(
-      ctx,
-      &format!("{name}: this record is output-only"),
-    )),
+    Kind::ScopedPlacement | Kind::VolumeComponent30Data | Kind::PedInteractionTask | Kind::InteractionTargetState => {
+      Err(Exception::throw_type(
+        ctx,
+        &format!("{name}: this record is output-only"),
+      ))
+    }
     Kind::Opaque { name: ty, cells: count } => {
       let count = usize::from(count);
       push_opaque(value, count, cells).ok_or_else(|| {
@@ -183,10 +187,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
       let vector = Vector2::from_cell(first);
       object(ctx, &[("x", vector.x), ("y", vector.y)])?
     }
-    Kind::Vector3 => {
-      let vector = Vector3::from_cells(pair());
-      object(ctx, &[("x", vector.x), ("y", vector.y), ("z", vector.z)])?
-    }
+    Kind::Vector3 => vector3_object(ctx, Vector3::from_cells(pair()))?,
     Kind::Vector4 => {
       let vector = Vector4::from_cells(pair());
       object(
@@ -204,22 +205,21 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     }
     Kind::ScopedPlacement => {
       let placement = ScopedPlacement::from_cells(std::array::from_fn(|index| cells[index]));
-      let Vector3 { x, y, z, .. } = placement.position();
       let record = Object::new(ctx.clone())?;
-      record.set("position", object(ctx, &[("x", x), ("y", y), ("z", z)])?)?;
+      record.set("position", vector3_object(ctx, placement.position())?)?;
       record.set("heading", f64::from(placement.heading()))?;
       record.into_value()
     }
     Kind::VolumeComponent30Data => {
       let data = VolumeComponent30Data::from_cells(std::array::from_fn(|index| cells[index]));
-      let Vector3 { x, y, z, .. } = data.position();
       let record = Object::new(ctx.clone())?;
-      record.set("position", object(ctx, &[("x", x), ("y", y), ("z", z)])?)?;
+      record.set("position", vector3_object(ctx, data.position())?)?;
       record.set("key", f64::from(data.key()))?;
       record.set("status", data.status())?;
       record.into_value()
     }
     Kind::PedInteractionTask => ped_interaction_from_cells(ctx, cells)?,
+    Kind::InteractionTargetState => interaction_target_from_cells(ctx, cells)?,
     Kind::Opaque { cells: count, .. } => opaque_from_cells(ctx, &cells[..usize::from(count)])?,
   })
 }
@@ -231,6 +231,19 @@ fn ped_interaction_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::R
   record.set("guid", opaque_from_cells(ctx, &task.guid().0)?)?;
   record.set("stateValue", task.state_value())?;
   Ok(record.into_value())
+}
+
+fn interaction_target_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::Result<Value<'js>> {
+  let target = InteractionTargetState::from_cells(std::array::from_fn(|index| cells[index]));
+  let record = Object::new(ctx.clone())?;
+  record.set("entity", opaque_from_cells(ctx, &target.entity().0)?)?;
+  record.set("relativePosition", vector3_object(ctx, target.relative_position())?)?;
+  record.set("position", vector3_object(ctx, target.position())?)?;
+  Ok(record.into_value())
+}
+
+fn vector3_object<'js>(ctx: &Ctx<'js>, Vector3 { x, y, z, .. }: Vector3) -> rquickjs::Result<Value<'js>> {
+  object(ctx, &[("x", x), ("y", y), ("z", z)])
 }
 
 fn opaque_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::Result<Value<'js>> {

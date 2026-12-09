@@ -33,6 +33,7 @@ pub enum Plain {
   ScopedPlacement,
   VolumeComponent30Data,
   PedInteractionTask,
+  InteractionTargetState,
   /// A value the wrappers only carry: `name` is the type in the prototypes.
   Opaque {
     name: &'static str,
@@ -46,6 +47,7 @@ impl Plain {
       Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState => 2,
       Plain::ScopedPlacement | Plain::VolumeComponent30Data => 6,
       Plain::PedInteractionTask => 5,
+      Plain::InteractionTargetState => 8,
       Plain::Opaque { cells, .. } => cells,
       _ => 1,
     }
@@ -152,6 +154,7 @@ fn shape(layout: Layout) -> Shape {
     "scopedPlacement" => Shape::Plain(Plain::ScopedPlacement),
     "volumeComponent30Data" => Shape::Plain(Plain::VolumeComponent30Data),
     "pedInteractionTask" => Shape::Plain(Plain::PedInteractionTask),
+    "interactionTargetState" => Shape::Plain(Plain::InteractionTargetState),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -193,6 +196,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::ScopedPlacement => Some(&[48]),
     Plain::VolumeComponent30Data => Some(&[46]),
     Plain::PedInteractionTask => Some(&[40]),
+    Plain::InteractionTargetState => Some(&[64]),
     Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Opaque { .. } => None,
   }
 }
@@ -233,7 +237,9 @@ pub fn param(layouts: &Layouts, parameter: &Parameter) -> Result<Param, KindErro
   let (layout, shape) = known(layouts, ty)?;
   if matches!(
     shape,
-    Shape::Plain(Plain::ScopedPlacement | Plain::VolumeComponent30Data | Plain::PedInteractionTask)
+    Shape::Plain(
+      Plain::ScopedPlacement | Plain::VolumeComponent30Data | Plain::PedInteractionTask | Plain::InteractionTargetState
+    )
   ) && parameter.direction != Some(Direction::Out)
   {
     return Err(KindError {

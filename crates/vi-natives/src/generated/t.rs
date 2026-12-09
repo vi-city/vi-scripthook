@@ -8326,9 +8326,9 @@ pub unsafe fn try_get_ped_inventory_entry_result_key(
 #[inline]
 pub unsafe fn try_get_ped_item_interaction_task_state_data(
   ped: crate::types::Ped,
-  destination: *mut ::core::ffi::c_void,
+  destination: &mut crate::InteractionTargetState,
 ) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], destination as u64];
+  let mut __args = [ped.0[0], ped.0[1], ::core::ptr::from_mut(destination) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5680856F01EE7C7F, &mut __args, &mut __ret) };
@@ -8478,8 +8478,8 @@ pub unsafe fn try_get_player_component_entity(player: i32, entity: &mut crate::t
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_get_player_component_state_data(player: i32, data: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [i64::from(player) as u64, data as u64];
+pub unsafe fn try_get_player_component_state_data(player: i32, data: &mut crate::InteractionTargetState) -> bool {
+  let mut __args = [i64::from(player) as u64, ::core::ptr::from_mut(data) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB845C964C7984C2E, &mut __args, &mut __ret) };
