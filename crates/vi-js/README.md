@@ -217,9 +217,13 @@ string that is optional, a managed object a script has no way to make (a cancell
 ## How it works
 
 `Engine` owns a QuickJS runtime and context for each script (a realm), and one more for code run on request. It may
-be used from any thread, by one at a time (rquickjs's `parallel` feature): the game runs its scripts on several
-threads, and the tick comes on whichever of them is first in a frame. The scripthook keeps the engine behind the lock
-of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 829 functions of `natives`.
+be used from any thread, by one at a time (rquickjs's `parallel` feature): the game runs its scripts on whichever
+of its threads has the turn. The scripthook keeps the engine behind the lock of its tick. A command is called in the name of a script thread, and the scripts have one of their own: the
+scripthook puts a script program of its own into the game (`host` in `vi-scripthook`) and starts a thread on it
+(`own`), which the game runs with its other script threads and which calls the scripthook once a frame. That call
+is the tick, so the scripts run from the moment that thread is there: once the game runs scripts of its own, and
+on a build of the game the scripthook knows. A realm takes about 5 ms to make and 2 MB, most of both the 6 829
+functions of `natives`.
 
 | Module    | What it holds                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------- |

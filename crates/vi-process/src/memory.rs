@@ -7,8 +7,8 @@ use std::{mem, ops::Range, slice};
 use windows_sys::Win32::System::{
   Diagnostics::Debug::ReadProcessMemory,
   Memory::{
-    MEM_COMMIT, MEM_IMAGE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY,
-    PAGE_GUARD, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
+    MEM_COMMIT, MEM_FREE, MEM_IMAGE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE,
+    PAGE_EXECUTE_WRITECOPY, PAGE_GUARD, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
   },
   SystemInformation::{GetSystemInfo, SYSTEM_INFO},
   Threading::GetCurrentProcess,
@@ -67,6 +67,10 @@ impl Region {
 
   pub fn is_image(&self) -> bool {
     self.kind == MEM_IMAGE
+  }
+
+  pub fn is_free(&self) -> bool {
+    self.state == MEM_FREE
   }
 }
 

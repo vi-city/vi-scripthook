@@ -5,10 +5,13 @@ pub mod context;
 mod controls;
 mod entry;
 mod handlers;
+pub mod host;
 mod image;
 mod link;
 mod logging;
 mod mcp;
+pub mod own;
+pub mod pool;
 pub mod tasks;
 mod tick;
 mod ui;
@@ -100,37 +103,49 @@ fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Set
   if let Err(error) = vi_js::keys::set_namer(input::key_named) {
     warn!(%error, "the scripts name the keys as before");
   }
-  let source = tick_source(game, natives);
+  let Some(source) = tick_source(game, natives) else {
+    return;
+  };
   match tick::install(game.base, natives, source, settings, inbox) {
     Ok(address) => {
       info!(
         address = format_args!("{address:#X}"),
-        ?source,
+        counter = format_args!("{:#X}", source.counter),
         wrappers = vi_natives::NATIVES.len(),
         "tick hook installed"
       );
     }
-    Err(error) => error!(%error, "tick hook not installed"),
+    Err(error) => error!(%error, "tick hook not installed: the scripts do not run"),
   }
 }
 
-/// The function every command call goes through, found by its code; where it is not, `GET_LOCAL_PLAYER_PED`.
-fn tick_source(game: &GameImage, natives: &HashMap<u64, u32>) -> tick::Source {
+/// What the tick takes of the game's image: the function its hook is on and the frame counter, found by their
+/// code, and where this build keeps its programs. `None`, with the log told why, where the scripts cannot be run.
+fn tick_source(game: &GameImage, natives: &HashMap<u64, u32>) -> Option<tick::Source> {
+  let Some(build) = game.build else {
+    error!("the scripts do not run: where this build of the game keeps its script programs is not known");
+    return None;
+  };
   let counter = natives
     .get(&vm::GET_FRAME_COUNT)
     .ok_or(vm::VmError::NotFound)
     .and_then(|&handler| vm::frame_counter(&game.view, handler));
   match (vm::dispatch(&game.view), counter) {
-    (Ok(rva), Ok(counter)) => tick::Source::Dispatch { rva, counter },
+    (Ok(dispatch), Ok(counter)) => Some(tick::Source {
+      dispatch,
+      counter,
+      size_of_image: build.size_of_image,
+      programs: build.programs,
+    }),
     (dispatch, counter) => {
       let dispatch = dispatch.err().map(|error| error.to_string());
       let counter = counter.err().map(|error| error.to_string());
-      warn!(
+      error!(
         ?dispatch,
         ?counter,
-        "the tick rides on GET_LOCAL_PLAYER_PED: it misses the frames in which no script calls it"
+        "the scripts do not run: the game's script VM is not as expected"
       );
-      tick::Source::Command
+      None
     }
   }
 }

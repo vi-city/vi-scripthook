@@ -1,62 +1,8 @@
-use vi_scripthook::context::{NoScript, Program, Script, TASK_OF_LONG, TASK_OF_PED};
+use vi_core::program::Library;
+use vi_scripthook::context::{NoScript, Program, Script, TASK_OF_LONG, TASK_OF_PED, Thread};
 
-const TYPE: usize = 136;
-
-/// A program as the game keeps one, as much of it as is read: its number, its types sorted by the hash of their
-/// names, and the rows of the programs it takes types from. The rows are filled in once every program has an
-/// address.
-struct Built {
-  bytes: Vec<u64>,
-  _types: Vec<u64>,
-  rows: Vec<u64>,
-}
-
-impl Built {
-  fn new(number: u32, mut hashes: Vec<u64>) -> Self {
-    hashes.sort_unstable();
-    let mut types = vec![0u64; hashes.len() * TYPE / 8];
-    for (index, hash) in hashes.iter().enumerate() {
-      types[index * TYPE / 8 + 2] = *hash;
-    }
-    let mut bytes = vec![0u64; 0x150 / 8];
-    bytes[0x10 / 8] = u64::from(number);
-    // The count is the upper half of the eight bytes at +0x28.
-    bytes[0x28 / 8] = (hashes.len() as u64) << 32;
-    bytes[0x30 / 8] = types.as_ptr() as u64;
-    Self {
-      bytes,
-      _types: types,
-      rows: Vec::new(),
-    }
-  }
-
-  fn at(&self) -> usize {
-    self.bytes.as_ptr() as usize
-  }
-
-  /// `imports` are a program's address and the first index its types have in this one, this program first.
-  fn import(&mut self, imports: &[(usize, u32)]) {
-    self.rows = imports
-      .iter()
-      .flat_map(|(program, first)| [*program as u64, 0, u64::from(*first)])
-      .collect();
-    // The count is the upper half of the eight bytes at +0x140.
-    self.bytes[0x140 / 8] = (imports.len() as u64) << 32;
-    self.bytes[0x148 / 8] = self.rows.as_ptr() as u64;
-  }
-}
-
-/// The library every script takes the tasks' types from, and a script that does.
-fn library_and_script() -> (Built, Built) {
-  let mut library = Built::new(
-    0x4839_1B87,
-    vec![0x1111, TASK_OF_PED, TASK_OF_LONG, u64::MAX - 5, 0x2222],
-  );
-  let mut script = Built::new(0x0000_0042, vec![0x3333, 0x4444]);
-  library.import(&[(library.at(), 0)]);
-  script.import(&[(script.at(), 0), (library.at(), 2)]);
-  (library, script)
-}
+mod support;
+use support::{Built, library_and_script, with_globals};
 
 #[test]
 fn a_type_is_named_by_where_it_is_among_the_types_of_the_program_and_those_it_takes_from() {
@@ -88,51 +34,85 @@ fn a_program_that_takes_types_from_nothing_cannot_name_the_tasks() {
 }
 
 #[test]
-fn the_script_of_a_thread_is_read_through_its_storage_and_what_is_not_there_is_no_script() {
+fn the_script_of_a_context_is_its_threads_and_what_is_not_there_is_no_script() {
   let (_library, script) = library_and_script();
-  // A thread of the game: its program at +0x270, its number at +0x348, and what loads assets for it at +0x378.
+  // A thread of the game: its program at +0x270, its state at +0x344, its number at +0x348, its priority at +0x34C,
+  // and what loads assets for it at +0x378.
   let mut thread = vec![0u64; 0x380 / 8];
   thread[0x270 / 8] = script.at() as u64;
-  thread[0x348 / 8] = 220;
+  thread[0x340 / 8] = 2 << 32;
+  thread[0x348 / 8] = 220 | 7 << 32;
   let context = [0u64, thread.as_ptr() as u64];
-  // The thread's storage, with the context at +0x1478.
-  let mut block = vec![0u64; 0x1480 / 8];
-  block[0x1478 / 8] = context.as_ptr() as u64;
+  let context = context.as_ptr() as usize;
 
-  let storage = block.as_ptr() as usize;
+  let at = Thread::at(thread.as_ptr() as usize);
+  assert_eq!((at.number(), at.state(), at.priority()), (Some(220), Some(2), Some(7)));
+  assert_eq!(at.program(), Some(Program::at(script.at())));
   let read = Script {
     thread: 220,
     program: Program::at(script.at()),
     loads: false,
   };
-  assert_eq!(Script::of(storage), Ok(read));
+  assert_eq!(Script::of(context), Ok(read));
 
-  // What loads assets in the thread's name is at +0x378.
-  thread[0x378 / 8] = 0x1000;
-  assert_eq!(Script::of(storage), Ok(Script { loads: true, ..read }));
+  // What loads assets holds the number of its thread at +0x1C: a thread with one of its own loads.
+  let of_another = [0u64, 0, 0, 221 << 32];
+  thread[0x378 / 8] = of_another.as_ptr() as u64;
+  assert!(!at.loads());
+  let of_this = [0u64, 0, 0, 220 << 32];
+  thread[0x378 / 8] = of_this.as_ptr() as u64;
+  assert_eq!(Script::of(context), Ok(Script { loads: true, ..read }));
+  // The game's other threads keep a small number there, which is no address.
+  thread[0x378 / 8] = 3;
+  assert!(!at.loads());
 
   // Where the way to the script ends is told, with where the next step was looked for.
   thread[0x270 / 8] = 0;
   assert_eq!(
-    Script::of(storage),
+    Script::of(context),
     Err(NoScript::Program {
       thread: thread.as_ptr() as usize
     })
   );
   let no_thread = [0u64; 2];
-  block[0x1478 / 8] = no_thread.as_ptr() as u64;
-  assert_eq!(
-    Script::of(storage),
-    Err(NoScript::Thread {
-      context: no_thread.as_ptr() as usize
-    })
-  );
-  // A thread that runs no script has no context.
-  block[0x1478 / 8] = 0;
-  assert_eq!(Script::of(storage), Err(NoScript::Context { storage }));
-  assert_eq!(Script::of(0x10), Err(NoScript::Context { storage: 0x10 }));
-  // Memory that is no program gives nothing, and stops nothing.
+  let no_thread = no_thread.as_ptr() as usize;
+  assert_eq!(Script::of(no_thread), Err(NoScript::Thread { context: no_thread }));
+  assert_eq!(Script::of(0x10), Err(NoScript::Thread { context: 0x10 }));
+  // Memory that is no program or no thread gives nothing, and stops nothing.
   assert_eq!(Program::at(0x10).number(), None);
   assert_eq!(Program::at(0x10).type_index(TASK_OF_LONG), None);
   assert_eq!(Program::at(0x10).imports(), []);
+  assert_eq!((Thread::at(0x10).number(), Thread::at(0x10).state()), (None, None));
+  assert!(!Thread::at(0x10).loads());
+}
+
+#[test]
+fn what_is_written_down_of_a_library_is_read_from_a_program_that_takes_from_it() {
+  let (mut library, mut script) = library_and_script();
+  let _pool = with_globals(&mut library, &mut script);
+
+  let read = Program::at(script.at())
+    .library(0x4839_1B87)
+    .expect("the script takes from it");
+  assert_eq!(
+    read,
+    Library {
+      number: 0x4839_1B87,
+      layout: 0xAABB_CCDD,
+      types: 5,
+      globals: 576,
+      globals_align: 16,
+      references: vec![0b1001, 1 | 1 << 7],
+    }
+  );
+
+  // Not from a program that does not take from it, the library itself among them, nor from one without the bits.
+  assert_eq!(Program::at(script.at()).library(0x42), None);
+  assert_eq!(Program::at(library.at()).library(0x4839_1B87), None);
+  script.bytes[0x110 / 8] = 0x190;
+  assert_eq!(Program::at(script.at()).library(0x4839_1B87), None);
+  // Nor from a library, which has no order to set others up in.
+  script.bytes[0x110 / 8] = 0x192;
+  script.bytes[0x130 / 8] = u64::from(u32::MAX);
+  assert_eq!(Program::at(script.at()).library(0x4839_1B87), None);
 }

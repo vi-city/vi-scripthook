@@ -25,14 +25,15 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
 Workspace layout. A crate appears with the work that fills it; no empty placeholder crates.
 
 - `crates/vi-core` (`vi-core`): what needs no operating system — reading PE images (`pe`), the scan that finds every
-  native handler and the hash it answers to (`natives`), the builds the scripthook is checked against (`builds`), and
+  native handler and the hash it answers to (`natives`), the builds the scripthook is checked against, with where
+  each keeps its script programs (`builds`), and
   the call of a handler with the values that cross it (`call`), byte patterns with wildcards (`pattern`), and the
-  places in the script VM found by their code: the function every command call goes through and the frame counter
-  (`vm`). It works on byte slices and function pointers, so the same code runs on the executable file and on the
+  places in the script VM found by their code: the function a script's calls of the VM's own methods go through,
+  and the frame counter (`vm`), and the file of a script program of the scripthook's own, whose thread calls the
+  scripthook once a frame (`program`). It works on byte slices and function pointers, so the same code runs on the executable file and on the
   image in the game's process.
 - `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions, and a
-  read of them that fails where one of its own would fault (`memory`), where a thread's thread-local storage is
-  (`tls`),
+  read of them that fails where one of its own would fault (`memory`), code placed near other code (`code`),
   its loaded modules (`module`), the keys and mouse buttons held while its window is in front (`input`), what its
   window is sent of the keyboard and the mouse, an event at a time (`listen`), and the programs it starts, which
   Windows ends when it ends (`child`). Windows only. Nothing of the game.
@@ -79,10 +80,12 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   of the game or of the scripts. `crates/vi-rml/README.md` is kept true to the code.
 - `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's
   image among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
-  (`handlers`), hooks the VM's dispatch of commands with MinHook (`PLAYER_PED_ID`'s handler where it is not found)
-  for a tick on the script thread once a frame, in which the scripts of `vi-js`
-  run and are reloaded on a key (`tick`), each tick told of the keyboard and the mouse (`controls`), reads which of
-  the game's scripts a tick runs inside and which types its program can name (`context`), watches the managed tasks
+  (`handlers`), puts a script program of its own into the game (`host`) and starts a script thread of its own on
+  it (`own`), which calls the scripthook once a frame: that call is the tick, in which the scripts of `vi-js` run
+  and are reloaded on a key (`tick`), each tick told of the keyboard and the mouse (`controls`). The thread is
+  started from a call made inside a thread of the game's pool, found by a MinHook hook on the function the VM's
+  calls of its own methods go through (`pool`). It reads the game's script threads and which types their programs
+  can name (`context`), watches the managed tasks
   the scripts' async commands return and writes what the game does with each to the log (`tasks`),
   draws the
   scripts' documents into the frames the game presents (`ui`, with `vi-rml`), and logs
@@ -145,7 +148,8 @@ Hard requirements:
    memory, calls into the game, link-level items — in a module that says `#![allow(unsafe_code)]`, explains why at
    the top, keeps each `unsafe` block minimal and precedes it with a `// SAFETY:` comment. List each such module here:
    `crates/vi-core/src/call.rs` (a handler is called through a pointer); `crates/vi-process/src/memory.rs`
-   (`VirtualQuery`, `ReadProcessMemory`, and slices of memory no Rust code owns), `tls.rs` (the thread's TEB),
+   (`VirtualQuery`, `ReadProcessMemory`, and slices of memory no Rust code owns), `code.rs` (`VirtualAlloc` and
+   memory made code),
    `module.rs` (the Windows loader), `input.rs` (the
    keyboard and the mouse), `listen.rs` (a hook on the messages of the process's window, and raw input) and
    `child.rs` (the job object that ends a started program);
@@ -155,10 +159,12 @@ Hard requirements:
    `crates/vi-rml/src/ffi.rs` and `ui.rs` (the C++ layer over RmlUi), `window.rs` (Windows' windows) and
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
-   of the game's handlers) and `tick.rs` (MinHook's hook, and the detour the game calls). Among the tests:
+   of the game's handlers), `host.rs` (calls of the game's functions that place a script program, and the write of
+   its slot in the game's store), `own.rs` (a call of the game's function that finds a script thread) and
+   `tick.rs` (MinHook's hook, the detour and the function the game calls). Among the tests:
    `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs` and the `crates/vi-js/tests/` files
    `scripts.rs`, `costs.rs`, `volume_component.rs` and `ped_interaction.rs`, and the `crates/vi-rml/tests/` files
-   `overlay.rs` and `in_frame.rs`.
+   `overlay.rs` and `in_frame.rs`, and the `crates/vi-scripthook/tests/` files `own.rs` and `host.rs`, and `crates/vi-process/tests/code.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.
