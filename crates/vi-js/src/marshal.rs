@@ -19,6 +19,8 @@
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
 
+mod packed_records;
+
 use rquickjs::{Array, BigInt, Ctx, Exception, Object, Value};
 use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};
@@ -157,6 +159,9 @@ pub fn push_cells<'js>(
       Ok(())
     }
     Kind::Dwords { count, .. } => push_dwords(ctx, name, value, usize::from(count), cells),
+    Kind::CameraStateRecord => packed_records::push_camera_state(ctx, name, value, cells),
+    Kind::SkyCameraSwitchParameters => packed_records::push_sky_camera_switch(ctx, name, value, cells),
+    Kind::EventStartData => packed_records::push_event_start(ctx, name, value, cells),
     Kind::ScopedPlacement
     | Kind::VolumeComponent30Data
     | Kind::PedInteractionTask
@@ -243,6 +248,9 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::SharedState24 => shared_state_from_cells(ctx, cells)?,
     Kind::SpatialContextPositions => spatial_positions_from_cells(ctx, cells)?,
     Kind::Dwords { count, .. } => dwords_from_cells(ctx, usize::from(count), cells)?,
+    Kind::CameraStateRecord => packed_records::camera_state_from_cells(ctx, cells)?,
+    Kind::SkyCameraSwitchParameters => packed_records::sky_camera_switch_from_cells(ctx, cells)?,
+    Kind::EventStartData => packed_records::event_start_from_cells(ctx, cells)?,
     Kind::Opaque { cells: count, .. } => opaque_from_cells(ctx, &cells[..usize::from(count)])?,
   })
 }
@@ -303,6 +311,12 @@ fn read_vector3(ctx: &Ctx<'_>, name: &str, value: &Value<'_>) -> rquickjs::Resul
   Ok(Vector3::new(x, y, z))
 }
 
+fn dword(value: &Value<'_>) -> Option<u32> {
+  number(value)
+    .filter(|word| word.fract() == 0.0 && (f64::from(i32::MIN)..=f64::from(u32::MAX)).contains(word))
+    .map(|word| word as i64 as u32)
+}
+
 fn push_dwords(ctx: &Ctx<'_>, name: &str, value: &Value<'_>, count: usize, cells: &mut Cells) -> rquickjs::Result<()> {
   let expected = || wrong(ctx, name, &format!("an array of {count} 32-bit integers"));
   let array = value
@@ -312,9 +326,7 @@ fn push_dwords(ctx: &Ctx<'_>, name: &str, value: &Value<'_>, count: usize, cells
   let start = cells.len();
   cells.resize(start + count.div_ceil(2), 0);
   for index in 0..count {
-    let word = number(&array.get(index)?)
-      .filter(|word| word.fract() == 0.0 && (f64::from(i32::MIN)..=f64::from(u32::MAX)).contains(word))
-      .ok_or_else(expected)? as i64 as u32;
+    let word = dword(&array.get(index)?).ok_or_else(expected)?;
     cells[start + index / 2] |= u64::from(word) << (32 * (index % 2));
   }
   Ok(())

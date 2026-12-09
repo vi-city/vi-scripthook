@@ -62,6 +62,9 @@ fn plain_type(plain: Plain) -> String {
     Plain::UiQueueMessage => "crate::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "crate::SharedState24".to_owned(),
     Plain::SpatialContextPositions => "crate::SpatialContextPositions".to_owned(),
+    Plain::CameraStateRecord => "crate::CameraStateRecord".to_owned(),
+    Plain::SkyCameraSwitchParameters => "crate::SkyCameraSwitchParameters".to_owned(),
+    Plain::EventStartData => "crate::EventStartData".to_owned(),
     Plain::Opaque { name, .. } | Plain::Dwords { name, .. } => format!("crate::types::{}", names::type_name(name)),
   }
 }
@@ -105,6 +108,9 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::UiQueueMessage
     | Plain::SharedState24
     | Plain::SpatialContextPositions
+    | Plain::CameraStateRecord
+    | Plain::SkyCameraSwitchParameters
+    | Plain::EventStartData
     | Plain::Dwords { .. } => Passing {
       before: vec![format!("let {local} = {name}.to_cells();")],
       cells: (0..plain.cells()).map(|cell| format!("{local}[{cell}]")).collect(),
@@ -235,6 +241,9 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::UiQueueMessage
     | Plain::SharedState24
     | Plain::SpatialContextPositions
+    | Plain::CameraStateRecord
+    | Plain::SkyCameraSwitchParameters
+    | Plain::EventStartData
     | Plain::Dwords { .. } => {
       format!("{}::from_cells(__ret)", plain_type(plain))
     }

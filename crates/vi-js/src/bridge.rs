@@ -94,6 +94,13 @@ struct Laid<'js> {
   written: SmallVec<[Written; 4]>,
 }
 
+pub(crate) fn requires_reference_input(kind: Kind) -> bool {
+  matches!(
+    kind,
+    Kind::Dwords { .. } | Kind::CameraStateRecord | Kind::SkyCameraSwitchParameters | Kind::EventStartData
+  )
+}
+
 fn takes(parameter: &Parameter) -> bool {
   !matches!(
     parameter.param,
@@ -178,7 +185,7 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
       (Param::Reference { pointee, bytes, access }, given)
         if given.is_some() || !parameter.nullable || access != Access::In =>
       {
-        if matches!(pointee, Kind::Dwords { .. }) && access != Access::Out && given.is_none() {
+        if requires_reference_input(pointee) && access != Access::Out && given.is_none() {
           return Err(fail(format!("{}: {name} is missing", native.name)));
         }
         let alignment = pointee.reference_alignment();

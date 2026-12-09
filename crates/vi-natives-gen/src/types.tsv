@@ -10,6 +10,7 @@ cString	1	-
 camera	1	4
 cameraActionEventData	4	28	dwords
 cameraDofParameters	4	29
+cameraStateRecord	4	32
 cameraVectorPairBlendData	5	40
 catalogItemDetails	11	88
 cell	1	-
@@ -45,6 +46,7 @@ entitySpatialRequestSettings	14	112
 entitySpatialRequestTarget	6	48
 entityTargetTaskParameters	16	128
 entityType	1	4
+eventStartData	7	52
 exitTransportTaskParameters	22	176
 extendedCharacterSwitchPedPair	5	40
 fireId	1	4
@@ -308,6 +310,7 @@ shopTemplateItemGroup	3	24
 shopTemplateItemGroupFilter	5	40
 shopTemplateItemSpan	2	16
 simulatedRoute	1	4
+skyCameraSwitchParameters	8	64
 spatialCollectionQuery	9	72
 spatialContextPositions	4	32
 spatialEntryData	2	16

@@ -161,6 +161,26 @@ fn native_dword_records_are_required_tuples() {
 }
 
 #[test]
+fn camera_event_records_keep_fields_and_alignment_types_in_declarations() {
+  assert_eq!(
+    declared("SET_TIMED_OR_IMMEDIATE_CAMERA_STATE_RECORD"),
+    "setTimedOrImmediateCameraStateRecord(state: CameraStateRecord, durationMilliseconds: number): void"
+  );
+  assert_eq!(
+    declared("START_SKY_CAMERA_CHARACTER_SWITCH"),
+    "startSkyCameraCharacterSwitch(parameters: SkyCameraSwitchParameters): void"
+  );
+  let event = native("SUBMIT_EVENT_START_EVENT");
+  assert_eq!(
+    declare::signature(event).as_deref(),
+    Some("(eventData: EventStartData): void")
+  );
+  let types = declare::types([event]);
+  assert!(types.contains("contentId: Guid128 | null;"));
+  assert!(types.contains("type Guid128 = string"));
+}
+
+#[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
   assert_eq!(declare::signature(native("APPLY_LINKED_ENTRIES_FOR_DESCRIPTOR")), None);
   assert_eq!(

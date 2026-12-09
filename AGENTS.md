@@ -139,7 +139,8 @@ Hard requirements:
    of the game's handlers) and `tick.rs` (MinHook's hook, and the detour the game calls). Among the tests:
    `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs` and the `crates/vi-js/tests/` files
    `scripts.rs`, `costs.rs`, `volume_component.rs`, `ped_interaction.rs`, `interaction_target.rs` and
-   `fixed_output_records.rs`, `sized_output_buffer.rs`, `native_input_records.rs` and `native_dword_records.rs`.
+   `fixed_output_records.rs`, `sized_output_buffer.rs`, `native_input_records.rs`, `native_dword_records.rs` and
+   `camera_event_records.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.

@@ -31,6 +31,9 @@ pub enum Value {
   UiQueueMessage,
   SharedState24,
   SpatialContextPositions,
+  CameraStateRecord,
+  SkyCameraSwitchParameters,
+  EventStartData,
   /// A packed sequence of 32-bit fields in byte order.
   Dwords {
     name: &'static str,
@@ -50,10 +53,10 @@ impl Value {
       Value::Vector3 | Value::Vector4 | Value::KeyedRecordState => 2,
       Value::ScopedPlacement | Value::VolumeComponent30Data => 6,
       Value::PedInteractionTask => 5,
-      Value::InteractionTargetState => 8,
-      Value::KeyedRecordData => 7,
+      Value::InteractionTargetState | Value::SkyCameraSwitchParameters => 8,
+      Value::KeyedRecordData | Value::EventStartData => 7,
       Value::UiQueueMessage | Value::SharedState24 => 3,
-      Value::SpatialContextPositions => 4,
+      Value::SpatialContextPositions | Value::CameraStateRecord => 4,
       Value::Dwords { count, .. } => usize::from(count).div_ceil(2),
       Value::Opaque { cells, .. } => usize::from(cells),
       _ => 1,
@@ -65,6 +68,12 @@ impl Value {
       Value::VolumeComponent30Data => align_of::<crate::VolumeComponent30Data>(),
       Value::InteractionTargetState => align_of::<crate::InteractionTargetState>(),
       Value::SpatialContextPositions => align_of::<crate::SpatialContextPositions>(),
+      Value::CameraStateRecord => align_of::<crate::CameraStateRecord>(),
+      Value::SkyCameraSwitchParameters => align_of::<crate::SkyCameraSwitchParameters>(),
+      Value::Opaque {
+        name: "activityTransitionParameters",
+        ..
+      } => align_of::<crate::types::ActivityTransitionParameters>(),
       Value::Opaque { name: "guid128", .. } => align_of::<crate::types::Guid128>(),
       _ => align_of::<u64>(),
     }

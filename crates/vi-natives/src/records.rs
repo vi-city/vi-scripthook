@@ -239,3 +239,115 @@ impl SpatialContextPositions {
     [xy1, z1, xy2, z2]
   }
 }
+
+// Build 1.0.2.1, 0x144511A20 reads the eight floats with YMM vmovaps.
+#[repr(C, align(32))]
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct CameraStateRecord(pub [f32; 8]);
+
+impl CameraStateRecord {
+  pub fn from_cells(cells: [u64; 4]) -> Self {
+    Self(std::array::from_fn(|index| {
+      f32::from_bits((cells[index / 2] >> (32 * (index % 2))) as u32)
+    }))
+  }
+
+  pub fn to_cells(self) -> [u64; 4] {
+    std::array::from_fn(|index| pair(self.0[2 * index].to_bits(), self.0[2 * index + 1].to_bits()))
+  }
+}
+
+// Build 1.0.2.1, 0x14447DFA0 reads aligned vectors and the fields at +0x30, +0x34, +0x35, +0x38 and +0x3C.
+#[repr(C, align(16))]
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct SkyCameraSwitchParameters {
+  pub origin: Vector3,
+  pub destination: Vector3,
+  pub source_model_key: u64,
+  pub destination_model_key: u64,
+  pub float30: f32,
+  pub byte34: u8,
+  pub byte35: u8,
+  pub options: u32,
+  pub switch_type: u32,
+}
+
+impl SkyCameraSwitchParameters {
+  pub fn from_cells([a, b, c, d, source, destination, fields, options]: [u64; 8]) -> Self {
+    Self {
+      origin: Vector3::from_cells([a, b]),
+      destination: Vector3::from_cells([c, d]),
+      source_model_key: source,
+      destination_model_key: destination,
+      float30: f32::from_bits(fields as u32),
+      byte34: (fields >> 32) as u8,
+      byte35: (fields >> 40) as u8,
+      options: options as u32,
+      switch_type: (options >> 32) as u32,
+    }
+  }
+
+  pub fn to_cells(self) -> [u64; 8] {
+    let [a, b] = self.origin.to_cells();
+    let [c, d] = self.destination.to_cells();
+    let flags = u32::from(self.byte34) | (u32::from(self.byte35) << 8);
+    [
+      a,
+      b,
+      c,
+      d,
+      self.source_model_key,
+      self.destination_model_key,
+      pair(self.float30.to_bits(), flags),
+      pair(self.options, self.switch_type),
+    ]
+  }
+}
+
+// Build 1.0.2.1, 0x141AC9560 copies a 52-byte payload with its GUID at +0x04.
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct EventStartData {
+  pub trigger_type: u32,
+  pub content_id: [u32; 4],
+  pub event_variant: u32,
+  pub event_type: u32,
+  pub event_subtype: u32,
+  pub playthrough_id: [u32; 2],
+  pub mission_giver: u32,
+  pub launch_method: u32,
+  pub vehicle_name: u32,
+}
+
+impl EventStartData {
+  pub fn from_cells([first, guid, variant, kind, playthrough, launch, vehicle]: [u64; 7]) -> Self {
+    Self {
+      trigger_type: first as u32,
+      content_id: [(first >> 32) as u32, guid as u32, (guid >> 32) as u32, variant as u32],
+      event_variant: (variant >> 32) as u32,
+      event_type: kind as u32,
+      event_subtype: (kind >> 32) as u32,
+      playthrough_id: [playthrough as u32, (playthrough >> 32) as u32],
+      mission_giver: launch as u32,
+      launch_method: (launch >> 32) as u32,
+      vehicle_name: vehicle as u32,
+    }
+  }
+
+  pub fn to_cells(self) -> [u64; 7] {
+    let [a, b, c, d] = self.content_id;
+    [
+      pair(self.trigger_type, a),
+      pair(b, c),
+      pair(d, self.event_variant),
+      pair(self.event_type, self.event_subtype),
+      pair(self.playthrough_id[0], self.playthrough_id[1]),
+      pair(self.mission_giver, self.launch_method),
+      u64::from(self.vehicle_name),
+    ]
+  }
+}
+
+fn pair(low: u32, high: u32) -> u64 {
+  u64::from(low) | (u64::from(high) << 32)
+}

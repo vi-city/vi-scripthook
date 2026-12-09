@@ -18174,11 +18174,11 @@ pub unsafe fn set_timed_keyed_request(request_key: u32, duration_ms: i32, option
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_timed_or_immediate_camera_state_record(
-  state: *const ::core::ffi::c_void,
-  duration_milliseconds: i32,
-) {
-  let mut __args = [state as u64, i64::from(duration_milliseconds) as u64];
+pub unsafe fn set_timed_or_immediate_camera_state_record(state: &crate::CameraStateRecord, duration_milliseconds: i32) {
+  let mut __args = [
+    ::core::ptr::from_ref(state) as u64,
+    i64::from(duration_milliseconds) as u64,
+  ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE7F3E8D743D569FC, &mut __args, &mut []) };
 }
@@ -23846,14 +23846,15 @@ pub unsafe fn start_shape_test_swept_sphere(
   crate::types::ShapeTestId(__ret)
 }
 
-/// `START_SKY_CAMERA_CHARACTER_SWITCH` (`0x4FE0642E29F94E2F`), name confidence 91 of 100. No return value.
+/// `START_SKY_CAMERA_CHARACTER_SWITCH` (`0x4FE0642E29F94E2F`), name confidence 91 of 100. Starts the sky-camera
+/// character switch when the switch subsystem is idle and the supplied type is supported.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn start_sky_camera_character_switch(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn start_sky_camera_character_switch(parameters: &crate::SkyCameraSwitchParameters) {
+  let mut __args = [::core::ptr::from_ref(parameters) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4FE0642E29F94E2F, &mut __args, &mut []) };
 }
@@ -24401,14 +24402,14 @@ pub unsafe fn submit_entity_spatial_request_with_settings(
   __ret[0] as i32
 }
 
-/// `SUBMIT_EVENT_START_EVENT` (`0xB072DED4B6622B03`), name confidence 99 of 100. No return value.
+/// `SUBMIT_EVENT_START_EVENT` (`0xB072DED4B6622B03`), name confidence 99 of 100. Submits an EVENT_START payload.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_event_start_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_event_start_event(event_data: &crate::EventStartData) {
+  let mut __args = [::core::ptr::from_ref(event_data) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB072DED4B6622B03, &mut __args, &mut []) };
 }

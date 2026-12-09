@@ -22,6 +22,11 @@ type KeyedRecordData = { position: Vector3; typeHash: number };
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
 type SpatialContextPositions = { primary: Vector3; secondary: Vector3 };
+type CameraStateRecord = readonly [float0: number, float4: number, float8: number, floatC: number, float10: number, float14: number, float18: number, float1C: number];
+type SkyCameraSwitchParameters = {
+  origin: Vector3; destination: Vector3; sourceModelKey: bigint | number; destinationModelKey: bigint | number;
+  float30: number; byte34: number; byte35: number; options: number; switchType: number;
+};
 declare const __gameType: unique symbol;
 /**
  * What tells a value of one of the game's types from a plain string, and from a value of another type. It is there
@@ -60,6 +65,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   let mut dwords = BTreeMap::new();
   let mut has_ped_interaction_task = false;
   let mut has_interaction_target_state = false;
+  let mut has_event_start_data = false;
   let mut note_opaque = |name, cells| {
     // A type is declared with the types it extends, which its own declaration names.
     let mut ty = Some(name);
@@ -82,6 +88,10 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
       has_interaction_target_state = true;
       note_opaque("entity", 2);
     }
+    Value::EventStartData => {
+      has_event_start_data = true;
+      note_opaque("guid128", 2);
+    }
     _ => {}
   };
   for native in natives {
@@ -94,6 +104,11 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
     }
   }
   let mut text = String::from(BUILTIN_TYPES);
+  if has_event_start_data {
+    text.push_str(
+      "type EventStartData = {\n  triggerType: number; contentId: Guid128 | null; eventVariant: number; eventType: number;\n  eventSubtype: number; playthroughId: bigint | number; missionGiver: number; launchMethod: number; vehicleName: number;\n};\n",
+    );
+  }
   for (name, count) in dwords {
     let fields: Vec<String> = (0..count).map(|index| format!("dword{}: number", index * 4)).collect();
     text.push_str(&format!(
@@ -184,7 +199,7 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
       Param::Reference { pointee, access, .. } => {
         if access != Access::Out {
           let ty = taken_type(pointee);
-          let required = matches!(pointee, Value::Dwords { .. }) && (access == Access::InOut || !parameter.nullable);
+          let required = bridge::requires_reference_input(pointee) && (access == Access::InOut || !parameter.nullable);
           let ty = if required || ty.ends_with("| null") {
             ty
           } else {
@@ -242,6 +257,9 @@ fn given_type(kind: Value) -> String {
     Value::UiQueueMessage => "UiQueueMessage".to_owned(),
     Value::SharedState24 => "SharedState24".to_owned(),
     Value::SpatialContextPositions => "SpatialContextPositions".to_owned(),
+    Value::CameraStateRecord => "CameraStateRecord".to_owned(),
+    Value::SkyCameraSwitchParameters => "SkyCameraSwitchParameters".to_owned(),
+    Value::EventStartData => "EventStartData".to_owned(),
     Value::Dwords { name, .. } => type_name(name),
     Value::Opaque { name, cells: 2.. } => format!("{} | null", type_name(name)),
     Value::Opaque { name, .. } => type_name(name),

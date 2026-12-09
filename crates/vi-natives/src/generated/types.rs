@@ -2,6 +2,7 @@
 
 crate::handles::opaque_types! {
   ActiveCameraState: 5,
+  #[repr(align(16))]
   ActivityTransitionParameters: 8,
   AnimSceneReference: 2,
   Blip: 1,
