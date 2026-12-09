@@ -37,6 +37,51 @@ pub struct DescriptorQueueRequest {
   pub flags: [bool; 4],
 }
 
+pub struct ObjectComponentSpatialDescriptor {
+  pub mode: u8,
+  pub config_key: u32,
+  pub anchor: Option<Entity>,
+  pub position: Vector3,
+  pub secondary_entity: Option<Entity>,
+  pub float_38: f32,
+  pub float_4c: f32,
+  pub float_50: f32,
+  pub float_54: f32,
+  pub vector_58: Vector3,
+}
+
+impl ObjectComponentSpatialDescriptor {
+  pub fn prepare(&self) -> PreparedInputRecord<'static> {
+    let [anchor_lo, anchor_hi] = self.anchor.map_or([0; 2], |entity| entity.0);
+    let [position_xy, position_zw] = self.position.to_cells();
+    let [vector_xy, vector_zw] = self.vector_58.to_cells();
+    let [secondary_lo, secondary_middle, secondary_hi] = shifted_pair(
+      self.float_38.to_bits(),
+      self.secondary_entity.map_or([0; 2], |entity| entity.0),
+      self.float_4c.to_bits(),
+    );
+    // Build 1.0.2.1, decoder 0x142DADCE0 reads aligned vectors at +0x28 and +0x58.
+    PreparedInputRecord::plain_at(
+      [
+        0,
+        pair(u32::from(self.mode), self.config_key),
+        anchor_lo,
+        anchor_hi,
+        0,
+        position_xy,
+        position_zw,
+        secondary_lo,
+        secondary_middle,
+        secondary_hi,
+        pair(self.float_50.to_bits(), self.float_54.to_bits()),
+        vector_xy,
+        vector_zw,
+      ],
+      1,
+    )
+  }
+}
+
 #[derive(Clone, Copy)]
 #[repr(u32)]
 pub enum TaskSlotPositionMode {

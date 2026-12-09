@@ -97,6 +97,7 @@ fn param_type(passed: &Passed) -> String {
         | InputRecord::TrackedLookupRecord
         | InputRecord::RenderRecordParameters
         | InputRecord::PhysicalAttachmentParameters
+        | InputRecord::ObjectComponentSpatialDescriptor
         | InputRecord::ScopedRecordOptions
         | InputRecord::SpecialAbilityParameters => {
           return format!("&crate::{record:?}");

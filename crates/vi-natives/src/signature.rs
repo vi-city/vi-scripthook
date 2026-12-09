@@ -121,6 +121,7 @@ pub enum InputRecord {
   TrackedLookupRecord,
   RenderRecordParameters,
   PhysicalAttachmentParameters,
+  ObjectComponentSpatialDescriptor,
   SpecialAbilityParameters,
   TransportEntryParameters,
   ScopedRecordOptions,

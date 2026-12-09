@@ -3778,7 +3778,8 @@ pub unsafe fn apply_network_entry_reference(reference: crate::types::HandlePair)
   __ret[0] as u8
 }
 
-/// `APPLY_OBJECT_COMPONENT_SPATIAL_DESCRIPTOR` (`0x1DAF9AF03C1C9880`), name confidence 96 of 100. No return value.
+/// `APPLY_OBJECT_COMPONENT_SPATIAL_DESCRIPTOR` (`0x1DAF9AF03C1C9880`), name confidence 96 of 100. Applies the spatial
+/// component operation to the object when its configuration key resolves.
 ///
 /// # Safety
 ///
@@ -3786,9 +3787,11 @@ pub unsafe fn apply_network_entry_reference(reference: crate::types::HandlePair)
 #[inline]
 pub unsafe fn apply_object_component_spatial_descriptor(
   object: crate::types::Object,
-  descriptor: *const ::core::ffi::c_void,
+  descriptor: &crate::ObjectComponentSpatialDescriptor,
 ) {
-  let mut __args = [object.0[0], object.0[1], descriptor as u64];
+  let __p1 = descriptor.prepare();
+  let __p1_cells = __p1.cells();
+  let mut __args = [object.0[0], object.0[1], __p1_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x1DAF9AF03C1C9880, &mut __args, &mut []) };
 }

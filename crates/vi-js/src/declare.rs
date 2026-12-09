@@ -209,7 +209,8 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
     | InputRecord::VolumeLockRequest
     | InputRecord::IkPointAtParameters
     | InputRecord::RenderRecordParameters
-    | InputRecord::PhysicalAttachmentParameters => &[ENTITY],
+    | InputRecord::PhysicalAttachmentParameters
+    | InputRecord::ObjectComponentSpatialDescriptor => &[ENTITY],
     InputRecord::MeleeTaskParameters => &[ENTITY, Value::Opaque { name: "ped", cells: 2 }],
     InputRecord::TransportEntryParameters => &[
       ENTITY,
@@ -230,6 +231,11 @@ fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>)
   if records.contains(&InputRecord::RenderRecordParameters) {
     text.push_str(
       "type RenderRecordParameters = {\n  renderKey: number; entity: Entity | null;\n  position: Vector3; direction: Vector3; up: Vector3; size: Vector3;\n  color: readonly [red: number, green: number, blue: number, alpha: number];\n  float6c: number; float70: number; flag74: boolean; flag75: boolean; flag76: boolean; flag77: boolean;\n  byte79: number; byte7a: number;\n};\n",
+    );
+  }
+  if records.contains(&InputRecord::ObjectComponentSpatialDescriptor) {
+    text.push_str(
+      "type ObjectComponentSpatialDescriptor = {\n  mode: number; configKey: number; anchor: Entity | null; position: Vector3;\n  secondaryEntity: Entity | null; float38: number; float4c: number; float50: number; float54: number; vector58: Vector3;\n};\n",
     );
   }
   if records.contains(&InputRecord::PhysicalAttachmentParameters) {

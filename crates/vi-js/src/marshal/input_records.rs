@@ -3,10 +3,10 @@ use std::ffi::CString;
 use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
   DescriptorQueueRequest, EntityOrPositionSpatialRequest, IkPointAtParameters, InteractionActionSettings,
-  LinkedEntriesDescriptor, MeleeTaskParameters, PhysicalAttachmentParameters, PreparedInputRecord,
-  RenderRecordParameters, ScopedRecordOptions, SpatialCollectionRequest, SpecialAbilityParameters, TaskSlotTarget,
-  TrackedLookupRecord, TransportEntryParameters, UiStateEventData, VehicleManagementEventData, VolumeLockRequest,
-  signature::InputRecord,
+  LinkedEntriesDescriptor, MeleeTaskParameters, ObjectComponentSpatialDescriptor, PhysicalAttachmentParameters,
+  PreparedInputRecord, RenderRecordParameters, ScopedRecordOptions, SpatialCollectionRequest, SpecialAbilityParameters,
+  TaskSlotTarget, TrackedLookupRecord, TransportEntryParameters, UiStateEventData, VehicleManagementEventData,
+  VolumeLockRequest, signature::InputRecord,
 };
 
 use super::{
@@ -29,6 +29,7 @@ pub(crate) enum ParsedInputRecord {
   TrackedLookup(TrackedLookupRecord),
   Render(RenderRecordParameters),
   PhysicalAttachment(PhysicalAttachmentParameters),
+  ObjectComponentSpatial(ObjectComponentSpatialDescriptor),
   SpecialAbility(SpecialAbilityParameters),
   Transport(TransportEntryParameters<CString>),
   ScopedOptions(ScopedRecordOptions),
@@ -88,6 +89,9 @@ impl ParsedInputRecord {
       InputRecord::TrackedLookupRecord => Self::TrackedLookup(descriptors::tracked_lookup(record)?),
       InputRecord::RenderRecordParameters => Self::Render(render_record::parse(record)?),
       InputRecord::PhysicalAttachmentParameters => Self::PhysicalAttachment(physical_attachment::parse(record)?),
+      InputRecord::ObjectComponentSpatialDescriptor => {
+        Self::ObjectComponentSpatial(descriptors::object_component_spatial(record)?)
+      }
       InputRecord::SpecialAbilityParameters => Self::SpecialAbility(task_requests::special_ability(record)?),
       InputRecord::TransportEntryParameters => Self::Transport(transport::parse(record)?),
       InputRecord::ScopedRecordOptions => Self::ScopedOptions(scoped_options::parse(record)?),
@@ -110,6 +114,7 @@ impl ParsedInputRecord {
       Self::TrackedLookup(record) => record.prepare(),
       Self::Render(record) => record.prepare(),
       Self::PhysicalAttachment(record) => record.prepare(),
+      Self::ObjectComponentSpatial(record) => record.prepare(),
       Self::SpecialAbility(record) => record.prepare(),
       Self::Transport(record) => record.prepare(),
       Self::ScopedOptions(record) => record.prepare(),

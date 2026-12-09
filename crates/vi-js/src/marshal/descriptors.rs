@@ -1,11 +1,15 @@
 use rquickjs::{Object, Value};
 use vi_natives::{
-  DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, TaskSlotPositionMode, TaskSlotTarget,
-  TrackedLookupRecord,
+  DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, ObjectComponentSpatialDescriptor,
+  TaskSlotPositionMode, TaskSlotTarget, TrackedLookupRecord,
   types::{Entity, Guid128, VolumeId},
 };
 
-use super::{Cells, packed_records::word_field, push_opaque, read_vector3, wrong};
+use super::{
+  Cells, entity_field,
+  packed_records::{byte_field, float32, word_field},
+  push_opaque, read_vector3, wrong,
+};
 
 fn identity(record: &Object<'_>) -> rquickjs::Result<DescriptorIdentity> {
   let value: Value<'_> = record.get("descriptor")?;
@@ -62,6 +66,30 @@ pub(super) fn queued(record: &Object<'_>) -> rquickjs::Result<DescriptorQueueReq
     volume: volume(record)?,
     dword32: word_field(record, "dword32")?,
     flags,
+  })
+}
+
+pub(super) fn object_component_spatial(record: &Object<'_>) -> rquickjs::Result<ObjectComponentSpatialDescriptor> {
+  let ctx = record.ctx();
+  let scalar = |field| float32(&record.get(field)?).ok_or_else(|| wrong(ctx, field, "a finite float32"));
+  let vector = |field| {
+    let vector = read_vector3(ctx, field, &record.get(field)?)?;
+    if ![vector.x, vector.y, vector.z].into_iter().all(f32::is_finite) {
+      return Err(wrong(ctx, field, "a Vector3 with finite float32 lanes"));
+    }
+    Ok(vector)
+  };
+  Ok(ObjectComponentSpatialDescriptor {
+    mode: byte_field(record, "mode")?,
+    config_key: word_field(record, "configKey")?,
+    anchor: entity_field(record, "anchor")?,
+    position: vector("position")?,
+    secondary_entity: entity_field(record, "secondaryEntity")?,
+    float_38: scalar("float38")?,
+    float_4c: scalar("float4c")?,
+    float_50: scalar("float50")?,
+    float_54: scalar("float54")?,
+    vector_58: vector("vector58")?,
   })
 }
 

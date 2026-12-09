@@ -42,8 +42,8 @@ mod text;
 
 pub use buffer::ByteBufferLengthError;
 pub use descriptors::{
-  DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, TaskSlotPositionMode, TaskSlotTarget,
-  TrackedLookupRecord,
+  DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, ObjectComponentSpatialDescriptor,
+  TaskSlotPositionMode, TaskSlotTarget, TrackedLookupRecord,
 };
 pub use entity_reference::{
   EntityReference, EntityResolver, EntityResolverAlreadySet, EntityResolverUnavailable, set_entity_resolver,

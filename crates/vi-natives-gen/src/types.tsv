@@ -238,6 +238,7 @@ navmeshPath	1	4
 networkEntryDescriptor	3	20	dwords
 nonInteractiveEventParameters	22	176
 object	2	16
+objectComponentSpatialDescriptor	13	104
 objectComponentTaskParameters	14	112
 objectLookupSpatialData	6	48
 objectSpatialQueryResult	10	80
