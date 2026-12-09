@@ -83,6 +83,12 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     "unavailable"
   };
   println!("registered activity fields and notification queue {field_notifications}");
+  let ui_notifications = if vi_core::script_field::ui_supported(&image) {
+    "verified"
+  } else {
+    "unavailable"
+  };
+  println!("registered tooltip lists and UI notification queue {ui_notifications}");
 
   if !prototypes.exists() {
     println!("prototypes {} not found: nothing to compare with", prototypes.display());

@@ -388,7 +388,7 @@ fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supporte
     animation_component::{APPLY_FLOAT_PAIRS, APPLY_VECTORS},
     animation_record::CREATE_ANIMATION_RECORD,
     scoped_event::{ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT},
-    script_field::SUBMIT_SCRIPT_FIELD_REFERENCE,
+    script_field::{SUBMIT_SCRIPT_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE_MODE_2},
     script_table::{COPY_SCRIPT_TABLE_ENTRY, COPY_SCRIPT_TABLE_ENTRY_IF_AVAILABLE},
   };
   let mut names = HashSet::new();
@@ -412,6 +412,8 @@ fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supporte
         | DISPATCH_SCOPED_EVENT
         | ENQUEUE_TYPED_EVENT
         | SUBMIT_SCRIPT_FIELD_REFERENCE
+        | SUBMIT_UI_FIELD_REFERENCE
+        | SUBMIT_UI_FIELD_REFERENCE_MODE_2
         | COPY_SCRIPT_TABLE_ENTRY
         | COPY_SCRIPT_TABLE_ENTRY_IF_AVAILABLE
     );

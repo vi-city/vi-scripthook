@@ -31,8 +31,8 @@ pub(super) fn function<'js>(ctx: &Ctx<'js>, hash: u64) -> rquickjs::Result<Optio
       scoped_event::call(&ctx, hash, &args.0)
     })?
   } else if script_field::handles(hash) {
-    Function::new(ctx.clone(), |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
-      script_field::call(&ctx, &args.0)
+    Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
+      script_field::call(&ctx, hash, &args.0)
     })?
   } else if script_table::handles(hash) {
     Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Rest<Value<'js>>| {

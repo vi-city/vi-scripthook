@@ -474,6 +474,15 @@ provider in both the registration and subscription tables. This overload submits
 a field update for the value already present. Rust callers use
 `vi_natives::script_field::submit_activity_field`.
 
+`natives.submitUiFieldReference(providerKey, card)` and
+`natives.submitUiFieldReferenceMode2(providerKey, card)` send the list-add and
+list-remove notifications for a live `UiTooltipCardDataProvider`. GameModes
+registers that provider under `0xE136B659`. Pass `"regular"` or `"sticky"` for
+the card. Each call submits a notification about an existing list and reports
+unavailable or mismatched providers. The UI sink can merge or discard
+notifications. Rust callers use
+`vi_natives::script_field::submit_tooltip_field` with a `UiListMode` and `TooltipCard`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

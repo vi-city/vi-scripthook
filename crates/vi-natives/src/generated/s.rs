@@ -25081,8 +25081,8 @@ pub unsafe fn submit_tv_action_event(entity: impl Into<crate::types::Entity>, ac
   unsafe { crate::invoke(0x7880016D630AF556, &mut __args, &mut []) };
 }
 
-/// `SUBMIT_UI_FIELD_REFERENCE` (`0xBDA2D65CB47B15BE`), name confidence 84 of 100. Submits the resolved managed field
-/// reference to the UI field sink.
+/// `SUBMIT_UI_FIELD_REFERENCE` (`0xBDA2D65CB47B15BE`), name confidence 84 of 100. Submits a list-add notification to
+/// the UI field sink.
 ///
 /// # Safety
 ///
@@ -25107,7 +25107,8 @@ pub unsafe fn submit_ui_field_reference_mode_1_with_operation(operation_id: u32,
   unsafe { crate::invoke(0x11C13DD5C42EF056, &mut __args, &mut []) };
 }
 
-/// `SUBMIT_UI_FIELD_REFERENCE_MODE_2` (`0x3E9C0A165D5D2381`), name confidence 98 of 100. No return value.
+/// `SUBMIT_UI_FIELD_REFERENCE_MODE_2` (`0x3E9C0A165D5D2381`), name confidence 98 of 100. Submits a list-remove
+/// notification to the UI field sink.
 ///
 /// # Safety
 ///

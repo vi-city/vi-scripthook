@@ -1,12 +1,16 @@
-//! The provider and subscriber registries, and the unkeyed script field notification ABI in build 1.0.2.1.
+//! The provider and subscriber registries and field notifications in build 1.0.2.1.
 
 use std::mem::offset_of;
 
 use crate::{pe::ImageView, vm::verified_rva};
 
 mod registry;
+mod ui_lists;
 
 pub use registry::{BUCKET_BYTES, Registry, RegistryError, SharedProvider, provider_hash};
+pub use ui_lists::{
+  LIST_LAYOUT, TOOLTIP_LAYOUT, TooltipCard, UI_DISPATCH, UI_HANDLERS, UiListMode, UiNotification, ui_supported,
+};
 
 pub const PROVIDER_BINDER: u32 = 0x044C_CEE0;
 pub const HANDLER: u32 = 0x044C_C9A0;
@@ -30,10 +34,19 @@ pub const SCRIPT_MODE: u32 = 2;
 
 // ScriptBase type 717 (0xE435BF6C). BillionaireFun registers this type and writes its first
 // two payload bytes as bools immediately before submitting them.
-pub const ACTIVITY_PROVIDER_HASH: u64 = 0x550D_670E_AFD8_9A6F;
-pub const ACTIVITY_PROVIDER_NAME: u32 = 0x75C7_C5F1;
-pub const ACTIVITY_PROVIDER_BYTES: u16 = 12;
-pub const ACTIVITY_PROVIDER_GC: u64 = 0x61;
+pub const ACTIVITY_LAYOUT: ObjectLayout = ObjectLayout {
+  hash: 0x550D_670E_AFD8_9A6F,
+  name: 0x75C7_C5F1,
+  bytes: 12,
+  gc: 0x61,
+};
+
+pub struct ObjectLayout {
+  pub hash: u64,
+  pub name: u32,
+  pub bytes: u16,
+  pub gc: u64,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]

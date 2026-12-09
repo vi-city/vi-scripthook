@@ -6,7 +6,10 @@ use std::{mem, sync::OnceLock};
 
 use vi_core::{
   pe::ImageView,
-  script_field::{self as abi, ActivityField, Registry, ScriptNotification, SharedProvider},
+  script_field::{
+    self as abi, ActivityField, ObjectLayout, Registry, ScriptNotification, SharedProvider, TooltipCard, UiListMode,
+    UiNotification,
+  },
 };
 use vi_natives::script_field::{self as api, SubmitError};
 use vi_process::memory;
@@ -21,6 +24,7 @@ type Thread = unsafe extern "win64" fn() -> u64;
 type Find = unsafe extern "win64" fn(usize, &mut [u32; 2], usize, &u32, u32);
 type Publish = unsafe extern "win64" fn(usize, &[u32; 2], &u64);
 type Enqueue = unsafe extern "win64" fn(usize, &mut ScriptNotification);
+type DispatchUi = unsafe extern "win64" fn(usize, &mut UiNotification);
 
 struct Sink {
   base: usize,
@@ -29,35 +33,64 @@ struct Sink {
   find: Find,
   publish: Publish,
   enqueue: Enqueue,
+  dispatch_ui: Option<DispatchUi>,
 }
 
 static SINK: OnceLock<Sink> = OnceLock::new();
 
-pub(crate) fn register(base: usize, image: &ImageView<'_>, handlers: [Option<u32>; 2]) {
-  if handlers != [Some(abi::HANDLER), Some(abi::PROVIDER_BINDER)] || !abi::supported(image) {
+pub(crate) fn register(base: usize, image: &ImageView<'_>, handlers: [Option<u32>; 4]) {
+  let [script, provider, ui, ui_mode2] = handlers;
+  if [script, provider] != [Some(abi::HANDLER), Some(abi::PROVIDER_BINDER)] || !abi::supported(image) {
     tracing::warn!("registered script field notifications are unavailable on this image");
     return;
   }
-  let at = |rva| base + rva as usize;
+  let dispatch_ui = checked_ui_dispatch(base, image, [ui, ui_mode2]);
   // SAFETY: the executable body's instructions, registry layouts, and dispatch callsites were checked above.
-  let sink = unsafe {
-    Sink {
-      base,
-      manager: mem::transmute::<usize, Manager>(at(abi::MANAGER)),
-      thread: mem::transmute::<usize, Thread>(at(abi::THREAD)),
-      find: mem::transmute::<usize, Find>(at(abi::FIND_REGISTERED_FIELD)),
-      publish: mem::transmute::<usize, Publish>(at(abi::PUBLISH_FIELD)),
-      enqueue: mem::transmute::<usize, Enqueue>(at(abi::SCRIPT_QUEUE)),
-    }
-  };
-  if SINK.set(sink).is_ok()
-    && let Err(error) = api::set_submitter(submit)
-  {
+  let sink = unsafe { Sink::from_verified(base, dispatch_ui) };
+  if SINK.set(sink).is_err() {
+    tracing::warn!("script field notification sink is already registered");
+    return;
+  }
+  install_submitters(dispatch_ui.is_some());
+}
+
+fn install_submitters(ui_available: bool) {
+  if let Err(error) = api::set_submitter(submit) {
     tracing::warn!(%error, "script field notification host registration rejected");
+  }
+  if ui_available && let Err(error) = api::set_tooltip_submitter(submit_tooltip) {
+    tracing::warn!(%error, "UI field notification host registration rejected");
   }
 }
 
+fn checked_ui_dispatch(base: usize, image: &ImageView<'_>, handlers: [Option<u32>; 2]) -> Option<DispatchUi> {
+  if handlers != abi::UI_HANDLERS.map(Some) || !abi::ui_supported(image) {
+    tracing::warn!("UI field notifications are unavailable on this image");
+    return None;
+  }
+  // SAFETY: both workers resolve to the verified UI dispatcher and agree with the packet layout.
+  Some(unsafe { mem::transmute::<usize, DispatchUi>(base + abi::UI_DISPATCH as usize) })
+}
+
 impl Sink {
+  /// # Safety
+  /// The image at `base` is live and matches the script notification fingerprints in `abi`.
+  unsafe fn from_verified(base: usize, dispatch_ui: Option<DispatchUi>) -> Self {
+    let at = |rva| base + rva as usize;
+    // SAFETY: the image and the calling conventions of all functions were verified by the caller.
+    unsafe {
+      Self {
+        base,
+        manager: mem::transmute::<usize, Manager>(at(abi::MANAGER)),
+        thread: mem::transmute::<usize, Thread>(at(abi::THREAD)),
+        find: mem::transmute::<usize, Find>(at(abi::FIND_REGISTERED_FIELD)),
+        publish: mem::transmute::<usize, Publish>(at(abi::PUBLISH_FIELD)),
+        enqueue: mem::transmute::<usize, Enqueue>(at(abi::SCRIPT_QUEUE)),
+        dispatch_ui,
+      }
+    }
+  }
+
   fn provider(&self, manager: usize, key: u32) -> Result<SharedProvider, SubmitError> {
     let registered = lookup(self.base + abi::PROVIDERS as usize, key, abi::provider_hash(key))?;
     let subscribed = lookup(offset(manager, abi::SUBSCRIBERS_OFFSET)?, key, key)?;
@@ -77,16 +110,11 @@ impl Sink {
     Ok(registered)
   }
 
-  fn checked_owner(&self, manager: usize, key: u32) -> Result<usize, SubmitError> {
+  fn checked_owner(&self, manager: usize, key: u32, layout: &ObjectLayout) -> Result<usize, SubmitError> {
     let provider = self.provider(manager, key)?;
     let handle = word(provider.value, abi::PROVIDER_HANDLE_OFFSET).ok_or(SubmitError::MissingProvider)?;
     let object = managed::registered_owner(handle).ok_or(SubmitError::MissingProvider)?;
-    let descriptor = address(object, 0).ok_or(SubmitError::UnsupportedProvider)?;
-    if read(offset(descriptor, 8)?).map(u64::from_le_bytes) != Some(abi::ACTIVITY_PROVIDER_GC)
-      || read(offset(descriptor, 16)?).map(u64::from_le_bytes) != Some(abi::ACTIVITY_PROVIDER_HASH)
-      || word(descriptor, 24) != Some(abi::ACTIVITY_PROVIDER_NAME)
-      || read(offset(descriptor, 0x70)?).map(u16::from_le_bytes) != Some(abi::ACTIVITY_PROVIDER_BYTES)
-    {
+    if !matches_layout(object, layout) {
       return Err(SubmitError::UnsupportedProvider);
     }
     if self.provider(manager, key)? != provider || word(provider.value, abi::PROVIDER_HANDLE_OFFSET) != Some(handle) {
@@ -95,15 +123,20 @@ impl Sink {
     Ok(object)
   }
 
-  fn submit(&self, provider_key: u32, field: ActivityField) -> Result<(), SubmitError> {
+  fn active_manager(&self) -> Result<usize, SubmitError> {
     // SAFETY: resolves the verified current-manager slot and does not retain memory from the caller.
     let manager = unsafe { (self.manager)() };
     if manager == 0 || read(offset(manager, abi::MANAGER_ACTIVE_OFFSET)?) != Some([1]) {
       return Err(SubmitError::Unavailable);
     }
+    Ok(manager)
+  }
+
+  fn submit(&self, provider_key: u32, field: ActivityField) -> Result<(), SubmitError> {
+    let manager = self.active_manager()?;
     // SAFETY: this is the original script native's thread check. It reads the current engine thread's TLS.
     let current = unsafe { (self.thread)() };
-    let owner = self.checked_owner(manager, provider_key)?;
+    let owner = self.checked_owner(manager, provider_key, &abi::ACTIVITY_LAYOUT)?;
     let address = offset(owner, 8 + field.payload_offset())?;
     if !memory::is_readable(address, 1) {
       return Err(SubmitError::MissingProvider);
@@ -113,6 +146,25 @@ impl Sink {
     } else {
       self.notify_queued(manager, owner, field)
     }
+  }
+
+  fn submit_tooltip(&self, provider_key: u32, mode: UiListMode, card: TooltipCard) -> Result<(), SubmitError> {
+    let dispatch = self.dispatch_ui.ok_or(SubmitError::Unavailable)?;
+    let manager = self.active_manager()?;
+    let owner = self.checked_owner(manager, provider_key, &abi::TOOLTIP_LAYOUT)?;
+    let list = address(owner, 8 + mode.payload_offset(card)).ok_or(SubmitError::MissingList)?;
+    if !matches_layout(list, &abi::LIST_LAYOUT) {
+      return Err(SubmitError::MissingList);
+    }
+    let held = Held::queued_field(owner).ok_or(SubmitError::HandlesExhausted)?;
+    let mut packet = UiNotification::new(self.base, held.token(), mode, card);
+    // SAFETY: the checked provider owns this list field and the VM holds the owner. The verified manager
+    // consumes the packet synchronously or moves it into its queue, clearing the transferred handle.
+    unsafe { dispatch(manager, &mut packet) };
+    if packet.handle == 0 {
+      mem::forget(held);
+    }
+    Ok(())
   }
 
   fn notify_current(&self, manager: usize, field: usize) -> Result<(), SubmitError> {
@@ -162,6 +214,17 @@ fn address(address: usize, displacement: usize) -> Option<usize> {
     .filter(|&address| address != 0)
 }
 
+fn matches_layout(object: usize, layout: &ObjectLayout) -> bool {
+  let Some(descriptor) = address(object, 0) else {
+    return false;
+  };
+  let read_at = |displacement| descriptor.checked_add(displacement);
+  read_at(8).and_then(read).map(u64::from_le_bytes) == Some(layout.gc)
+    && read_at(16).and_then(read).map(u64::from_le_bytes) == Some(layout.hash)
+    && word(descriptor, 24) == Some(layout.name)
+    && read_at(0x70).and_then(read).map(u16::from_le_bytes) == Some(layout.bytes)
+}
+
 fn lookup(at: usize, key: u32, hash: u32) -> Result<SharedProvider, SubmitError> {
   let header = read(at).ok_or(SubmitError::Unavailable)?;
   let registry = Registry::from_header(header).map_err(|_| SubmitError::Unavailable)?;
@@ -177,4 +240,9 @@ fn lookup(at: usize, key: u32, hash: u32) -> Result<SharedProvider, SubmitError>
 fn submit(provider_key: u32, field: ActivityField) -> Result<(), SubmitError> {
   let sink = SINK.get().ok_or(SubmitError::Unavailable)?;
   native_scope::with_native_roots(|| sink.submit(provider_key, field)).ok_or(SubmitError::Unavailable)?
+}
+
+fn submit_tooltip(provider_key: u32, mode: UiListMode, card: TooltipCard) -> Result<(), SubmitError> {
+  let sink = SINK.get().ok_or(SubmitError::Unavailable)?;
+  native_scope::with_native_roots(|| sink.submit_tooltip(provider_key, mode, card)).ok_or(SubmitError::Unavailable)?
 }
