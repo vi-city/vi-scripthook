@@ -19,8 +19,10 @@
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
 
+mod input_records;
 mod packed_records;
 
+pub(super) use input_records::ParsedInputRecord;
 use rquickjs::{Array, BigInt, Ctx, Exception, Object, Value};
 use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};

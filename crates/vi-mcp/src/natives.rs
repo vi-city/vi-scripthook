@@ -213,6 +213,7 @@ fn param_words(param: Param) -> String {
     Param::Value(value) => value_words(value),
     Param::Text => "a string".to_owned(),
     Param::ByteBufferOut { .. } => "an output byte buffer sized by another argument".to_owned(),
+    Param::InputRecord(record) => format!("a {record:?} input record"),
     Param::Pointer => "a raw pointer, which a script cannot pass".to_owned(),
     Param::Reference { pointee, access, .. } => {
       let how = match access {

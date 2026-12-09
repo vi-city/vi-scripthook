@@ -74,6 +74,7 @@ int64	1	8
 int8	1	1
 interactionActionCreationConfiguration	22	176
 interactionActionId	1	4
+interactionActionSettings	3	24
 interactionActionTargetConfiguration	8	64
 interactionActionTargetData	6	48
 interactionActionTargetDwords	2	12
@@ -333,6 +334,7 @@ typeIndex	1	-
 uiFeedMessageId	1	4
 uiPromptId	1	4
 uiQueueMessage	3	24
+uiStateEventData	4	32
 uint16	1	2
 uint32	1	4
 uint64	1	8
@@ -347,6 +349,7 @@ vehicleComponent14cRecord	7	52
 vehicleComponent479Configuration	4	28
 vehicleConfigurationData	12	96
 vehicleCreationParameters	12	96
+vehicleManagementEventData	3	24
 vehicleNodeId	1	4
 vehicleNodeQueryParameters	10	80
 vehicleSpawnParameters	6	48

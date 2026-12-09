@@ -77,10 +77,18 @@ pub enum Access {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputRecord {
+  InteractionActionSettings,
+  VehicleManagementEventData,
+  UiStateEventData,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Param {
   Plain(Plain),
   /// A VM string, built from the caller's text.
   Text,
+  InputRecord(InputRecord),
   ByteBufferOut {
     length_parameter: usize,
   },
@@ -115,6 +123,7 @@ pub enum Problem {
   /// A reference that may be zero, to a value that is passed through a temporary.
   NullableReference,
   OutputOnly,
+  InputRecordReference,
   BufferLengthParameter,
 }
 
@@ -134,6 +143,7 @@ impl fmt::Display for KindError {
       Problem::Reference => write!(f, "the generator does not pass a reference to `{ty}`"),
       Problem::NullableReference => write!(f, "the generator does not pass a reference to `{ty}` that may be zero"),
       Problem::OutputOnly => write!(f, "`{ty}` can only be used as an out reference"),
+      Problem::InputRecordReference => write!(f, "`{ty}` requires a non-null input reference"),
       Problem::BufferLengthParameter => write!(
         f,
         "a sized output buffer needs a non-null 32-bit integer length parameter"
@@ -148,6 +158,7 @@ enum Shape {
   Void,
   Plain(Plain),
   Text,
+  InputRecord(InputRecord),
   Address,
 }
 
@@ -191,6 +202,9 @@ fn shape(layout: Layout) -> Shape {
     "cameraStateRecord" => Shape::Plain(Plain::CameraStateRecord),
     "skyCameraSwitchParameters" => Shape::Plain(Plain::SkyCameraSwitchParameters),
     "eventStartData" => Shape::Plain(Plain::EventStartData),
+    "interactionActionSettings" => Shape::InputRecord(InputRecord::InteractionActionSettings),
+    "vehicleManagementEventData" => Shape::InputRecord(InputRecord::VehicleManagementEventData),
+    "uiStateEventData" => Shape::InputRecord(InputRecord::UiStateEventData),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -210,8 +224,11 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::Void => 0,
     Shape::Plain(plain) => plain.cells(),
     Shape::Text | Shape::Address => 1,
+    Shape::InputRecord(InputRecord::UiStateEventData) => 4,
+    Shape::InputRecord(_) => 3,
   };
-  if cells == layout.cells {
+  let valid_bytes = !matches!(shape, Shape::InputRecord(_)) || layout.reference_bytes == Some(cells * 8);
+  if cells == layout.cells && valid_bytes {
     Ok((layout, shape))
   } else {
     Err(fail(Problem::Size))
@@ -312,11 +329,21 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
     });
   }
   if let Some(direction) = parameter.direction {
+    if let Shape::InputRecord(record) = shape
+      && direction == Direction::In
+      && !parameter.nullable
+    {
+      return Ok(Param::InputRecord(record));
+    }
+    if matches!(shape, Shape::InputRecord(_)) {
+      return Err(input_record_reference(ty));
+    }
     return reference(ty, layout, &shape, direction, parameter.nullable);
   }
   match shape {
     Shape::Plain(plain) => Ok(Param::Plain(plain)),
     Shape::Text => Ok(Param::Text),
+    Shape::InputRecord(_) => Err(input_record_reference(ty)),
     Shape::Address => Ok(Param::Pointer {
       constant: ty == "cString",
     }),
@@ -331,9 +358,17 @@ pub fn ret(layouts: &Layouts, ty: &str) -> Result<Ret, KindError> {
   Ok(match known(layouts, ty)?.1 {
     Shape::Void => Ret::Void,
     Shape::Plain(plain) => Ret::Plain(plain),
+    Shape::InputRecord(_) => return Err(input_record_reference(ty)),
     // An address: the wrappers do not read what it points at.
     Shape::Text | Shape::Address => Ret::Plain(Plain::Raw),
   })
+}
+
+fn input_record_reference(ty: &str) -> KindError {
+  KindError {
+    ty: ty.to_owned(),
+    problem: Problem::InputRecordReference,
+  }
 }
 
 /// The name and the cells of a type the wrappers only carry.

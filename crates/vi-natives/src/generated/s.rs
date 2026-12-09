@@ -8009,9 +8009,11 @@ pub unsafe fn set_interaction_action_queued_float_value(action: crate::types::In
 #[inline]
 pub unsafe fn set_interaction_action_settings_and_text(
   action_id: crate::types::InteractionActionId,
-  settings: *const ::core::ffi::c_void,
+  settings: &crate::InteractionActionSettings<impl AsRef<::core::ffi::CStr>>,
 ) {
-  let mut __args = [action_id.0[0], settings as u64];
+  let __p1 = settings.prepare();
+  let __p1_cells = __p1.cells();
+  let mut __args = [action_id.0[0], __p1_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF48DDC9DEA4ABEAA, &mut __args, &mut []) };
 }
@@ -25140,8 +25142,10 @@ pub unsafe fn submit_ui_field_reference_with_index(field_reference: u64, index: 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_ui_state_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_ui_state_event(event_data: &crate::UiStateEventData<impl AsRef<[u32]>>) {
+  let __p0 = event_data.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB632FA114CF4ED4F, &mut __args, &mut []) };
 }
@@ -25152,8 +25156,10 @@ pub unsafe fn submit_ui_state_event(event_data: *const ::core::ffi::c_void) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_vehicle_management_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_vehicle_management_event(event_data: &crate::VehicleManagementEventData<impl AsRef<[u32]>>) {
+  let __p0 = event_data.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB3F48E673F454605, &mut __args, &mut []) };
 }

@@ -1,5 +1,5 @@
 use crate::{
-  kind::{Access, Param, Plain, Ret},
+  kind::{Access, InputRecord, Param, Plain, Ret},
   names,
 };
 
@@ -77,6 +77,13 @@ fn param_type(passed: &Passed) -> String {
     Param::Plain(plain) if passed.widened => format!("impl Into<{}>", plain_type(plain)),
     Param::Plain(plain) => plain_type(plain),
     Param::Text => optional("&::core::ffi::CStr".to_owned()),
+    Param::InputRecord(record) => {
+      let nested = match record {
+        InputRecord::InteractionActionSettings => "::core::ffi::CStr",
+        InputRecord::VehicleManagementEventData | InputRecord::UiStateEventData => "[u32]",
+      };
+      format!("&crate::{record:?}<impl AsRef<{nested}>>")
+    }
     Param::ByteBufferOut { .. } => "&mut [u8]".to_owned(),
     Param::Pointer { constant: true } => "*const ::core::ffi::c_void".to_owned(),
     Param::Pointer { constant: false } => "*mut ::core::ffi::c_void".to_owned(),
@@ -193,6 +200,14 @@ fn pass(passed: &Passed, index: usize) -> Passing {
     }
     Param::Plain(plain) => pass_plain(name, &local, plain),
     Param::Text => pass_text(name, &local, passed.nullable),
+    Param::InputRecord(_) => Passing {
+      before: vec![
+        format!("let {local} = {name}.prepare();"),
+        format!("let {local}_cells = {local}.cells();"),
+      ],
+      cells: vec![format!("{local}_cells.as_ptr() as u64")],
+      after: Vec::new(),
+    },
     Param::ByteBufferOut { .. } => one(format!("{name}.as_mut_ptr() as u64")),
     Param::Pointer { .. } => one(format!("{name} as u64")),
     Param::Reference { pointee, bytes, access } => {

@@ -101,7 +101,7 @@ pub fn emit(wrappers: &[Wrapper], layouts: &Layouts, families: &Families) -> Vec
     "//! `unsafe`: every wrapper runs a handler of the game.\n\n{HEADER}#![allow(unsafe_code)]\n\
      #![allow(clippy::too_many_arguments, reason = \"a wrapper takes what the command takes\")]\n\n\
      #[allow(unused_imports, reason = \"which of them the table uses depends on the prototypes\")]\n\
-     use crate::{{\n  Parameter as X,\n  signature::{{Access as A, Param as P, Value as V}},\n}};\n\n"
+     use crate::{{\n  Parameter as X,\n  signature::{{Access as A, InputRecord as R, Param as P, Value as V}},\n}};\n\n"
   );
   for module in &modules {
     index.push_str(&format!("mod {module};\n"));

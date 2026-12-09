@@ -22,6 +22,16 @@ type KeyedRecordData = { position: Vector3; typeHash: number };
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
 type SpatialContextPositions = { primary: Vector3; secondary: Vector3 };
+type InteractionActionSettings = {
+  fields: readonly [dword0: number, dword4: number, dword8: number, dword12: number]; text: string | null;
+};
+type VehicleManagementEventData = {
+  actionType: number; actionSubtype: number; vehicleName: number; vehicleLabels: readonly number[];
+};
+type UiStateEventData = {
+  uiType: number; uiSubtype: number; objectNames: readonly number[]; objectTextNames: readonly number[];
+  navigationId: bigint | number;
+};
 type CameraStateRecord = readonly [float0: number, float4: number, float8: number, floatC: number, float10: number, float14: number, float18: number, float1C: number];
 type SkyCameraSwitchParameters = {
   origin: Vector3; destination: Vector3; sourceModelKey: bigint | number; destinationModelKey: bigint | number;
@@ -99,7 +109,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
     for parameter in native.params {
       match parameter.param {
         Param::Value(value) | Param::Reference { pointee: value, .. } => note(value),
-        Param::Text | Param::Pointer | Param::ByteBufferOut { .. } => {}
+        Param::Text | Param::Pointer | Param::ByteBufferOut { .. } | Param::InputRecord(_) => {}
       }
     }
   }
@@ -193,6 +203,7 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
     match parameter.param {
       Param::Value(kind) => taken.push((parameter.name, maybe(taken_type(kind)), !parameter.nullable)),
       Param::Text => taken.push((parameter.name, maybe("string".to_owned()), !parameter.nullable)),
+      Param::InputRecord(record) => taken.push((parameter.name, format!("{record:?}"), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Pointer if parameter.nullable => taken.push((parameter.name, "null".to_owned(), false)),
       Param::Pointer => return None,

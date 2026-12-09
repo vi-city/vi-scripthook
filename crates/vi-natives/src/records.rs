@@ -348,6 +348,6 @@ impl EventStartData {
   }
 }
 
-fn pair(low: u32, high: u32) -> u64 {
+pub(crate) fn pair(low: u32, high: u32) -> u64 {
   u64::from(low) | (u64::from(high) << 32)
 }

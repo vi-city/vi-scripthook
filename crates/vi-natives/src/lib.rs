@@ -20,6 +20,7 @@
 mod buffer;
 mod generated;
 mod handles;
+mod input_records;
 mod invoker;
 mod records;
 pub mod signature;
@@ -28,6 +29,7 @@ mod text;
 pub use buffer::ByteBufferLengthError;
 pub use generated::{NATIVES, SUBTYPES, commands, types};
 pub use handles::Subtype;
+pub use input_records::{InteractionActionSettings, PreparedInputRecord, UiStateEventData, VehicleManagementEventData};
 pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
 pub use records::{
   CameraStateRecord, EventStartData, InteractionTargetState, KeyedRecordData, KeyedRecordState, PedInteractionTask,

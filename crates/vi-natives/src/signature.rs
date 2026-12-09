@@ -91,10 +91,19 @@ pub enum Access {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputRecord {
+  InteractionActionSettings,
+  VehicleManagementEventData,
+  UiStateEventData,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Param {
   Value(Value),
   /// A cell pointing at a [`crate::VmString`].
   Text,
+  /// A read-only record with nested values kept live during the call.
+  InputRecord(InputRecord),
   /// A caller-owned byte buffer sized by the named input's position in the native parameter list.
   ByteBufferOut {
     length_parameter: usize,

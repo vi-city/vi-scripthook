@@ -189,6 +189,26 @@ fn camera_event_records_keep_fields_and_alignment_types_in_declarations() {
 }
 
 #[test]
+fn native_embedded_records_are_declared() {
+  assert_eq!(
+    declared("SET_INTERACTION_ACTION_SETTINGS_AND_TEXT"),
+    "setInteractionActionSettingsAndText(actionId: InteractionActionId, settings: InteractionActionSettings): void"
+  );
+  assert_eq!(
+    declared("SUBMIT_VEHICLE_MANAGEMENT_EVENT"),
+    "submitVehicleManagementEvent(eventData: VehicleManagementEventData): void"
+  );
+  let ui_event = native("SUBMIT_UI_STATE_EVENT");
+  assert_eq!(
+    declare::signature(ui_event).as_deref(),
+    Some("(eventData: UiStateEventData): void")
+  );
+  let types = declare::types([ui_event]);
+  assert!(types.contains("objectNames: readonly number[]; objectTextNames: readonly number[];"));
+  assert!(types.contains("navigationId: bigint | number;"));
+}
+
+#[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
   assert_eq!(declare::signature(native("APPLY_LINKED_ENTRIES_FOR_DESCRIPTOR")), None);
   assert_eq!(

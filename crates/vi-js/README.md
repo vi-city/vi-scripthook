@@ -160,6 +160,9 @@ start and say which.
 | `cameraStateRecord`                    | a tuple of eight float32 values in byte order |
 | `skyCameraSwitchParameters`            | an object with both positions, model keys and switch options |
 | `eventStartData`                       | an object with the content GUID, playthrough ID and event fields |
+| `interactionActionSettings`          | an object with four DWORDs in `fields` and a `text` string or `null` |
+| `vehicleManagementEventData`        | event fields and a `vehicleLabels` array of 32-bit integers |
+| `uiStateEventData`                    | event fields, two arrays of 32-bit integers and a 64-bit `navigationId` |
 | `uiQueueMessage`                        | an output object `{ eventHash, detail }` with a 32-bit hash and a message-specific integer |
 | Output byte buffer sized by an argument    | a `Uint8Array` whose length is the supplied capacity |
 | `vmString`                                  | string                                                               |
@@ -179,6 +182,11 @@ of them are numbers a script counts with, and are numbers here: `playerIndex`, `
 
 Handles are plain strings so that two of them compare with `===` and work as keys of a `Map`. They are the game's
 references as it returned them: valid for this run of the game only.
+
+`setInteractionActionSettingsAndText` takes four 32-bit values in byte-offset order and a string without NUL
+characters (or `null`). `submitVehicleManagementEvent` uses the first two labels.
+`submitUiStateEvent` uses the first 64 entries of each name array. An empty array supplies no names.
+Use a bigint for a navigation ID that exceeds JavaScript's safe integer range.
 
 A handle names one entity, and stops naming anything when that entity is gone. The player's ped is the case to know:
 while a save loads, the game has a player ped that it then replaces, so the handle a script got in its first tick is

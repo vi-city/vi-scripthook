@@ -22,7 +22,7 @@ use vi_natives::{
 };
 
 use crate::{
-  marshal::{self, Cells},
+  marshal::{self, Cells, ParsedInputRecord},
   meter,
 };
 
@@ -68,6 +68,7 @@ enum Passed {
   /// Cells of the values, from an index on.
   Cells(usize, usize),
   Text(usize),
+  InputRecord(usize),
   /// The address of a cell of the slots.
   Slot(usize),
   ByteBuffer(usize),
@@ -87,6 +88,7 @@ struct Laid<'js> {
   passed: SmallVec<[Passed; 8]>,
   values: Cells,
   texts: SmallVec<[CString; 2]>,
+  input_records: SmallVec<[ParsedInputRecord; 1]>,
   /// What the references point at: zero where the script passed nothing.
   slots: Cells,
   slot_alignment: usize,
@@ -220,6 +222,14 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
         Passed::ByteBuffer(index)
       }
       (_, None) if parameter.nullable => Passed::Zero,
+      (Param::InputRecord(record), given) => {
+        let given = given.ok_or_else(|| fail(format!("{}: {name} is missing", native.name)))?;
+        let index = laid.input_records.len();
+        laid
+          .input_records
+          .push(ParsedInputRecord::parse(ctx, name, record, given)?);
+        Passed::InputRecord(index)
+      }
       // Null is a value of its own for a kind that has one: an entity that is none.
       (Param::Value(kind), given) => {
         let null = Value::new_null(ctx.clone());
@@ -261,14 +271,17 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
   let mut laid = lay(ctx, native, args)?;
   let slots = aligned_slots(&mut laid.slots, laid.slot_alignment);
 
-  // Nothing grows from here on, so the addresses taken of the strings and the slots stay good through the call.
   let strings: SmallVec<[VmString<'_>; 2]> = laid.texts.iter().map(|text| VmString::new(text)).collect();
+  let prepared: SmallVec<[_; 1]> = laid.input_records.iter().map(ParsedInputRecord::prepare).collect();
+  let records: SmallVec<[_; 1]> = prepared.iter().map(vi_natives::PreparedInputRecord::cells).collect();
+  // Nothing grows from here on, so the strings, records and slots stay in place through the call.
   let slot_base = slots.as_mut_ptr();
   let mut cells = Cells::new();
   for passed in &laid.passed {
     match *passed {
       Passed::Cells(at, count) => cells.extend_from_slice(&laid.values[at..at + count]),
       Passed::Text(index) => cells.push(strings[index].as_cell()),
+      Passed::InputRecord(index) => cells.push(records[index].as_ptr() as u64),
       Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
       Passed::ByteBuffer(index) => {
         let bytes = laid.byte_buffers[index]
@@ -282,7 +295,7 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
   let mut ret = Cells::from_elem(0, native.ret.map_or(0, Kind::cells));
   let began = meter::calling();
   // SAFETY: the cells are laid out as the prototype of this command says, with every pointer among them aimed at a
-  // string, zeroed cells or a private byte buffer, sized by the prototype and live through the call.
+  // string, record, zeroed cells or a private byte buffer, sized by the prototype and live through the call.
   // Scripts run in the tick, on the game's script thread. Whether the prototype is right is vi-decompiler's word, as
   // for the generated wrappers.
   unsafe { vi_natives::invoke(native.hash, &mut cells, &mut ret) };

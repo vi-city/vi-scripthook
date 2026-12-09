@@ -151,6 +151,7 @@ fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
       let note = match parameter.param {
         Param::Value(kind) => value_note(kind),
         Param::Text => "text".to_owned(),
+        Param::InputRecord(record) => format!("a `{record:?}` input record"),
         Param::Pointer if parameter.nullable => "a raw pointer: only `null` can be passed".to_owned(),
         Param::Reference {
           access: Access::Out, ..
