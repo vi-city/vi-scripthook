@@ -46,6 +46,8 @@ use vi_natives::{
   SharedState24, SpatialContextPositions, UiQueueMessage, VolumeComponent30Data, WorldSample, signature::Value as Kind,
 };
 
+use crate::math;
+
 /// The cells of a call. Nearly every command takes fewer than these hold in place, so a call asks the heap for none.
 pub type Cells = SmallVec<[u64; 16]>;
 
@@ -223,7 +225,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::Hash { wide: false } => Value::new_number(ctx.clone(), f64::from(first as u32)),
     Kind::Vector2 => {
       let vector = Vector2::from_cell(first);
-      object(ctx, &[("x", vector.x), ("y", vector.y)])?
+      math::vector2(ctx, [vector.x, vector.y])?
     }
     Kind::Vector3 => vector3_object(ctx, Vector3::from_cells(pair()))?,
     Kind::Vector4 => {
@@ -415,7 +417,7 @@ fn dwords_from_cells<'js>(ctx: &Ctx<'js>, count: usize, cells: &[u64]) -> rquick
 }
 
 fn vector3_object<'js>(ctx: &Ctx<'js>, Vector3 { x, y, z, .. }: Vector3) -> rquickjs::Result<Value<'js>> {
-  object(ctx, &[("x", x), ("y", y), ("z", z)])
+  math::vector3(ctx, [x, y, z])
 }
 
 fn opaque_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::Result<Value<'js>> {

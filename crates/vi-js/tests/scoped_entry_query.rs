@@ -165,7 +165,9 @@ fn scoped_entry_query_reads_inline_hashes_and_returns_the_selected_record() {
   let native = NATIVES.iter().find(|native| native.hash == QUERY).unwrap();
   assert_eq!(
     declare::signature(native).as_deref(),
-    Some("(position: Vector3 | null, excludedIds: readonly (number | bigint)[]): [boolean, number, KeyedRecordData]")
+    Some(
+      "(position: Vector3Like | null, excludedIds: readonly (number | bigint)[]): [boolean, number, KeyedRecordData]"
+    )
   );
   let engine = Engine::new(Duration::from_millis(300)).expect("the engine starts");
   let job = engine

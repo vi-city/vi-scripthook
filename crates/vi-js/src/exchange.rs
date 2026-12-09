@@ -10,7 +10,7 @@ use std::{
 use parking_lot::Mutex;
 use rquickjs::{Array, BigInt, Ctx, Exception, Function, Object, Type, Value, function::Rest, object::Property};
 
-use crate::scripts::Registry;
+use crate::{math::Class, scripts::Registry};
 
 /// Deeper than this, a value is taken to refer to itself.
 const DEEPEST: usize = 64;
@@ -27,6 +27,8 @@ pub enum Copied {
   Array(Vec<Copied>),
   /// An object's own enumerable properties, in order.
   Object(Vec<(String, Copied)>),
+  /// A vector or a quaternion (`math`): its properties, and the class it is of again in the other script.
+  Made(Class, Vec<(String, Copied)>),
 }
 
 impl Copied {
@@ -49,15 +51,17 @@ impl Copied {
         }
         array.into_value()
       }
-      Copied::Object(fields) => {
-        let object = Object::new(ctx.clone())?;
-        for (key, field) in fields {
-          object.set(key, field.into_value(ctx)?)?;
-        }
-        object.into_value()
-      }
+      Copied::Object(fields) => filled(ctx, Object::new(ctx.clone())?, fields)?,
+      Copied::Made(class, fields) => filled(ctx, class.bare(ctx)?, fields)?,
     })
   }
+}
+
+fn filled<'js>(ctx: &Ctx<'js>, object: Object<'js>, fields: Vec<(String, Copied)>) -> rquickjs::Result<Value<'js>> {
+  for (key, field) in fields {
+    object.set(key, field.into_value(ctx)?)?;
+  }
+  Ok(object.into_value())
 }
 
 fn copy(value: &Value<'_>, depth: usize) -> Result<Copied, String> {
@@ -95,7 +99,11 @@ fn copy(value: &Value<'_>, depth: usize) -> Result<Copied, String> {
         let (key, value) = field.map_err(|error| error.to_string())?;
         Ok((key, copy(&value, depth + 1)?))
       });
-      Copied::Object(fields.collect::<Result<_, String>>()?)
+      let fields = fields.collect::<Result<_, String>>()?;
+      match Class::of(object) {
+        Some(class) => Copied::Made(class, fields),
+        None => Copied::Object(fields),
+      }
     }
     Type::Function | Type::Constructor => return unlike("a function"),
     Type::Promise => return unlike("a promise (async functions are not yet callable from another script)"),

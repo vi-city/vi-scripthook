@@ -43,6 +43,7 @@ while (true) {
 | `clearTimeout(id)`, `clearInterval(id)`, `clearTick(id)` | Stop what the number one of the three above returned. They are one function: any of them stops any of the three. |
 | `AbortController`, `AbortSignal` | As on the web: `new AbortController()` has a `signal` and aborts it with `abort(reason)`; a signal has `aborted`, `reason`, `throwIfAborted()`, `onabort` and `addEventListener("abort", fn)` with `removeEventListener`; `AbortSignal.abort(reason)`, `AbortSignal.timeout(ms)` and `AbortSignal.any(signals)` make one. |
 | `natives`  | The game's commands, each a function: `natives.getEntityCoords(ped, true)`.                 |
+| `Vector3`, `Vector2`, `Quaternion`, `math` | Reckoning with positions, directions and rotations: `at.add(forward.scale(5))`, `Quaternion.fromEuler(rotation).rotate(offset)`, `math.wrapAngle(angle)`. A command gives its vectors as these. See below. |
 | `localStorage` | Text the script keeps under keys of its own, from one run of the game to the next: `getItem(key)` (`null` when there is none), `setItem(key, value)`, `removeItem(key)`, `clear()`, `length` and `key(index)`. Each script has its own, 1 MB of it at most. |
 | `keys`     | The keyboard and the mouse's buttons: `keys.isDown(name)` (held as the tick begins), `keys.pressed(name)` and `keys.released(name)` (went down, came up since the tick before: a press counts once, however short), `keys.typed()` (the characters typed since the tick before). A key is named as on it: `F6`, `A`, `7`, `Space`, `Enter`, `Shift`, `Ctrl`, `Alt` (`LShift`, `RCtrl`…), the arrows (`Up`…), `Escape`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `CapsLock`, `Num0` to `Num9`, `NumAdd`, `Minus`, `Comma`…; a mouse button `Mouse1` (left), `Mouse2` (right), `Mouse3` (the wheel), `Mouse4`, `Mouse5`. All of it only while the game's window is in front. A name that is neither throws. |
 | `mouse`    | `mouse.wheel()` (notches since the tick before, away from the person above zero), `mouse.moved()` (`{ x, y }`, how far the mouse moved since the tick before, in its own counts), `mouse.position()` (`{ x, y }` in the game's window in pixels, or `null`). |
@@ -104,6 +105,51 @@ console.log(`started ${runs} times`);
 ```
 
 There is nothing else.
+
+## Vectors and rotations
+
+A command gives a position or a direction as a `Vector3`, and takes any object with `x`, `y` and `z`: one of
+these, or `{ x: 0, y: 0, z: 72 }` written out. A method gives a new value and changes none; the lanes can still be
+set (`at.z += 1`).
+
+```js
+const ped = natives.getLocalPlayerPed();
+const at = natives.getEntityCoords(ped, true);
+const forward = Vector3.fromHeading(natives.getEntityHeadingRadians(ped));
+const ahead = at.add(forward.scale(5));
+console.log(`five metres ahead is ${ahead}, ${ahead.distance(at)} m away`);
+```
+
+- **`Vector3`** (`Vector2` is the same in two lanes): `new Vector3(x, y, z)`, `Vector3.from(object)`,
+  `Vector3.zero`, `right`, `forward` and `up`, `Vector3.fromHeading(heading, pitch)`; `add`, `sub`, `scale`, `neg`,
+  `dot`, `cross`, `length`, `lengthSquared`, `distance`, `distanceSquared`, `distance2d` (on the ground),
+  `normalize`, `lerp(b, t)`, `equals(b, tolerance)`, `angleTo(b)` and `heading()`.
+- **`Quaternion`**, a rotation: `Quaternion.identity`, `from(object)`, `fromHeading(heading)`,
+  `fromEuler(rotation)`, `fromAxisAngle(axis, angle)`, `fromTo(from, to)` and `lookAt(direction, up)`; `mul`,
+  `conjugate`, `inverse`, `normalize`, `rotate(vector)`, `right()`, `forward()`, `up()`, `toEuler()`,
+  `slerp(b, t)` and `equals`.
+- **`math`**, for plain numbers: `clamp`, `lerp`, `toRadians`, `toDegrees`, `wrapAngle`, `angleDifference`,
+  `moveTowards`, and `toWorld(position, rotation, offset)` with `toLocal(position, rotation, point)`, where the
+  rotation is a quaternion or a heading.
+
+All of it is the game's own way of counting, checked against its commands in the running game (build 1.0.2.1):
+
+- x is right, y is forward, z is up. Angles are radians.
+- A heading turns about z from y towards -x: the heading of `(x, y)` is `atan2(-x, y)`, told from 0 up to a whole
+  turn, and an entity at the heading `h` looks along `(-sin h, cos h, 0)`. `math.wrapAngle` gives an angle from
+  just above minus half a turn to half a turn, as a rotation's `z` is told.
+- A quaternion turns the right-handed way, and `a.mul(b)` is `b`'s turn first and then `a`'s
+  (`multiplyQuaternions(a, b)`).
+- Euler angles are those of `quaternionFromEulerRadians`: the roll about y is done first, then the pitch about x,
+  then the yaw about z. `quaternionFromEulerAngles` is another order (the turn about x first, then y, then z), and takes radians too.
+  What the `rotationOrder` of `getEntityRotation` selects was not checked.
+
+The reckoning is in doubles and the game's in 32-bit floats: the two agree to six digits or so, not to the last.
+A vector made with a lane that is no number throws a `TypeError`, as does a method that would make one from
+something without the lanes (`at.add(5)`). A command that
+returns a quaternion gives a plain `{ x, y, z, w }`, since the prototypes do not tell it from any four numbers:
+`Quaternion.from(...)` makes it one. A vector inside a record a command gives is a `Vector3` too, though the
+editor is told only of its lanes. A vector or a quaternion that passes to another script is one there.
 
 ## Scripts of several files
 
@@ -191,7 +237,7 @@ start and say which.
 | `int8` to `int32`, `uint8` to `uint32`, `float32` | number                                                         |
 | `hash32`                                    | number; a bigint is taken too                                        |
 | `int64`, `uint64`, `hash64`, `cell`         | bigint; a whole number is taken too. Returned as a bigint.           |
-| `vector2`, `vector3`                        | an object `{ x, y }`, `{ x, y, z }`                                  |
+| `vector2`, `vector3`                        | a `Vector2`, a `Vector3`; any object `{ x, y }`, `{ x, y, z }` is taken |
 | `vector4`, `quaternion`                     | an object `{ x, y, z, w }`                                           |
 | `keyedRecordState`                        | an object `{ first, second, flags }` of three unsigned 32-bit numbers |
 | `scopedPlacement`                        | an output object `{ position, heading }` with a `Vector3` and a number |
@@ -407,6 +453,7 @@ functions of `natives`.
 | `rejections` | The promises rejected with nothing to take it, kept on the scripts' side until the jobs have run, and what is left of them logged. |
 | `abort`   | `AbortController` and `AbortSignal`, written in JavaScript: the engine has no `EventTarget`, so a signal has the one event `abort`. |
 | `storage` | `localStorage`: each script's keys and values, read from memory and written to a table of its own in one redb database, the keys that changed together, a second apart at least. |
+| `math`    | `Vector2`, `Vector3`, `Quaternion` and `math`, written in JavaScript; the vectors a command gives are made of these classes, and a value of one keeps its class when it passes to another script. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
 | `marshal` | Script values to VM cells and back, by kind.                                                         |
 | `token`   | An `AbortSignal` as an async command's cancellation token: the source made in the game for the call, which the signal's abort cancels. |
@@ -498,8 +545,12 @@ ones taken in the same turn.
 `tests/storage.rs` checks `localStorage`: what is kept and read back in the next run, that each script has its
 own, the limit, a script loaded again while its engine before it has not saved, and a file that is no database.
 
+`tests/math.rs` checks the vectors, the quaternions and `math` against what the game's own commands gave for the
+same values, and that a vector keeps its class between scripts.
+
 ```text
 cargo test -p vi-js --test abort <filter>
+cargo test -p vi-js --test math <filter>
 cargo test -p vi-js --test storage <filter>
 cargo test -p vi-js --test rejections <filter>
 cargo test -p vi-js --test tasks <filter>

@@ -11,7 +11,7 @@ use crate::{
   abort, bridge, console, eval,
   exchange::{self, Inside},
   heap::{Counting, Held},
-  keys,
+  keys, math,
   modules::Modules,
   rejections,
   scripts::Registry,
@@ -73,6 +73,7 @@ impl Realm {
         rejections::install(&ctx, name)?;
         timers::install(&ctx)?;
         abort::install(&ctx)?;
+        math::install(&ctx)?;
         keys::install(&ctx)?;
         let documents = ui::install(&ctx, folder)?;
         storage::install(&ctx, &storage)?;

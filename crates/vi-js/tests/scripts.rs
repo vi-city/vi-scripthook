@@ -116,7 +116,7 @@ fn a_script_calls_commands_with_its_own_values_and_gets_theirs() {
   let script = r#"
     const ped = natives.getLocalPlayerPed();
     const at = natives.getEntityCoords(ped, true);
-    const same = ped === "000000000000AAAA000000000000BBBB" && at.y === -2;
+    const same = ped === "000000000000AAAA000000000000BBBB" && at.y === -2 && at instanceof Vector3;
     natives.setClockTime(natives.getClockHours(), at.x * 2, at.z, same);
   "#;
   engine

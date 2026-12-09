@@ -58,7 +58,7 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   `mod.rs` also lists every command's signature as data (`signature`), with what an async command's task is of
   and how its result is read.
 - `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` and the
-  timers (`timers`), `AbortController` and `AbortSignal` (`abort`), the report of a promise rejected with nothing to take it (`rejections`), `keys` and `mouse`, a frame of what the host tells for each tick (`keys`), and `natives`, every
+  timers (`timers`), `AbortController` and `AbortSignal` (`abort`), vectors and quaternions to reckon with (`math`), the report of a promise rejected with nothing to take it (`rejections`), `keys` and `mouse`, a frame of what the host tells for each tick (`keys`), and `natives`, every
   wrapped command
   as a function (`bridge`), which passes script values as cells by the signatures `vi-natives` carries as data
   (`marshal`); an async command takes an `AbortSignal` for its token (`token`) and is there in two forms, one that
