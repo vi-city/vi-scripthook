@@ -13,19 +13,19 @@ thread_local! {
 
 type FindType = unsafe extern "win64" fn(*const u8, u64) -> *const u8;
 
-struct CombatTypes {
+struct DwordArrayTypes {
   base: usize,
   find_type: FindType,
 }
 
-static COMBAT_TYPES: OnceLock<CombatTypes> = OnceLock::new();
+static DWORD_ARRAY_TYPES: OnceLock<DwordArrayTypes> = OnceLock::new();
 
 pub(crate) fn register(base: usize, image: &ImageView<'_>) {
   if !vm::supports_native_stack_roots(image) {
     tracing::warn!("managed native outputs are unavailable on this image");
     return;
   }
-  CombatTypes::register(base, image);
+  DwordArrayTypes::register(base, image);
   // SAFETY: the verified VM can scan the native stack. The callback runs only inside a dispatch tick with an
   // active GC read gate, and the native depth stays positive for the whole callback.
   if let Err(error) = unsafe { vi_natives::set_managed_output_scope(run) } {
@@ -140,27 +140,27 @@ unsafe fn current_script_supports(tls: *const u8, output: ManagedOutput) -> bool
   match output {
     ManagedOutput::FactionTrace => true,
     // SAFETY: this is the live thread of the active dispatch, with its VM read gate held.
-    ManagedOutput::CombatContext => COMBAT_TYPES
+    ManagedOutput::CombatContext | ManagedOutput::VariantRegistry => DWORD_ARRAY_TYPES
       .get()
-      .is_some_and(|types| unsafe { types.available(thread) }),
+      .is_some_and(|types| unsafe { types.available(thread, output) }),
   }
 }
 
-impl CombatTypes {
+impl DwordArrayTypes {
   fn register(base: usize, image: &ImageView<'_>) {
-    let Some(rva) = vm::combat_context_type_lookup(image) else {
+    let Some(rva) = vm::script_type_lookup(image) else {
       return;
     };
     // SAFETY: the verified image contains this routine, and it stays mapped throughout runtime.
     let find_type = unsafe { mem::transmute::<usize, FindType>(base + rva as usize) };
-    if COMBAT_TYPES.set(Self { base, find_type }).is_err() {
-      tracing::warn!("combat context type lookup is already registered");
+    if DWORD_ARRAY_TYPES.set(Self { base, find_type }).is_err() {
+      tracing::warn!("script type lookup is already registered");
     }
   }
 
   /// # Safety
   /// The thread is the registered active script on this OS thread, with the VM read gate held.
-  unsafe fn available(&self, thread: *const u8) -> bool {
+  unsafe fn available(&self, thread: *const u8, output: ManagedOutput) -> bool {
     const ELEMENT_HASH: u64 = 0xFB9E_D3D4_10ED_B0D9;
     // SAFETY: build 1.0.2.1 script thread vtable 0x146308290 has the always-true predicate at +0x58.
     // 0x144F61E80 only supplies the thread ID for an eligible thread, and ignores state 7.
@@ -175,7 +175,7 @@ impl CombatTypes {
         thread.add(0x270).cast::<*const u8>().read(),
       )
     };
-    let descriptor = if !cached.is_null() {
+    let descriptor = if output == ManagedOutput::CombatContext && !cached.is_null() {
       cached
     } else {
       // SAFETY: the active thread retains the linked program. This vtable's import accessor is read-only.

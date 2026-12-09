@@ -254,6 +254,9 @@ A miss writes `[false, null]`. The context includes three copied DWORD arrays, a
 scalar fields by their byte offsets. These calls require the array element type to be available to the active
 script program.
 
+`natives.tryGetVariantRegistryRecord24(recordId)` uses the same VM element type and returns
+`[found, arrays]`. On success, `arrays` contains the three DWORD lists as `entries0`, `entries8` and `entries16`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

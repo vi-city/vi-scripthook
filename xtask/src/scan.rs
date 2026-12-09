@@ -146,6 +146,6 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
     "unavailable"
   };
   println!("vm roots  native stack capture {roots}");
-  let combat_types = place(vm::combat_context_type_lookup(image).ok_or(vm::VmError::NotFound));
-  println!("vm types  combat context descriptor lookup {combat_types}");
+  let types = place(vm::script_type_lookup(image).ok_or(vm::VmError::NotFound));
+  println!("vm types  program type descriptor lookup {types}");
 }

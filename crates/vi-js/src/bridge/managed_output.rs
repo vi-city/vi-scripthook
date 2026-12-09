@@ -27,6 +27,10 @@ impl ManagedStorage {
       ManagedOutput::FactionTrace => unsafe { FactionTrace::copy_from_vm(self.0[0]) }.map(ManagedSnapshot::Faction),
       // SAFETY: the 128-byte output holds three live arrays, verified in serializer 0x142E88E50.
       ManagedOutput::CombatContext => unsafe { CombatContext::copy_from_vm(&self.0) }.map(ManagedSnapshot::Combat),
+      // SAFETY: the first three cells are the live DWORD arrays published by 0x143E94B90.
+      ManagedOutput::VariantRegistry => {
+        unsafe { DwordGroups::copy([self.0[0], self.0[1], self.0[2]]) }.map(ManagedSnapshot::VariantRegistry)
+      }
     }
   }
 }
@@ -34,6 +38,7 @@ impl ManagedStorage {
 pub(super) enum ManagedSnapshot {
   Faction(FactionTrace),
   Combat(CombatContext),
+  VariantRegistry(DwordGroups),
 }
 
 impl ManagedSnapshot {
@@ -41,6 +46,11 @@ impl ManagedSnapshot {
     match self {
       Self::Faction(result) => result.into_js(ctx),
       Self::Combat(result) => result.into_js(ctx),
+      Self::VariantRegistry(groups) => {
+        let result = Object::new(ctx.clone())?;
+        groups.write_fields(ctx, &result, ["entries0", "entries8", "entries16"])?;
+        Ok(result.into_value())
+      }
     }
   }
 }
@@ -71,7 +81,7 @@ pub(super) struct CombatContext {
   mode: i32,
   scalars: [f32; 2],
   words: [u32; WORD_OFFSETS.len()],
-  groups: [Vec<u32>; 3],
+  groups: DwordGroups,
 }
 
 impl CombatContext {
@@ -80,13 +90,7 @@ impl CombatContext {
   unsafe fn copy_from_vm(cells: &[u64; 16]) -> Result<Self, CopyError> {
     let dword = |offset: usize| (cells[offset / 8] >> (offset % 8 * 8)) as u32;
     // SAFETY: build 1.0.2.1 type 0x89C190AC1B5F4408 traces only the three array slots in this record.
-    let groups = unsafe {
-      [
-        copy_words(cells[10] as *const u8)?,
-        copy_words(cells[11] as *const u8)?,
-        copy_words(cells[13] as *const u8)?,
-      ]
-    };
+    let groups = unsafe { DwordGroups::copy([cells[10], cells[11], cells[13]])? };
     Ok(Self {
       position: [cells[0], cells[1]],
       mode: dword(24) as i32,
@@ -113,14 +117,38 @@ impl CombatContext {
       words.set(offset as u32, f64::from(value))?;
     }
     result.set("words", words)?;
-    for (name, group) in ["entries80", "entries88", "entries104"].into_iter().zip(self.groups) {
+    self
+      .groups
+      .write_fields(ctx, &result, ["entries80", "entries88", "entries104"])?;
+    Ok(result.into_value())
+  }
+}
+
+pub(super) struct DwordGroups([Vec<u32>; 3]);
+
+impl DwordGroups {
+  /// # Safety
+  /// Each nonzero cell is a live VM array of pointer-free DWORDs.
+  unsafe fn copy([first, second, third]: [u64; 3]) -> Result<Self, CopyError> {
+    // SAFETY: the caller vouches for the three array references.
+    unsafe {
+      Ok(Self([
+        copy_words(first as *const u8)?,
+        copy_words(second as *const u8)?,
+        copy_words(third as *const u8)?,
+      ]))
+    }
+  }
+
+  fn write_fields<'js>(self, ctx: &Ctx<'js>, result: &Object<'js>, names: [&str; 3]) -> rquickjs::Result<()> {
+    for (name, group) in names.into_iter().zip(self.0) {
       let entries = Array::new(ctx.clone())?;
       for (index, entry) in group.into_iter().enumerate() {
         entries.set(index, f64::from(entry))?;
       }
       result.set(name, entries)?;
     }
-    Ok(result.into_value())
+    Ok(())
   }
 }
 

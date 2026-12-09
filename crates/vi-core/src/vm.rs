@@ -117,8 +117,8 @@ pub fn supports_native_stack_roots(image: &ImageView<'_>) -> bool {
     })
 }
 
-/// The read-only type search used by the combat context serializer, build 1.0.2.1, IDA 0x140C275F0.
-pub fn combat_context_type_lookup(image: &ImageView<'_>) -> Option<u32> {
+/// The VM's read-only program type search, build 1.0.2.1, IDA 0x140C275F0.
+pub fn script_type_lookup(image: &ImageView<'_>) -> Option<u32> {
   const RVA: u32 = 0x00C2_75F0;
   const BODY: &str = "56 57 53 48 83 EC 20 48 89 CF 8B 89 C8 00 00 00 48 89 D6 E8 68 EB 3D FF 84 C0";
   if builds::identify(image.headers())?.version != "1.0.2.1" {

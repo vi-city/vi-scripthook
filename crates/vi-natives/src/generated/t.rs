@@ -9651,15 +9651,15 @@ pub unsafe fn try_get_timestamped_registry_entry(
   __ret[0] != 0
 }
 
-/// `TRY_GET_VARIANT_REGISTRY_RECORD_24` (`0xA438C806B972B667`), name confidence 96 of 100. True when the record
-/// resolves and the 24-byte output copy succeeds.
+/// `TRY_GET_VARIANT_REGISTRY_RECORD_24` (`0xA438C806B972B667`), name confidence 96 of 100. Returns true when the record
+/// resolves and writes its three DWORD arrays.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_get_variant_registry_record_24(record_id: u32, record: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [u64::from(record_id), record as u64];
+pub unsafe fn try_get_variant_registry_record_24(record_id: u32, record: &mut crate::VariantRegistryArrays) -> bool {
+  let mut __args = [u64::from(record_id), record.reset() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xA438C806B972B667, &mut __args, &mut __ret) };

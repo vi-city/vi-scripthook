@@ -66,7 +66,7 @@ pub use physical_attachment::{AttachmentBone, AttachmentRotationOrder, PhysicalA
 pub use records::{
   CameraStateRecord, CombatContextData, EventStartData, InteractionTargetState, KeyCodeInfo, KeyedRecordData,
   KeyedRecordState, PedInteractionTask, ScopedPlacement, SharedState24, SkyCameraSwitchParameters,
-  SpatialContextPositions, UiQueueMessage, VolumeComponent30Data, WorldSample,
+  SpatialContextPositions, UiQueueMessage, VariantRegistryArrays, VolumeComponent30Data, WorldSample,
 };
 pub use render_record::RenderRecordParameters;
 pub use scoped_options::{ScopedMarkerVariant, ScopedRecordOptions, ScopedRecordSlot, ScopedRecordTarget};

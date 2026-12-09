@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use vi_natives::{
   NativeInfo,
-  signature::{Access, InputRecord, Param, Value},
+  signature::{Access, InputRecord, ManagedOutput, Param, Value},
 };
 
 use crate::bridge;
@@ -49,6 +49,7 @@ type CombatContextData = {
   words: { [byteOffset: number]: number };
   entries80: number[]; entries88: number[]; entries104: number[];
 };
+type VariantRegistryArrays = { entries0: number[]; entries8: number[]; entries16: number[] };
 type ItemInteractionStartParameters = {
   interactionKey: number; cachedInteractionId: number; dword12: number; dword52: number;
   options: readonly [byte62: number, byte63: number, byte64: number, byte65: number, byte66: number];
@@ -374,6 +375,15 @@ fn type_name(ty: &str) -> String {
     .collect()
 }
 
+fn managed_output_type(output: ManagedOutput) -> String {
+  match output {
+    ManagedOutput::FactionTrace => "FactionTraceInfo | null",
+    ManagedOutput::CombatContext => "CombatContextData | null",
+    ManagedOutput::VariantRegistry => "VariantRegistryArrays | null",
+  }
+  .to_owned()
+}
+
 /// `(entity: Entity | null, alive: boolean): Vector3`. `None` for a command that takes a raw pointer, which a
 /// script cannot call.
 pub fn signature(native: &NativeInfo) -> Option<String> {
@@ -396,10 +406,10 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
       Param::PackedHash32Array => taken.push((parameter.name, "readonly (number | bigint)[]".to_owned(), true)),
       Param::SpecialAbilitySlot | Param::ScopedRecordSlot => taken.push((parameter.name, "0 | 1".to_owned(), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
-      Param::CombatContextOut => written.push("CombatContextData | null".to_owned()),
+      Param::ManagedOut(output) => written.push(managed_output_type(output)),
       Param::Pointer if parameter.nullable => taken.push((parameter.name, "null".to_owned(), false)),
       Param::Pointer => return None,
-      kind if kind.managed_output().is_some() => written.push("FactionTraceInfo | null".to_owned()),
+      kind if kind.managed_output().is_some() => written.push(managed_output_type(ManagedOutput::FactionTrace)),
       Param::Reference { pointee, access, .. } => {
         if access != Access::Out {
           let ty = taken_type(pointee);

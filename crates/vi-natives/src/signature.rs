@@ -145,7 +145,7 @@ pub enum Param {
   PackedHash32Array,
   SpecialAbilitySlot,
   ScopedRecordSlot,
-  CombatContextOut,
+  ManagedOut(ManagedOutput),
   /// A caller-owned byte buffer sized by the named input's position in the native parameter list.
   ByteBufferOut {
     length_parameter: usize,
@@ -164,12 +164,13 @@ pub enum Param {
 pub enum ManagedOutput {
   FactionTrace,
   CombatContext,
+  VariantRegistry,
 }
 
 impl Param {
   pub fn managed_output(self) -> Option<ManagedOutput> {
     match self {
-      Self::CombatContextOut => Some(ManagedOutput::CombatContext),
+      Self::ManagedOut(output) => Some(output),
       Self::Reference {
         pointee: Value::Opaque {
           name: "managedFactionTraceInfo",

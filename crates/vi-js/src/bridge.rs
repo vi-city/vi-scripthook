@@ -130,7 +130,7 @@ fn takes(parameter: &Parameter) -> bool {
   !matches!(
     parameter.param,
     Param::ByteBufferOut { .. }
-      | Param::CombatContextOut
+      | Param::ManagedOut(_)
       | Param::Reference {
         access: Access::Out,
         ..
@@ -382,7 +382,7 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
           .push(text.ok_or_else(|| fail(format!("{name}: expected a string")))?);
         Passed::Text(laid.texts.len() - 1)
       }
-      (Param::Pointer | Param::Reference { .. } | Param::CombatContextOut, _) => {
+      (Param::Pointer | Param::Reference { .. } | Param::ManagedOut(_), _) => {
         return Err(fail(format!(
           "{}: {name} is a raw pointer, which a script cannot pass",
           native.name

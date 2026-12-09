@@ -424,3 +424,19 @@ impl CombatContextData {
     self.0.as_mut_ptr()
   }
 }
+
+/// Build 1.0.2.1 worker 0x143E94B90 publishes three VM array references.
+#[repr(transparent)]
+#[derive(Default)]
+pub struct VariantRegistryArrays([u64; 3]);
+
+impl VariantRegistryArrays {
+  pub fn cells(&self) -> &[u64; 3] {
+    &self.0
+  }
+
+  pub(crate) fn reset(&mut self) -> *mut u64 {
+    self.0.fill(0);
+    self.0.as_mut_ptr()
+  }
+}
