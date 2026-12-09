@@ -22,6 +22,7 @@
 mod descriptors;
 mod input_records;
 mod packed_records;
+mod spatial_requests;
 
 pub(super) use input_records::ParsedInputRecord;
 use rquickjs::{Array, BigInt, Ctx, Exception, Object, Value};
@@ -341,6 +342,15 @@ fn push_dwords(ctx: &Ctx<'_>, name: &str, value: &Value<'_>, count: usize, cells
     cells[start + index / 2] |= u64::from(word) << (32 * (index % 2));
   }
   Ok(())
+}
+
+fn words(record: &Object<'_>, field: &str, limit: usize) -> rquickjs::Result<Vec<u32>> {
+  let value: Value<'_> = record.get(field)?;
+  let expected = || wrong(record.ctx(), field, "an array of 32-bit integers");
+  let array = value.as_array().ok_or_else(expected)?;
+  (0..array.len().min(limit))
+    .map(|index| dword(&array.get(index)?).ok_or_else(expected))
+    .collect()
 }
 
 fn dwords_from_cells<'js>(ctx: &Ctx<'js>, count: usize, cells: &[u64]) -> rquickjs::Result<Value<'js>> {

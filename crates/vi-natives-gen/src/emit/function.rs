@@ -81,8 +81,14 @@ fn param_type(passed: &Passed) -> String {
     Param::InputRecord(record) => {
       let nested = match record {
         InputRecord::InteractionActionSettings => "::core::ffi::CStr",
-        InputRecord::VehicleManagementEventData | InputRecord::UiStateEventData => "[u32]",
-        InputRecord::LinkedEntriesDescriptor | InputRecord::DescriptorQueueRequest | InputRecord::TaskSlotTarget => {
+        InputRecord::VehicleManagementEventData
+        | InputRecord::UiStateEventData
+        | InputRecord::SpatialCollectionRequest
+        | InputRecord::VolumeLockRequest => "[u32]",
+        InputRecord::LinkedEntriesDescriptor
+        | InputRecord::DescriptorQueueRequest
+        | InputRecord::TaskSlotTarget
+        | InputRecord::EntityOrPositionSpatialRequest => {
           return format!("&crate::{record:?}");
         }
       };

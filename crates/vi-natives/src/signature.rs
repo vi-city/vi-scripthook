@@ -108,6 +108,9 @@ pub enum InputRecord {
   LinkedEntriesDescriptor,
   DescriptorQueueRequest,
   TaskSlotTarget,
+  EntityOrPositionSpatialRequest,
+  SpatialCollectionRequest,
+  VolumeLockRequest,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

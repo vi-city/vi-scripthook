@@ -24391,8 +24391,10 @@ pub unsafe fn submit_camera_action_event(event_data: &crate::types::CameraAction
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_entity_or_position_spatial_request(request: *const ::core::ffi::c_void) -> u32 {
-  let mut __args = [request as u64];
+pub unsafe fn submit_entity_or_position_spatial_request(request: &crate::EntityOrPositionSpatialRequest) -> u32 {
+  let __p0 = request.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0E602F844822A017, &mut __args, &mut __ret) };

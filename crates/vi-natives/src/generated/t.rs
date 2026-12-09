@@ -11814,8 +11814,13 @@ pub unsafe fn try_submit_scoped_position_request(position: crate::Vector3) -> bo
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_submit_spatial_collection_request(parameters: *const ::core::ffi::c_void, enabled: bool) -> bool {
-  let mut __args = [parameters as u64, u64::from(enabled)];
+pub unsafe fn try_submit_spatial_collection_request(
+  parameters: &crate::SpatialCollectionRequest<impl AsRef<[u32]>>,
+  enabled: bool,
+) -> bool {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64, u64::from(enabled)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5E4F8A54789BD137, &mut __args, &mut __ret) };
@@ -11849,8 +11854,12 @@ pub unsafe fn try_submit_spatial_collection_request_at_position(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_submit_spatial_volume_lock_request(parameters: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [parameters as u64];
+pub unsafe fn try_submit_spatial_volume_lock_request(
+  parameters: &crate::SpatialCollectionRequest<impl AsRef<[u32]>>,
+) -> bool {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xCC7409CF0061A380, &mut __args, &mut __ret) };

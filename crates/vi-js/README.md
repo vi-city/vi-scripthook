@@ -192,6 +192,12 @@ characters (or `null`). `submitVehicleManagementEvent` uses the first two labels
 `submitUiStateEvent` uses the first 64 entries of each name array. An empty array supplies no names.
 Use a bigint for a navigation ID that exceeds JavaScript's safe integer range.
 
+`submitEntityOrPositionSpatialRequest` takes an entity or a position when `entity` is `null`.
+A negative `radius` selects the preset supplied in `radiusPreset`.
+`trySubmitSpatialCollectionRequest` and `trySubmitSpatialVolumeLockRequest` take the same collection record.
+The bridge passes the first five `groupKeys` and first sixteen `overrideKeys`. Use an empty array for no keys.
+`requestVolumeLock` takes that record as `collection` along with the DWORDs at byte offsets 48 and 72.
+
 The descriptor commands accept `descriptor: { guid, registryId }`. A nonzero `registryId` selects the registry
 entry by ID. Set it to zero to select by GUID. `tryQueueDescriptorRequest` uses the volume handle from
 `getVolumeIdByKey`, or `null` when the request supplies the alternative DWORD at byte offset 24.

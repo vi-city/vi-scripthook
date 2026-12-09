@@ -85,6 +85,9 @@ pub enum InputRecord {
   LinkedEntriesDescriptor,
   DescriptorQueueRequest,
   TaskSlotTarget,
+  EntityOrPositionSpatialRequest,
+  SpatialCollectionRequest,
+  VolumeLockRequest,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -213,6 +216,9 @@ fn shape(layout: Layout) -> Shape {
     "linkedEntriesDescriptor" => Shape::InputRecord(InputRecord::LinkedEntriesDescriptor),
     "descriptorQueueRequest" => Shape::InputRecord(InputRecord::DescriptorQueueRequest),
     "taskSlotTarget" => Shape::InputRecord(InputRecord::TaskSlotTarget),
+    "entityOrPositionSpatialRequest" => Shape::InputRecord(InputRecord::EntityOrPositionSpatialRequest),
+    "spatialCollectionRequest" => Shape::InputRecord(InputRecord::SpatialCollectionRequest),
+    "volumeLockRequest" => Shape::InputRecord(InputRecord::VolumeLockRequest),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -235,9 +241,17 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::InputRecord(InputRecord::UiStateEventData) => 4,
     Shape::InputRecord(InputRecord::LinkedEntriesDescriptor | InputRecord::DescriptorQueueRequest) => 5,
     Shape::InputRecord(InputRecord::TaskSlotTarget) => 6,
+    Shape::InputRecord(InputRecord::EntityOrPositionSpatialRequest) => 7,
+    Shape::InputRecord(InputRecord::SpatialCollectionRequest) => 9,
+    Shape::InputRecord(InputRecord::VolumeLockRequest) => 10,
     Shape::InputRecord(_) => 3,
   };
-  let valid_bytes = !matches!(shape, Shape::InputRecord(_)) || layout.reference_bytes == Some(cells * 8);
+  let valid_bytes = match shape {
+    Shape::InputRecord(InputRecord::EntityOrPositionSpatialRequest) => layout.reference_bytes == Some(49),
+    Shape::InputRecord(InputRecord::VolumeLockRequest) => layout.reference_bytes == Some(76),
+    Shape::InputRecord(_) => layout.reference_bytes == Some(cells * 8),
+    _ => true,
+  };
   if cells == layout.cells && valid_bytes {
     Ok((layout, shape))
   } else {

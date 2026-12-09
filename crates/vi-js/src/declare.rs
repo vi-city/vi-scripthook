@@ -121,6 +121,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   }
   let mut text = String::from(BUILTIN_TYPES);
   append_descriptor_types(&mut text, &input_records);
+  append_spatial_request_types(&mut text, &input_records);
   if has_event_start_data {
     text.push_str(
       "type EventStartData = {\n  triggerType: number; contentId: Guid128 | null; eventVariant: number; eventType: number;\n  eventSubtype: number; playthroughId: bigint | number; missionGiver: number; launchMethod: number; vehicleName: number;\n};\n",
@@ -179,7 +180,10 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
         cells: 1,
       },
     ],
-    InputRecord::TaskSlotTarget => &[Value::Opaque {
+    InputRecord::TaskSlotTarget
+    | InputRecord::EntityOrPositionSpatialRequest
+    | InputRecord::SpatialCollectionRequest
+    | InputRecord::VolumeLockRequest => &[Value::Opaque {
       name: "entity",
       cells: 2,
     }],
@@ -204,6 +208,21 @@ fn append_descriptor_types(text: &mut String, records: &BTreeSet<InputRecord>) {
   if records.contains(&InputRecord::TaskSlotTarget) {
     text.push_str(
       "type TaskSlotTarget = { mode: 0 } | { mode: 1; entity: Entity } | { mode: 2 | 3; position: Vector3 };\n",
+    );
+  }
+}
+
+fn append_spatial_request_types(text: &mut String, records: &BTreeSet<InputRecord>) {
+  let volume = records.contains(&InputRecord::VolumeLockRequest);
+  if records.contains(&InputRecord::EntityOrPositionSpatialRequest) {
+    text.push_str("type EntityOrPositionSpatialRequest = {\n  entity: Entity | null; position: Vector3; durationSeconds: number;\n  radiusPreset: number; radius: number; byte40: number; byte48: number;\n};\n");
+  }
+  if volume || records.contains(&InputRecord::SpatialCollectionRequest) {
+    text.push_str("type SpatialCollectionRequest = {\n  position: Vector3; entity: Entity | null; radius: number; flags: number;\n  groupKeys: readonly number[]; overrideKeys: readonly number[];\n};\n");
+  }
+  if volume {
+    text.push_str(
+      "type VolumeLockRequest = { collection: SpatialCollectionRequest; dword48: number; dword72: number };\n",
     );
   }
 }

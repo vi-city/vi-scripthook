@@ -233,6 +233,23 @@ fn native_descriptors_are_declared_with_their_dependent_types() {
 }
 
 #[test]
+fn spatial_requests_declare_their_records_and_nested_keys() {
+  let native = native("REQUEST_VOLUME_LOCK");
+  assert_eq!(
+    declare::signature(native).as_deref(),
+    Some("(parameters: VolumeLockRequest): VolumeLockRequestId")
+  );
+  let types = declare::types([native]);
+  assert!(types.contains("groupKeys: readonly number[]; overrideKeys: readonly number[];"));
+  assert!(types.contains("type VolumeLockRequest = { collection: SpatialCollectionRequest;"));
+  assert!(types.contains("type Entity = "));
+  assert_eq!(
+    declared("SUBMIT_ENTITY_OR_POSITION_SPATIAL_REQUEST"),
+    "submitEntityOrPositionSpatialRequest(request: EntityOrPositionSpatialRequest): number"
+  );
+}
+
+#[test]
 fn world_sample_is_a_typed_output() {
   let native = native("FIND_RANDOM_WORLD_SAMPLE_AT_COORD");
   assert_eq!(

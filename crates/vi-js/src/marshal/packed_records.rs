@@ -11,7 +11,7 @@ fn wide_field(record: &Object<'_>, field: &str) -> rquickjs::Result<u64> {
   wide(&record.get(field)?).ok_or_else(|| wrong(record.ctx(), field, "a bigint or a whole number"))
 }
 
-fn float32(value: &Value<'_>) -> Option<f32> {
+pub(super) fn float32(value: &Value<'_>) -> Option<f32> {
   number(value)
     .map(|value| value as f32)
     .filter(|value| value.is_finite())

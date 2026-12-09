@@ -29,13 +29,13 @@ enum Nested<'a> {
 }
 
 pub struct PreparedInputRecord<'a> {
-  cells: [u64; 6],
-  nested: [Option<Nested<'a>>; 2],
+  cells: [u64; 10],
+  nested: [Option<(usize, Nested<'a>)>; 2],
 }
 
-// SET_TASK_SLOT_TARGET_FROM_DESCRIPTOR loads its vector at +0x20 with vmovdqa (build 1.0.2.1, 0x14450FEE0).
+// Task-slot and spatial requests include aligned vectors (build 1.0.2.1, 0x14450FEE0 and 0x141D5B2D0).
 #[repr(C, align(16))]
-pub struct InputRecordCells([u64; 6]);
+pub struct InputRecordCells([u64; 10]);
 
 impl InputRecordCells {
   pub fn as_ptr(&self) -> *const u64 {
@@ -47,24 +47,29 @@ impl PreparedInputRecord<'_> {
   /// The returned cells refer to storage in this record. Keep it in place and alive through invocation.
   pub fn cells(&self) -> InputRecordCells {
     let mut cells = self.cells;
-    for (cell, nested) in cells[1..3].iter_mut().zip(&self.nested) {
-      if let Some(nested) = nested {
-        *cell = match nested {
-          Nested::Text(text) => text.as_cell(),
-          Nested::Dwords(words) => words.as_ptr() as u64,
-        };
-      }
+    for (index, nested) in self.nested.iter().flatten() {
+      cells[*index] = match nested {
+        Nested::Text(text) => text.as_cell(),
+        Nested::Dwords(words) => words.as_ptr() as u64,
+      };
     }
     InputRecordCells(cells)
   }
 }
 
 impl PreparedInputRecord<'static> {
-  pub(crate) const fn plain(cells: [u64; 6]) -> Self {
+  pub(crate) fn plain<const N: usize>(prefix: [u64; N]) -> Self {
+    let mut cells = [0; 10];
+    cells[..N].copy_from_slice(&prefix);
     Self {
       cells,
       nested: [None, None],
     }
+  }
+
+  pub(crate) fn with_dword_arrays(mut self, arrays: [(usize, &[u32], usize); 2]) -> Self {
+    self.nested = arrays.map(|(index, values, limit)| vm_dwords(values, limit).map(|array| (index, array)));
+    self
   }
 }
 
@@ -73,13 +78,13 @@ impl<T: AsRef<CStr>> InteractionActionSettings<T> {
     // Build 1.0.2.1, 0x1436D0780 copies the text into the action and clears the borrowed pointer.
     let [dword0, dword4, dword8, dword_c] = self.fields;
     PreparedInputRecord {
-      cells: [pair(dword0, dword4), pair(dword8, dword_c), 0, 0, 0, 0],
+      cells: [pair(dword0, dword4), pair(dword8, dword_c), 0, 0, 0, 0, 0, 0, 0, 0],
       nested: [
         None,
         self
           .text
           .as_ref()
-          .map(|text| Nested::Text(VmString::new(text.as_ref()))),
+          .map(|text| (2, Nested::Text(VmString::new(text.as_ref())))),
       ],
     }
   }
@@ -90,10 +95,11 @@ fn vm_dwords(values: &[u32], limit: usize) -> Option<Nested<'static>> {
   if count == 0 {
     return None;
   }
-  // Build 1.0.2.1, 0x144C1E360 and 0x144C1E3C0 read only count (+0x08) and inline DWORDs (+0x28).
-  // Their event constructors copy the elements before submitting the event.
+  // Build 1.0.2.1, 0x141A20F20 and 0x144A99500 use count (+0x08), stride (+0x10) and inline DWORDs (+0x28).
+  // These spatial and event workers copy the data before queueing it.
   let mut cells = vec![0; 5 + count.div_ceil(2)];
   cells[1] = count as u64;
+  cells[2] = size_of::<u32>() as u64;
   for (index, &value) in values[..count].iter().enumerate() {
     cells[5 + index / 2] |= u64::from(value) << (32 * (index % 2));
   }
@@ -104,17 +110,12 @@ impl<A: AsRef<[u32]>> VehicleManagementEventData<A> {
   pub const LABEL_LIMIT: usize = 2;
 
   pub fn prepare(&self) -> PreparedInputRecord<'_> {
-    PreparedInputRecord {
-      cells: [
-        pair(self.action_type, self.action_subtype),
-        u64::from(self.vehicle_name),
-        0,
-        0,
-        0,
-        0,
-      ],
-      nested: [None, vm_dwords(self.vehicle_labels.as_ref(), Self::LABEL_LIMIT)],
-    }
+    PreparedInputRecord::plain([
+      pair(self.action_type, self.action_subtype),
+      u64::from(self.vehicle_name),
+      0,
+    ])
+    .with_dword_arrays([(2, self.vehicle_labels.as_ref(), Self::LABEL_LIMIT), (0, &[], 0)])
   }
 }
 
@@ -122,12 +123,9 @@ impl<A: AsRef<[u32]>> UiStateEventData<A> {
   pub const OBJECT_LIMIT: usize = 64;
 
   pub fn prepare(&self) -> PreparedInputRecord<'_> {
-    PreparedInputRecord {
-      cells: [pair(self.ui_type, self.ui_subtype), 0, 0, self.navigation_id, 0, 0],
-      nested: [
-        vm_dwords(self.object_names.as_ref(), Self::OBJECT_LIMIT),
-        vm_dwords(self.object_text_names.as_ref(), Self::OBJECT_LIMIT),
-      ],
-    }
+    PreparedInputRecord::plain([pair(self.ui_type, self.ui_subtype), 0, 0, self.navigation_id]).with_dword_arrays([
+      (1, self.object_names.as_ref(), Self::OBJECT_LIMIT),
+      (2, self.object_text_names.as_ref(), Self::OBJECT_LIMIT),
+    ])
   }
 }

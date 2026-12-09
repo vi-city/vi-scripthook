@@ -40,6 +40,7 @@ entityCallbackHandle	2	16
 entityComponent33DefaultDescriptor	6	44	dwords
 entityComponent33Descriptor	6	48	dwords
 entityContextRecord	5	40
+entityOrPositionSpatialRequest	7	49
 entityRecordData	5	40
 entityReferenceId	1	4
 entityReferenceParameters	6	48
@@ -318,6 +319,7 @@ shopTemplateItemSpan	2	16
 simulatedRoute	1	4
 skyCameraSwitchParameters	8	64
 spatialCollectionQuery	9	72
+spatialCollectionRequest	9	72
 spatialContextPositions	4	32
 spatialEntryData	2	16
 spatialEntryMetadata	2	12
@@ -367,6 +369,7 @@ volumeComponentC2Parameters	8	64
 volumeComponentValue	2	16
 volumeHandle	1	4
 volumeId	1	4
+volumeLockRequest	10	76
 volumeLockRequestId	1	4
 volumeNieComponentsInfo	8	64
 waypointPlaybackTarget	3	24

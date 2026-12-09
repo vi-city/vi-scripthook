@@ -2,11 +2,12 @@ use std::ffi::CString;
 
 use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
-  DescriptorQueueRequest, InteractionActionSettings, LinkedEntriesDescriptor, PreparedInputRecord, TaskSlotTarget,
-  UiStateEventData, VehicleManagementEventData, signature::InputRecord,
+  DescriptorQueueRequest, EntityOrPositionSpatialRequest, InteractionActionSettings, LinkedEntriesDescriptor,
+  PreparedInputRecord, SpatialCollectionRequest, TaskSlotTarget, UiStateEventData, VehicleManagementEventData,
+  VolumeLockRequest, signature::InputRecord,
 };
 
-use super::{descriptors, dword, packed_records::word_field, wide, wrong};
+use super::{descriptors, dword, packed_records::word_field, spatial_requests, wide, words, wrong};
 
 pub(crate) enum ParsedInputRecord {
   Interaction(InteractionActionSettings<CString>),
@@ -15,15 +16,9 @@ pub(crate) enum ParsedInputRecord {
   Linked(LinkedEntriesDescriptor),
   Queue(DescriptorQueueRequest),
   TaskSlot(TaskSlotTarget),
-}
-
-fn words(record: &Object<'_>, field: &str, limit: usize) -> rquickjs::Result<Vec<u32>> {
-  let value: Value<'_> = record.get(field)?;
-  let expected = || wrong(record.ctx(), field, "an array of 32-bit integers");
-  let array = value.as_array().ok_or_else(expected)?;
-  (0..array.len().min(limit))
-    .map(|index| dword(&array.get(index)?).ok_or_else(expected))
-    .collect()
+  EntityOrPositionSpatial(EntityOrPositionSpatialRequest),
+  SpatialCollection(SpatialCollectionRequest<Vec<u32>>),
+  VolumeLock(VolumeLockRequest<Vec<u32>>),
 }
 
 fn interaction(record: &Object<'_>) -> rquickjs::Result<InteractionActionSettings<CString>> {
@@ -75,6 +70,11 @@ impl ParsedInputRecord {
       InputRecord::LinkedEntriesDescriptor => Self::Linked(descriptors::linked(record)?),
       InputRecord::DescriptorQueueRequest => Self::Queue(descriptors::queued(record)?),
       InputRecord::TaskSlotTarget => Self::TaskSlot(descriptors::task_slot(record)?),
+      InputRecord::EntityOrPositionSpatialRequest => {
+        Self::EntityOrPositionSpatial(spatial_requests::entity_or_position(record)?)
+      }
+      InputRecord::SpatialCollectionRequest => Self::SpatialCollection(spatial_requests::collection(record)?),
+      InputRecord::VolumeLockRequest => Self::VolumeLock(spatial_requests::volume_lock(record)?),
     })
   }
 
@@ -86,6 +86,9 @@ impl ParsedInputRecord {
       Self::Linked(record) => record.prepare(),
       Self::Queue(record) => record.prepare(),
       Self::TaskSlot(record) => record.prepare(),
+      Self::EntityOrPositionSpatial(record) => record.prepare(),
+      Self::SpatialCollection(record) => record.prepare(),
+      Self::VolumeLock(record) => record.prepare(),
     }
   }
 }
