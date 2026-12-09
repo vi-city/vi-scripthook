@@ -18,6 +18,8 @@ fn value(plain: Plain) -> String {
     Plain::VolumeComponent30Data => "V::VolumeComponent30Data".to_owned(),
     Plain::PedInteractionTask => "V::PedInteractionTask".to_owned(),
     Plain::InteractionTargetState => "V::InteractionTargetState".to_owned(),
+    Plain::KeyedRecordData => "V::KeyedRecordData".to_owned(),
+    Plain::UiQueueMessage => "V::UiQueueMessage".to_owned(),
     Plain::Opaque { name, cells } => format!("V::Opaque {{ name: \"{name}\", cells: {cells} }}"),
   }
 }

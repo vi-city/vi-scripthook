@@ -140,3 +140,51 @@ impl InteractionTargetState {
     Vector3::from_cells([self.0[6], self.0[7]])
   }
 }
+
+// Build 1.0.2.1, IDA 0x142B22FA0: the serializer writes 52 bytes and filters on the DWORD at +0x24.
+// Script d2601e252151e04b reads the position vector at +0x10.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct KeyedRecordData([u64; 7]);
+
+impl KeyedRecordData {
+  pub fn from_cells(cells: [u64; 7]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 7] {
+    self.0
+  }
+
+  pub fn position(&self) -> Vector3 {
+    Vector3::from_cells([self.0[2], self.0[3]])
+  }
+
+  pub fn type_hash(&self) -> u32 {
+    (self.0[4] >> 32) as u32
+  }
+}
+
+// Build 1.0.2.1, IDA 0x144035E90: three cells. Script 947d998bd81f7ac1 uses the event hash at +0x00
+// and compares the message-specific DWORD at +0x04 as an integer.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct UiQueueMessage([u64; 3]);
+
+impl UiQueueMessage {
+  pub fn from_cells(cells: [u64; 3]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 3] {
+    self.0
+  }
+
+  pub fn event_hash(&self) -> u32 {
+    self.0[0] as u32
+  }
+
+  pub fn detail(&self) -> i32 {
+    (self.0[0] >> 32) as i32
+  }
+}

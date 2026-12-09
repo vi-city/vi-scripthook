@@ -110,6 +110,7 @@ keyedCollectionPayload	2	16
 keyedLookupPairs	3	24
 keyedManagedCollectionData	4	28
 keyedManagedCollectionHeader	2	16
+keyedRecordData	7	52
 keyedRecordState	2	12
 keyedRegistryEntryRecord	8	64
 keyedSpatialSample	4	28
@@ -321,6 +322,7 @@ trackedPointId	1	-
 typeIndex	1	-
 uiFeedMessageId	1	4
 uiPromptId	1	4
+uiQueueMessage	3	24
 uint16	1	2
 uint32	1	4
 uint64	1	8

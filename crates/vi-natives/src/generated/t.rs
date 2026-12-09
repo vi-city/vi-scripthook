@@ -7596,14 +7596,14 @@ pub unsafe fn try_get_keyed_record_and_elapsed_time(
 }
 
 /// `TRY_GET_KEYED_RECORD_DATA_34` (`0xE88811CD02DE54CE`), name confidence 96 of 100. True when the keyed lookup
-/// populates the output record.
+/// completes. The default search path can return true without copying a record.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_get_keyed_record_data_34(entry_key: u32, destination: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [u64::from(entry_key), destination as u64];
+pub unsafe fn try_get_keyed_record_data_34(entry_key: u32, destination: &mut crate::KeyedRecordData) -> bool {
+  let mut __args = [u64::from(entry_key), ::core::ptr::from_mut(destination) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE88811CD02DE54CE, &mut __args, &mut __ret) };

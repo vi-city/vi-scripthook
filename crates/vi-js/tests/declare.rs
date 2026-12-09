@@ -46,6 +46,14 @@ fn values_are_declared_as_a_script_passes_and_gets_them() {
 #[test]
 fn what_a_command_writes_through_references_is_declared_as_an_array() {
   assert_eq!(
+    declared("TRY_GET_KEYED_RECORD_DATA_34"),
+    "tryGetKeyedRecordData34(entryKey: number | bigint): [boolean, KeyedRecordData]"
+  );
+  assert_eq!(
+    declared("EVENTS_UI_PEEK_MESSAGE"),
+    "eventsUiPeekMessage(queueHash: number | bigint): [boolean, UiQueueMessage]"
+  );
+  assert_eq!(
     declared("TRY_GET_PED_ITEM_INTERACTION_TASK_STATE_DATA"),
     "tryGetPedItemInteractionTaskStateData(ped: Ped | null): [boolean, InteractionTargetState]"
   );
@@ -130,6 +138,8 @@ fn the_types_are_those_the_signatures_name() {
   assert!(all.contains("type KeyedRecordState = { first: number; second: number; flags: number };\n"));
   assert!(all.contains("type ScopedPlacement = { position: Vector3; heading: number };\n"));
   assert!(all.contains("type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };\n"));
+  assert!(all.contains("type KeyedRecordData = { position: Vector3; typeHash: number };\n"));
+  assert!(all.contains("type UiQueueMessage = { eventHash: number; detail: number };\n"));
   let interaction = declare::types([native("TRY_GET_PED_INTERACTION_TASK_C9843C43")]);
   assert!(
     interaction

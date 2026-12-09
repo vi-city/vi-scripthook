@@ -215,6 +215,8 @@ fn value_note(kind: Value) -> String {
     Value::VolumeComponent30Data => "volume component data { position, key, status }".to_owned(),
     Value::PedInteractionTask => "a ped interaction task { entity, guid, stateValue }".to_owned(),
     Value::InteractionTargetState => "an interaction target { entity, relativePosition, position }".to_owned(),
+    Value::KeyedRecordData => "a keyed record { position, typeHash }".to_owned(),
+    Value::UiQueueMessage => "a UI queue message { eventHash, detail }".to_owned(),
     Value::Opaque { name, .. } => format!("a `{name}`, as a command gave it"),
   }
 }

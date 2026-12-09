@@ -153,6 +153,8 @@ start and say which.
 | `volumeComponent30Data`                  | an output object `{ position, key, status }` with a `Vector3`, a number, and a boolean |
 | `pedInteractionTask`                    | an output object `{ entity, guid, stateValue }` with an optional Entity, an optional GUID and a signed number |
 | `interactionTargetState`               | an output object `{ entity, relativePosition, position }` with an optional Entity and two Vector3 values. The target variant determines which vector the native fills. |
+| `keyedRecordData`                       | an output object `{ position, typeHash }` with a Vector3 and a 32-bit hash |
+| `uiQueueMessage`                        | an output object `{ eventHash, detail }` with a 32-bit hash and a message-specific integer |
 | `vmString`                                  | string                                                               |
 | Opaque types of two cells or more, including `ped`, `vehicle` and `entity` | a string of 16 hex digits a cell, 32 for an entity; `null` passes one that is all zero, and all zero comes back as `null` |
 | `blip`, `camera`, `inventoryId`, and every other type of one cell | a string of 16 hex digits                      |
