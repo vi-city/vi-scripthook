@@ -202,6 +202,12 @@ The bridge passes the first five `groupKeys` and first sixteen `overrideKeys`. U
 takes an array of Entity handles and returns a ShapeTestId for `getShapeTestResult`. Pass `[]` when no entities
 should be ignored.
 
+`taskMelee`, `taskGrapple` and their direct-entry variants accept `MeleeTaskParameters`. Pass the acting Ped
+as `actor`, an Entity or `null` as `target`, and the five DWORDs from byte offsets 44 through 60 in `fields`.
+The Boolean returned by the two queued forms is the handler's completion value. `inverseKinematicsPointAt` takes
+the Ped and an `IkPointAtParameters` object with `targetPosition` and an optional target expressed as an Entity
+or `null`.
+
 The descriptor commands accept `descriptor: { guid, registryId }`. A nonzero `registryId` selects the registry
 entry by ID. Set it to zero to select by GUID. `tryQueueDescriptorRequest` uses the volume handle from
 `getVolumeIdByKey`, or `null` when the request supplies the alternative DWORD at byte offset 24.

@@ -27,6 +27,7 @@ mod records;
 mod shape_tests;
 pub mod signature;
 mod spatial_requests;
+mod task_requests;
 mod text;
 
 pub use buffer::ByteBufferLengthError;
@@ -46,6 +47,7 @@ pub use records::{
 };
 pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
 pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
+pub use task_requests::{IkPointAtParameters, MeleeTaskParameters};
 pub use text::VmString;
 pub use vi_core::call::{Vector2, Vector3, Vector4};
 

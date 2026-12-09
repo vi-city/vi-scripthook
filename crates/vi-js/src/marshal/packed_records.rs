@@ -7,6 +7,10 @@ pub(super) fn word_field(record: &Object<'_>, field: &str) -> rquickjs::Result<u
   dword(&record.get(field)?).ok_or_else(|| wrong(record.ctx(), field, "a 32-bit integer"))
 }
 
+pub(super) fn byte_field(record: &Object<'_>, field: &str) -> rquickjs::Result<u8> {
+  u8::try_from(word_field(record, field)?).map_err(|_| wrong(record.ctx(), field, "an unsigned byte"))
+}
+
 fn wide_field(record: &Object<'_>, field: &str) -> rquickjs::Result<u64> {
   wide(&record.get(field)?).ok_or_else(|| wrong(record.ctx(), field, "a bigint or a whole number"))
 }

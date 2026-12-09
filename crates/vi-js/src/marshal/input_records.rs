@@ -2,12 +2,14 @@ use std::ffi::CString;
 
 use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
-  DescriptorQueueRequest, EntityOrPositionSpatialRequest, InteractionActionSettings, LinkedEntriesDescriptor,
-  PreparedInputRecord, SpatialCollectionRequest, TaskSlotTarget, UiStateEventData, VehicleManagementEventData,
-  VolumeLockRequest, signature::InputRecord,
+  DescriptorQueueRequest, EntityOrPositionSpatialRequest, IkPointAtParameters, InteractionActionSettings,
+  LinkedEntriesDescriptor, MeleeTaskParameters, PreparedInputRecord, SpatialCollectionRequest, TaskSlotTarget,
+  UiStateEventData, VehicleManagementEventData, VolumeLockRequest, signature::InputRecord,
 };
 
-use super::{descriptors, dword, packed_records::word_field, spatial_requests, wide, words, wrong};
+use super::{
+  descriptors, dword_tuple, packed_records::word_field, spatial_requests, task_requests, wide, words, wrong,
+};
 
 pub(crate) enum ParsedInputRecord {
   Interaction(InteractionActionSettings<CString>),
@@ -19,19 +21,12 @@ pub(crate) enum ParsedInputRecord {
   EntityOrPositionSpatial(EntityOrPositionSpatialRequest),
   SpatialCollection(SpatialCollectionRequest<Vec<u32>>),
   VolumeLock(VolumeLockRequest<Vec<u32>>),
+  Melee(MeleeTaskParameters),
+  IkPointAt(IkPointAtParameters),
 }
 
 fn interaction(record: &Object<'_>) -> rquickjs::Result<InteractionActionSettings<CString>> {
-  let fields: Value<'_> = record.get("fields")?;
-  let expected = || wrong(record.ctx(), "fields", "four 32-bit integers");
-  let array = fields
-    .as_array()
-    .filter(|array| array.len() == 4)
-    .ok_or_else(expected)?;
-  let mut fields = [0; 4];
-  for (index, field) in fields.iter_mut().enumerate() {
-    *field = dword(&array.get(index)?).ok_or_else(expected)?;
-  }
+  let fields = dword_tuple(record, "fields")?;
   let text: Value<'_> = record.get("text")?;
   let text = if text.is_null() {
     None
@@ -75,6 +70,8 @@ impl ParsedInputRecord {
       }
       InputRecord::SpatialCollectionRequest => Self::SpatialCollection(spatial_requests::collection(record)?),
       InputRecord::VolumeLockRequest => Self::VolumeLock(spatial_requests::volume_lock(record)?),
+      InputRecord::MeleeTaskParameters => Self::Melee(task_requests::melee(record)?),
+      InputRecord::IkPointAtParameters => Self::IkPointAt(task_requests::point_at(record)?),
     })
   }
 
@@ -89,6 +86,8 @@ impl ParsedInputRecord {
       Self::EntityOrPositionSpatial(record) => record.prepare(),
       Self::SpatialCollection(record) => record.prepare(),
       Self::VolumeLock(record) => record.prepare(),
+      Self::Melee(record) => record.prepare(),
+      Self::IkPointAt(record) => record.prepare(),
     }
   }
 }

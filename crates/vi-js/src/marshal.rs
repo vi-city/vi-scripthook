@@ -24,6 +24,7 @@ mod input_records;
 mod packed_records;
 mod shape_tests;
 mod spatial_requests;
+mod task_requests;
 
 pub(super) use input_records::ParsedInputRecord;
 use rquickjs::{Array, BigInt, Ctx, Exception, Object, Value};
@@ -353,6 +354,29 @@ fn words(record: &Object<'_>, field: &str, limit: usize) -> rquickjs::Result<Vec
   (0..array.len().min(limit))
     .map(|index| dword(&array.get(index)?).ok_or_else(expected))
     .collect()
+}
+
+fn dword_tuple<const N: usize>(record: &Object<'_>, field: &str) -> rquickjs::Result<[u32; N]> {
+  let value: Value<'_> = record.get(field)?;
+  let expected = || wrong(record.ctx(), field, &format!("{N} 32-bit integers"));
+  let array = value.as_array().filter(|array| array.len() == N).ok_or_else(expected)?;
+  let mut fields = [0; N];
+  for (index, field) in fields.iter_mut().enumerate() {
+    *field = dword(&array.get(index)?).ok_or_else(expected)?;
+  }
+  Ok(fields)
+}
+
+fn entity_field(record: &Object<'_>, field: &str) -> rquickjs::Result<Option<vi_natives::types::Entity>> {
+  let value: Value<'_> = record.get(field)?;
+  if value.is_null() {
+    return Ok(None);
+  }
+  let mut cells = Cells::new();
+  if value.is_undefined() || push_opaque(&value, 2, &mut cells).is_none() {
+    return Err(wrong(record.ctx(), field, "an Entity or null"));
+  }
+  Ok(Some(vi_natives::types::Entity([cells[0], cells[1]])))
 }
 
 fn dwords_from_cells<'js>(ctx: &Ctx<'js>, count: usize, cells: &[u64]) -> rquickjs::Result<Value<'js>> {

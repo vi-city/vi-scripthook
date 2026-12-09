@@ -1372,15 +1372,17 @@ pub unsafe fn task_goto_entity_offset(
   unsafe { crate::invoke(0x021421D81C64B00B, &mut __args, &mut []) };
 }
 
-/// `TASK_GRAPPLE` (`0x310515848865D005`), name confidence 96 of 100. Returns true after submitting the command to the
-/// handler.
+/// `TASK_GRAPPLE` (`0x310515848865D005`), name confidence 96 of 100. Returns true on handler return, including when
+/// task allocation fails.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_grapple(parameters: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_grapple(parameters: &crate::MeleeTaskParameters) -> bool {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x310515848865D005, &mut __args, &mut __ret) };
@@ -1725,15 +1727,17 @@ pub unsafe fn task_look_at_with_cancel_params(
   unsafe { crate::invoke(0x794E332BFAC1C285, &mut __args, &mut []) };
 }
 
-/// `TASK_MELEE` (`0x4C72E4F5B7D3662F`), name confidence 96 of 100. Returns true after submitting the command to the
-/// handler.
+/// `TASK_MELEE` (`0x4C72E4F5B7D3662F`), name confidence 96 of 100. Returns true on handler return, including when task
+/// allocation fails.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_melee(parameters: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_melee(parameters: &crate::MeleeTaskParameters) -> bool {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4C72E4F5B7D3662F, &mut __args, &mut __ret) };
@@ -2307,8 +2311,10 @@ pub unsafe fn task_position_mode_9e_with_movement_anchor(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_put_ped_directly_into_grapple(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_put_ped_directly_into_grapple(parameters: &crate::MeleeTaskParameters) {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x776285A45FA0C0DF, &mut __args, &mut []) };
 }
@@ -2319,8 +2325,10 @@ pub unsafe fn task_put_ped_directly_into_grapple(parameters: *const ::core::ffi:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_put_ped_directly_into_melee(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_put_ped_directly_into_melee(parameters: &crate::MeleeTaskParameters) {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x789001C6E3932EB5, &mut __args, &mut []) };
 }

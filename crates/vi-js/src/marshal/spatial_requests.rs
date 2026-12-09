@@ -1,23 +1,11 @@
 use rquickjs::{Object, Value};
-use vi_natives::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest, types::Entity};
+use vi_natives::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
 
 use super::{
-  Cells,
-  packed_records::{float32, word_field},
-  push_opaque, read_vector3, words, wrong,
+  entity_field,
+  packed_records::{byte_field, float32, word_field},
+  read_vector3, words, wrong,
 };
-
-fn entity(record: &Object<'_>) -> rquickjs::Result<Option<Entity>> {
-  let value: Value<'_> = record.get("entity")?;
-  if value.is_null() {
-    return Ok(None);
-  }
-  let mut cells = Cells::new();
-  if value.is_undefined() || push_opaque(&value, 2, &mut cells).is_none() {
-    return Err(wrong(record.ctx(), "entity", "an Entity or null"));
-  }
-  Ok(Some(Entity([cells[0], cells[1]])))
-}
 
 fn scalar(record: &Object<'_>, field: &str) -> rquickjs::Result<f32> {
   float32(&record.get(field)?).ok_or_else(|| wrong(record.ctx(), field, "a finite float32 value"))
@@ -25,22 +13,21 @@ fn scalar(record: &Object<'_>, field: &str) -> rquickjs::Result<f32> {
 
 pub(super) fn entity_or_position(record: &Object<'_>) -> rquickjs::Result<EntityOrPositionSpatialRequest> {
   let ctx = record.ctx();
-  let byte = |field| u8::try_from(word_field(record, field)?).map_err(|_| wrong(ctx, field, "an unsigned byte"));
   Ok(EntityOrPositionSpatialRequest {
-    entity: entity(record)?,
+    entity: entity_field(record, "entity")?,
     position: read_vector3(ctx, "position", &record.get("position")?)?,
     duration_seconds: scalar(record, "durationSeconds")?,
     radius_preset: word_field(record, "radiusPreset")?,
     radius: scalar(record, "radius")?,
-    byte40: byte("byte40")?,
-    byte48: byte("byte48")?,
+    byte40: byte_field(record, "byte40")?,
+    byte48: byte_field(record, "byte48")?,
   })
 }
 
 pub(super) fn collection(record: &Object<'_>) -> rquickjs::Result<SpatialCollectionRequest<Vec<u32>>> {
   let ctx = record.ctx();
   Ok(SpatialCollectionRequest {
-    entity: entity(record)?,
+    entity: entity_field(record, "entity")?,
     position: read_vector3(ctx, "position", &record.get("position")?)?,
     radius: scalar(record, "radius")?,
     flags: u16::try_from(word_field(record, "flags")?)

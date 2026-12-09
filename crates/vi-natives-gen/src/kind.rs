@@ -88,6 +88,23 @@ pub enum InputRecord {
   EntityOrPositionSpatialRequest,
   SpatialCollectionRequest,
   VolumeLockRequest,
+  MeleeTaskParameters,
+  IkPointAtParameters,
+}
+
+impl InputRecord {
+  fn bytes(self) -> u32 {
+    match self {
+      Self::InteractionActionSettings | Self::VehicleManagementEventData => 24,
+      Self::UiStateEventData => 32,
+      Self::LinkedEntriesDescriptor | Self::DescriptorQueueRequest => 40,
+      Self::TaskSlotTarget => 48,
+      Self::EntityOrPositionSpatialRequest => 49,
+      Self::MeleeTaskParameters => 68,
+      Self::SpatialCollectionRequest => 72,
+      Self::VolumeLockRequest | Self::IkPointAtParameters => 76,
+    }
+  }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -223,6 +240,8 @@ fn shape(layout: Layout) -> Shape {
     "entityOrPositionSpatialRequest" => Shape::InputRecord(InputRecord::EntityOrPositionSpatialRequest),
     "spatialCollectionRequest" => Shape::InputRecord(InputRecord::SpatialCollectionRequest),
     "volumeLockRequest" => Shape::InputRecord(InputRecord::VolumeLockRequest),
+    "meleeTaskParameters" => Shape::InputRecord(InputRecord::MeleeTaskParameters),
+    "ikPointAtParameters" => Shape::InputRecord(InputRecord::IkPointAtParameters),
     "shapeTestEntityList" => Shape::EntityList,
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
@@ -243,18 +262,10 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::Void => 0,
     Shape::Plain(plain) => plain.cells(),
     Shape::Text | Shape::Address | Shape::EntityList => 1,
-    Shape::InputRecord(InputRecord::UiStateEventData) => 4,
-    Shape::InputRecord(InputRecord::LinkedEntriesDescriptor | InputRecord::DescriptorQueueRequest) => 5,
-    Shape::InputRecord(InputRecord::TaskSlotTarget) => 6,
-    Shape::InputRecord(InputRecord::EntityOrPositionSpatialRequest) => 7,
-    Shape::InputRecord(InputRecord::SpatialCollectionRequest) => 9,
-    Shape::InputRecord(InputRecord::VolumeLockRequest) => 10,
-    Shape::InputRecord(_) => 3,
+    Shape::InputRecord(record) => record.bytes().div_ceil(8),
   };
   let valid_bytes = match shape {
-    Shape::InputRecord(InputRecord::EntityOrPositionSpatialRequest) => layout.reference_bytes == Some(49),
-    Shape::InputRecord(InputRecord::VolumeLockRequest) => layout.reference_bytes == Some(76),
-    Shape::InputRecord(_) => layout.reference_bytes == Some(cells * 8),
+    Shape::InputRecord(record) => layout.reference_bytes == Some(record.bytes()),
     Shape::EntityList => layout.reference_bytes.is_none(),
     _ => true,
   };

@@ -88,7 +88,9 @@ fn param_type(passed: &Passed) -> String {
         InputRecord::LinkedEntriesDescriptor
         | InputRecord::DescriptorQueueRequest
         | InputRecord::TaskSlotTarget
-        | InputRecord::EntityOrPositionSpatialRequest => {
+        | InputRecord::EntityOrPositionSpatialRequest
+        | InputRecord::MeleeTaskParameters
+        | InputRecord::IkPointAtParameters => {
           return format!("&crate::{record:?}");
         }
       };

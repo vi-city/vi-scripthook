@@ -72,6 +72,7 @@ hash64	1	8
 incidentEntryData	6	48
 incidentId	1	4
 indexedEntityComponentData	2	16
+ikPointAtParameters	10	76
 int16	1	2
 int32	1	4
 int64	1	8
@@ -220,6 +221,7 @@ managedWantedIncidentInformation	1	-
 managedWeaponStateDataArray	1	8
 managedWorldEventRequestHandleArray	1	8
 managedWorldSample	1	-
+meleeTaskParameters	9	68
 microgameOverEventData	4	28	dwords
 missionInventoryOptions	1	7
 missionSectionOptions	4	32

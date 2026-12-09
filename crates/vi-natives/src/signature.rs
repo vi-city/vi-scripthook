@@ -111,6 +111,8 @@ pub enum InputRecord {
   EntityOrPositionSpatialRequest,
   SpatialCollectionRequest,
   VolumeLockRequest,
+  MeleeTaskParameters,
+  IkPointAtParameters,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

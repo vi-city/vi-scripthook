@@ -126,6 +126,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   let mut text = String::from(BUILTIN_TYPES);
   append_descriptor_types(&mut text, &input_records);
   append_spatial_request_types(&mut text, &input_records);
+  append_task_request_types(&mut text, &input_records);
   if has_event_start_data {
     text.push_str(
       "type EventStartData = {\n  triggerType: number; contentId: Guid128 | null; eventVariant: number; eventType: number;\n  eventSubtype: number; playthroughId: bigint | number; missionGiver: number; launchMethod: number; vehicleName: number;\n};\n",
@@ -175,6 +176,10 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
     name: "guid128",
     cells: 2,
   };
+  const ENTITY: Value = Value::Opaque {
+    name: "entity",
+    cells: 2,
+  };
   match record {
     InputRecord::LinkedEntriesDescriptor => &[GUID],
     InputRecord::DescriptorQueueRequest => &[
@@ -187,10 +192,9 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
     InputRecord::TaskSlotTarget
     | InputRecord::EntityOrPositionSpatialRequest
     | InputRecord::SpatialCollectionRequest
-    | InputRecord::VolumeLockRequest => &[Value::Opaque {
-      name: "entity",
-      cells: 2,
-    }],
+    | InputRecord::VolumeLockRequest
+    | InputRecord::IkPointAtParameters => &[ENTITY],
+    InputRecord::MeleeTaskParameters => &[ENTITY, Value::Opaque { name: "ped", cells: 2 }],
     _ => &[],
   }
 }
@@ -227,6 +231,19 @@ fn append_spatial_request_types(text: &mut String, records: &BTreeSet<InputRecor
   if volume {
     text.push_str(
       "type VolumeLockRequest = { collection: SpatialCollectionRequest; dword48: number; dword72: number };\n",
+    );
+  }
+}
+
+fn append_task_request_types(text: &mut String, records: &BTreeSet<InputRecord>) {
+  if records.contains(&InputRecord::MeleeTaskParameters) {
+    text.push_str(
+      "type MeleeTaskParameters = {\n  actor: Ped; target: Entity | null; mode: number; byte33: number; byte34: number;\n  profileKey: number; dword40: number; flags: number;\n  fields: readonly [dword44: number, dword48: number, dword52: number, dword56: number, dword60: number];\n};\n",
+    );
+  }
+  if records.contains(&InputRecord::IkPointAtParameters) {
+    text.push_str(
+      "type IkPointAtParameters = {\n  mode: number; targetPosition: Vector3; target: Entity | null;\n  dword48: number; dword52: number; dword56: number; byte60: number; byte64: number; dword68: number; dword72: number;\n};\n",
     );
   }
 }

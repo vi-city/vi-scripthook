@@ -264,6 +264,24 @@ fn shape_test_declares_an_entity_list_and_a_pollable_id() {
 }
 
 #[test]
+fn task_requests_declare_actor_target_and_ik_position() {
+  let melee = native("TASK_MELEE");
+  let ik = native("INVERSE_KINEMATICS_POINT_AT");
+  assert_eq!(
+    declare::signature(melee).as_deref(),
+    Some("(parameters: MeleeTaskParameters): boolean")
+  );
+  assert_eq!(
+    declare::signature(ik).as_deref(),
+    Some("(ped: Ped | null, parameters: IkPointAtParameters): void")
+  );
+  let types = declare::types([melee, ik]);
+  assert!(types.contains("actor: Ped; target: Entity | null;"));
+  assert!(types.contains("targetPosition: Vector3; target: Entity | null;"));
+  assert!(types.contains("type Ped = Entity"));
+}
+
+#[test]
 fn world_sample_is_a_typed_output() {
   let native = native("FIND_RANDOM_WORLD_SAMPLE_AT_COORD");
   assert_eq!(
