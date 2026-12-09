@@ -3572,8 +3572,10 @@ pub unsafe fn apply_keyed_volume_manager_entry(volume_id: crate::types::VolumeId
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_linked_entries_for_descriptor(descriptor: *const ::core::ffi::c_void) {
-  let mut __args = [descriptor as u64];
+pub unsafe fn apply_linked_entries_for_descriptor(descriptor: &crate::LinkedEntriesDescriptor) {
+  let __p0 = descriptor.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x23B6603D00ED49EC, &mut __args, &mut []) };
 }

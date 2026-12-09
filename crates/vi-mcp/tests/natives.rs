@@ -84,9 +84,9 @@ fn a_description_says_how_references_are_passed_and_returned() {
   assert!(hour.contains("gives what the command writes through its reference"));
   assert!(!hour.contains("gives an array"));
 
-  let raw = describe(Some("APPLY_LINKED_ENTRIES_FOR_DESCRIPTOR"), None).expect("the command is there");
+  let raw = describe(Some("GET_LINKED_COMPONENT_FLOAT_5A8"), None).expect("the command is there");
   assert!(
-    raw.contains("natives.applyLinkedEntriesForDescriptor cannot be called from a script"),
+    raw.contains("natives.getLinkedComponentFloat5a8 cannot be called from a script"),
     "{raw}"
   );
 }

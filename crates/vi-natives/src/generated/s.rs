@@ -18031,8 +18031,10 @@ pub unsafe fn set_stunt_jumps_can_trigger(enabled: bool) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn set_task_slot_target_from_descriptor(task_slot: u32, parameters: *const ::core::ffi::c_void) {
-  let mut __args = [u64::from(task_slot), parameters as u64];
+pub unsafe fn set_task_slot_target_from_descriptor(task_slot: u32, target: &crate::TaskSlotTarget) {
+  let __p1 = target.prepare();
+  let __p1_cells = __p1.cells();
+  let mut __args = [u64::from(task_slot), __p1_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xDE0658B8A0336CC0, &mut __args, &mut []) };
 }

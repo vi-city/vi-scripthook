@@ -81,6 +81,9 @@ pub enum InputRecord {
   InteractionActionSettings,
   VehicleManagementEventData,
   UiStateEventData,
+  LinkedEntriesDescriptor,
+  DescriptorQueueRequest,
+  TaskSlotTarget,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -205,6 +208,9 @@ fn shape(layout: Layout) -> Shape {
     "interactionActionSettings" => Shape::InputRecord(InputRecord::InteractionActionSettings),
     "vehicleManagementEventData" => Shape::InputRecord(InputRecord::VehicleManagementEventData),
     "uiStateEventData" => Shape::InputRecord(InputRecord::UiStateEventData),
+    "linkedEntriesDescriptor" => Shape::InputRecord(InputRecord::LinkedEntriesDescriptor),
+    "descriptorQueueRequest" => Shape::InputRecord(InputRecord::DescriptorQueueRequest),
+    "taskSlotTarget" => Shape::InputRecord(InputRecord::TaskSlotTarget),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -225,6 +231,8 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::Plain(plain) => plain.cells(),
     Shape::Text | Shape::Address => 1,
     Shape::InputRecord(InputRecord::UiStateEventData) => 4,
+    Shape::InputRecord(InputRecord::LinkedEntriesDescriptor | InputRecord::DescriptorQueueRequest) => 5,
+    Shape::InputRecord(InputRecord::TaskSlotTarget) => 6,
     Shape::InputRecord(_) => 3,
   };
   let valid_bytes = !matches!(shape, Shape::InputRecord(_)) || layout.reference_bytes == Some(cells * 8);

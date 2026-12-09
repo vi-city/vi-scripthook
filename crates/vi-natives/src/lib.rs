@@ -18,6 +18,7 @@
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
 
 mod buffer;
+mod descriptors;
 mod generated;
 mod handles;
 mod input_records;
@@ -27,9 +28,14 @@ pub mod signature;
 mod text;
 
 pub use buffer::ByteBufferLengthError;
+pub use descriptors::{
+  DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, TaskSlotPositionMode, TaskSlotTarget,
+};
 pub use generated::{NATIVES, SUBTYPES, commands, types};
 pub use handles::Subtype;
-pub use input_records::{InteractionActionSettings, PreparedInputRecord, UiStateEventData, VehicleManagementEventData};
+pub use input_records::{
+  InputRecordCells, InteractionActionSettings, PreparedInputRecord, UiStateEventData, VehicleManagementEventData,
+};
 pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
 pub use records::{
   CameraStateRecord, EventStartData, InteractionTargetState, KeyedRecordData, KeyedRecordState, PedInteractionTask,

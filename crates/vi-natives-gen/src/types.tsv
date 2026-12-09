@@ -32,6 +32,7 @@ controlTargetId	1	8
 crowdAudioDefinitionId	1	4
 crowdAudioDefinitionSetId	1	4
 dataBindingId	1	4
+descriptorQueueRequest	5	40
 durationSpatialCommandData	4	32
 enterCoverParameters	16	128
 entity	2	16
@@ -121,6 +122,7 @@ keyedRecordState	2	12
 keyedRegistryEntryRecord	8	64
 keyedSpatialSample	4	28
 keyedTransformAuxiliaryData	2	16
+linkedEntriesDescriptor	5	40
 locationActionEventData	5	36	dwords
 lookAtRequestParameters	15	120
 lookupRecordDetails	4	28
@@ -329,6 +331,7 @@ stageRequestParameters	4	32
 stageUpdatePayload	4	32
 statId	2	12
 taskSequenceId	1	4
+taskSlotTarget	6	48
 taskSubmissionParameters	12	96
 textMessageRegistryRecordFields	2	16
 timestampedRegistryEntry	2	16

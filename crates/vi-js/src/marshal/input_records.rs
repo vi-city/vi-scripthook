@@ -2,15 +2,19 @@ use std::ffi::CString;
 
 use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
-  InteractionActionSettings, PreparedInputRecord, UiStateEventData, VehicleManagementEventData, signature::InputRecord,
+  DescriptorQueueRequest, InteractionActionSettings, LinkedEntriesDescriptor, PreparedInputRecord, TaskSlotTarget,
+  UiStateEventData, VehicleManagementEventData, signature::InputRecord,
 };
 
-use super::{dword, wide, wrong};
+use super::{descriptors, dword, packed_records::word_field, wide, wrong};
 
 pub(crate) enum ParsedInputRecord {
   Interaction(InteractionActionSettings<CString>),
   Vehicle(VehicleManagementEventData<Vec<u32>>),
   Ui(UiStateEventData<Vec<u32>>),
+  Linked(LinkedEntriesDescriptor),
+  Queue(DescriptorQueueRequest),
+  TaskSlot(TaskSlotTarget),
 }
 
 fn words(record: &Object<'_>, field: &str, limit: usize) -> rquickjs::Result<Vec<u32>> {
@@ -47,7 +51,7 @@ fn interaction(record: &Object<'_>) -> rquickjs::Result<InteractionActionSetting
 impl ParsedInputRecord {
   pub(crate) fn parse(ctx: &Ctx<'_>, name: &str, kind: InputRecord, given: &Value<'_>) -> rquickjs::Result<Self> {
     let record = given.as_object().ok_or_else(|| wrong(ctx, name, "a record object"))?;
-    let word = |field| dword(&record.get(field)?).ok_or_else(|| wrong(ctx, field, "a 32-bit integer"));
+    let word = |field| word_field(record, field);
     Ok(match kind {
       InputRecord::InteractionActionSettings => Self::Interaction(interaction(record)?),
       InputRecord::VehicleManagementEventData => Self::Vehicle(VehicleManagementEventData {
@@ -68,6 +72,9 @@ impl ParsedInputRecord {
         navigation_id: wide(&record.get("navigationId")?)
           .ok_or_else(|| wrong(ctx, "navigationId", "a bigint or a whole number"))?,
       }),
+      InputRecord::LinkedEntriesDescriptor => Self::Linked(descriptors::linked(record)?),
+      InputRecord::DescriptorQueueRequest => Self::Queue(descriptors::queued(record)?),
+      InputRecord::TaskSlotTarget => Self::TaskSlot(descriptors::task_slot(record)?),
     })
   }
 
@@ -76,6 +83,9 @@ impl ParsedInputRecord {
       Self::Interaction(record) => record.prepare(),
       Self::Vehicle(record) => record.prepare(),
       Self::Ui(record) => record.prepare(),
+      Self::Linked(record) => record.prepare(),
+      Self::Queue(record) => record.prepare(),
+      Self::TaskSlot(record) => record.prepare(),
     }
   }
 }

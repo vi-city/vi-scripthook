@@ -29,13 +29,23 @@ enum Nested<'a> {
 }
 
 pub struct PreparedInputRecord<'a> {
-  cells: [u64; 4],
+  cells: [u64; 6],
   nested: [Option<Nested<'a>>; 2],
+}
+
+// SET_TASK_SLOT_TARGET_FROM_DESCRIPTOR loads its vector at +0x20 with vmovdqa (build 1.0.2.1, 0x14450FEE0).
+#[repr(C, align(16))]
+pub struct InputRecordCells([u64; 6]);
+
+impl InputRecordCells {
+  pub fn as_ptr(&self) -> *const u64 {
+    self.0.as_ptr()
+  }
 }
 
 impl PreparedInputRecord<'_> {
   /// The returned cells refer to storage in this record. Keep it in place and alive through invocation.
-  pub fn cells(&self) -> [u64; 4] {
+  pub fn cells(&self) -> InputRecordCells {
     let mut cells = self.cells;
     for (cell, nested) in cells[1..3].iter_mut().zip(&self.nested) {
       if let Some(nested) = nested {
@@ -45,7 +55,16 @@ impl PreparedInputRecord<'_> {
         };
       }
     }
-    cells
+    InputRecordCells(cells)
+  }
+}
+
+impl PreparedInputRecord<'static> {
+  pub(crate) const fn plain(cells: [u64; 6]) -> Self {
+    Self {
+      cells,
+      nested: [None, None],
+    }
   }
 }
 
@@ -54,7 +73,7 @@ impl<T: AsRef<CStr>> InteractionActionSettings<T> {
     // Build 1.0.2.1, 0x1436D0780 copies the text into the action and clears the borrowed pointer.
     let [dword0, dword4, dword8, dword_c] = self.fields;
     PreparedInputRecord {
-      cells: [pair(dword0, dword4), pair(dword8, dword_c), 0, 0],
+      cells: [pair(dword0, dword4), pair(dword8, dword_c), 0, 0, 0, 0],
       nested: [
         None,
         self
@@ -91,6 +110,8 @@ impl<A: AsRef<[u32]>> VehicleManagementEventData<A> {
         u64::from(self.vehicle_name),
         0,
         0,
+        0,
+        0,
       ],
       nested: [None, vm_dwords(self.vehicle_labels.as_ref(), Self::LABEL_LIMIT)],
     }
@@ -102,7 +123,7 @@ impl<A: AsRef<[u32]>> UiStateEventData<A> {
 
   pub fn prepare(&self) -> PreparedInputRecord<'_> {
     PreparedInputRecord {
-      cells: [pair(self.ui_type, self.ui_subtype), 0, 0, self.navigation_id],
+      cells: [pair(self.ui_type, self.ui_subtype), 0, 0, self.navigation_id, 0, 0],
       nested: [
         vm_dwords(self.object_names.as_ref(), Self::OBJECT_LIMIT),
         vm_dwords(self.object_text_names.as_ref(), Self::OBJECT_LIMIT),

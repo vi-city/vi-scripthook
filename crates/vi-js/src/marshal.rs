@@ -19,6 +19,7 @@
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
 
+mod descriptors;
 mod input_records;
 mod packed_records;
 

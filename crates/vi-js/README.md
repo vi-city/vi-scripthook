@@ -163,6 +163,9 @@ start and say which.
 | `interactionActionSettings`          | an object with four DWORDs in `fields` and a `text` string or `null` |
 | `vehicleManagementEventData`        | event fields and a `vehicleLabels` array of 32-bit integers |
 | `uiStateEventData`                    | event fields, two arrays of 32-bit integers and a 64-bit `navigationId` |
+| `linkedEntriesDescriptor`            | a descriptor identity and a linked key |
+| `descriptorQueueRequest`             | a descriptor identity, mode, optional volume and four byte flags |
+| `taskSlotTarget`                     | `{ mode: 0 }` to clear, `{ mode: 1, entity }` or `{ mode: 2 &#124; 3, position }` |
 | `uiQueueMessage`                        | an output object `{ eventHash, detail }` with a 32-bit hash and a message-specific integer |
 | Output byte buffer sized by an argument    | a `Uint8Array` whose length is the supplied capacity |
 | `vmString`                                  | string                                                               |
@@ -187,6 +190,10 @@ references as it returned them: valid for this run of the game only.
 characters (or `null`). `submitVehicleManagementEvent` uses the first two labels.
 `submitUiStateEvent` uses the first 64 entries of each name array. An empty array supplies no names.
 Use a bigint for a navigation ID that exceeds JavaScript's safe integer range.
+
+The descriptor commands accept `descriptor: { guid, registryId }`. A nonzero `registryId` selects the registry
+entry by ID. Set it to zero to select by GUID. `tryQueueDescriptorRequest` uses the volume handle from
+`getVolumeIdByKey`, or `null` when the request supplies the alternative DWORD at byte offset 24.
 
 A handle names one entity, and stops naming anything when that entity is gone. The player's ped is the case to know:
 while a save loads, the game has a player ped that it then replaces, so the handle a script got in its first tick is

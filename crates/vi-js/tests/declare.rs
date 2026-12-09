@@ -209,8 +209,32 @@ fn native_embedded_records_are_declared() {
 }
 
 #[test]
+fn native_descriptors_are_declared_with_their_dependent_types() {
+  let linked = native("APPLY_LINKED_ENTRIES_FOR_DESCRIPTOR");
+  let queued = native("TRY_QUEUE_DESCRIPTOR_REQUEST");
+  let slot = native("SET_TASK_SLOT_TARGET_FROM_DESCRIPTOR");
+  assert_eq!(
+    declare::signature(linked).as_deref(),
+    Some("(descriptor: LinkedEntriesDescriptor): void")
+  );
+  assert_eq!(
+    declare::signature(queued).as_deref(),
+    Some("(request: DescriptorQueueRequest): boolean")
+  );
+  assert_eq!(
+    declare::signature(slot).as_deref(),
+    Some("(taskSlot: number, target: TaskSlotTarget): void")
+  );
+  let types = declare::types([linked, queued, slot]);
+  for ty in ["Guid128", "VolumeId", "Entity", "TaskSlotTarget"] {
+    assert!(types.contains(&format!("type {ty} = ")));
+  }
+  assert!(types.contains("{ mode: 1; entity: Entity } | { mode: 2 | 3; position: Vector3 }"));
+}
+
+#[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
-  assert_eq!(declare::signature(native("APPLY_LINKED_ENTRIES_FOR_DESCRIPTOR")), None);
+  assert_eq!(declare::signature(native("GET_LINKED_COMPONENT_FLOAT_5A8")), None);
   assert_eq!(
     declared("TEXT_LABEL_TO_STRING"),
     "textLabelToString(label: null, reserved: bigint | number): bigint"

@@ -10444,8 +10444,10 @@ pub unsafe fn try_query_scoped_record_tagged_value(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_queue_descriptor_request(request: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [request as u64];
+pub unsafe fn try_queue_descriptor_request(request: &crate::DescriptorQueueRequest) -> bool {
+  let __p0 = request.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0C6D702E1CFE82CE, &mut __args, &mut __ret) };

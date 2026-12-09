@@ -217,7 +217,7 @@ fn a_call_a_script_gets_wrong_is_an_error_it_can_catch() {
       () => natives.setClockTime(12),
       () => natives.getClockHours(12),
       () => natives.getEntityCoords("not an entity", true),
-      () => natives.applyLinkedEntriesForDescriptor(0n),
+      () => natives.getLinkedComponentFloat5a8(0n),
     ];
     let caught = 0;
     for (const call of wrong) {

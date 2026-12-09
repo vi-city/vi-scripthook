@@ -81,6 +81,9 @@ fn param_type(passed: &Passed) -> String {
       let nested = match record {
         InputRecord::InteractionActionSettings => "::core::ffi::CStr",
         InputRecord::VehicleManagementEventData | InputRecord::UiStateEventData => "[u32]",
+        InputRecord::LinkedEntriesDescriptor | InputRecord::DescriptorQueueRequest | InputRecord::TaskSlotTarget => {
+          return format!("&crate::{record:?}");
+        }
       };
       format!("&crate::{record:?}<impl AsRef<{nested}>>")
     }

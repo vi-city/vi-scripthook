@@ -90,11 +90,14 @@ pub enum Access {
   InOut,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum InputRecord {
   InteractionActionSettings,
   VehicleManagementEventData,
   UiStateEventData,
+  LinkedEntriesDescriptor,
+  DescriptorQueueRequest,
+  TaskSlotTarget,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,7 +105,7 @@ pub enum Param {
   Value(Value),
   /// A cell pointing at a [`crate::VmString`].
   Text,
-  /// A read-only record with nested values kept live during the call.
+  /// A read-only record prepared by the host and kept live during the call.
   InputRecord(InputRecord),
   /// A caller-owned byte buffer sized by the named input's position in the native parameter list.
   ByteBufferOut {

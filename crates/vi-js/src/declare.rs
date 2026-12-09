@@ -1,11 +1,11 @@
 //! How a command looks to a script, in TypeScript's notation: its name on `natives`, what it takes and what it
 //! gives. Written from the same signatures, by the same rules, as `bridge` passes values by.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use vi_natives::{
   NativeInfo,
-  signature::{Access, Param, Value},
+  signature::{Access, InputRecord, Param, Value},
 };
 
 use crate::bridge;
@@ -73,6 +73,7 @@ fn extended(ty: &str) -> Option<&'static str> {
 pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   let mut carried = BTreeMap::new();
   let mut dwords = BTreeMap::new();
+  let mut input_records = BTreeSet::new();
   let mut has_ped_interaction_task = false;
   let mut has_interaction_target_state = false;
   let mut has_event_start_data = false;
@@ -109,11 +110,16 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
     for parameter in native.params {
       match parameter.param {
         Param::Value(value) | Param::Reference { pointee: value, .. } => note(value),
-        Param::Text | Param::Pointer | Param::ByteBufferOut { .. } | Param::InputRecord(_) => {}
+        Param::InputRecord(record) => {
+          input_records.insert(record);
+          input_record_dependencies(record).iter().copied().for_each(&mut note);
+        }
+        Param::Text | Param::Pointer | Param::ByteBufferOut { .. } => {}
       }
     }
   }
   let mut text = String::from(BUILTIN_TYPES);
+  append_descriptor_types(&mut text, &input_records);
   if has_event_start_data {
     text.push_str(
       "type EventStartData = {\n  triggerType: number; contentId: Guid128 | null; eventVariant: number; eventType: number;\n  eventSubtype: number; playthroughId: bigint | number; missionGiver: number; launchMethod: number; vehicleName: number;\n};\n",
@@ -135,6 +141,11 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
       "type InteractionTargetState = { entity: Entity | null; relativePosition: Vector3; position: Vector3 };\n",
     );
   }
+  append_carried_types(&mut text, carried);
+  text
+}
+
+fn append_carried_types(text: &mut String, carried: BTreeMap<String, (&str, u8)>) {
   for (alias, (name, cells)) in carried {
     let digits = u32::from(cells) * 16;
     let none = if cells >= 2 {
@@ -151,7 +162,49 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
        type {alias} = {base} & GameType<\"{name}\">;\n"
     ));
   }
-  text
+}
+
+fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
+  const GUID: Value = Value::Opaque {
+    name: "guid128",
+    cells: 2,
+  };
+  match record {
+    InputRecord::LinkedEntriesDescriptor => &[GUID],
+    InputRecord::DescriptorQueueRequest => &[
+      GUID,
+      Value::Opaque {
+        name: "volumeId",
+        cells: 1,
+      },
+    ],
+    InputRecord::TaskSlotTarget => &[Value::Opaque {
+      name: "entity",
+      cells: 2,
+    }],
+    _ => &[],
+  }
+}
+
+fn append_descriptor_types(text: &mut String, records: &BTreeSet<InputRecord>) {
+  let linked = records.contains(&InputRecord::LinkedEntriesDescriptor);
+  let queued = records.contains(&InputRecord::DescriptorQueueRequest);
+  if linked || queued {
+    text.push_str("type DescriptorIdentity = { guid: Guid128 | null; registryId: number };\n");
+  }
+  if linked {
+    text.push_str("type LinkedEntriesDescriptor = { descriptor: DescriptorIdentity; linkedKey: number };\n");
+  }
+  if queued {
+    text.push_str(
+      "type DescriptorQueueRequest = {\n  descriptor: DescriptorIdentity; mode: number; dword24: number;\n  volume: VolumeId | null; dword32: number;\n  flags: readonly [flag36: boolean, flag37: boolean, flag38: boolean, flag39: boolean];\n};\n",
+    );
+  }
+  if records.contains(&InputRecord::TaskSlotTarget) {
+    text.push_str(
+      "type TaskSlotTarget = { mode: 0 } | { mode: 1; entity: Entity } | { mode: 2 | 3; position: Vector3 };\n",
+    );
+  }
 }
 
 /// `GET_ENTITY_COORDS` is `natives.getEntityCoords`.

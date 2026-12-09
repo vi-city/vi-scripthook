@@ -3,7 +3,7 @@ use vi_natives::{CameraStateRecord, EventStartData, SkyCameraSwitchParameters};
 
 use super::{Cells, dword, number, opaque_from_cells, push_opaque, read_vector3, vector3_object, wide, wrong};
 
-fn word_field(record: &Object<'_>, field: &str) -> rquickjs::Result<u32> {
+pub(super) fn word_field(record: &Object<'_>, field: &str) -> rquickjs::Result<u32> {
   dword(&record.get(field)?).ok_or_else(|| wrong(record.ctx(), field, "a 32-bit integer"))
 }
 
