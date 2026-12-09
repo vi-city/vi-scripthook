@@ -6854,15 +6854,15 @@ pub unsafe fn copy_shared_dword_to_player_component_3084(player: i32) {
   unsafe { crate::invoke(0xDAAF288E4A0E2383, &mut __args, &mut []) };
 }
 
-/// `COPY_SHARED_STATE_24_BYTES` (`0x8F3A432BAA08CFCE`), name confidence 95 of 100. The wrapper writes true after
-/// copying the shared state field.
+/// `COPY_SHARED_STATE_24_BYTES` (`0x8F3A432BAA08CFCE`), name confidence 95 of 100. Copies the 24-byte shared state
+/// record and returns true.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn copy_shared_state_24_bytes(state: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [state as u64];
+pub unsafe fn copy_shared_state_24_bytes(state: &mut crate::SharedState24) -> bool {
+  let mut __args = [::core::ptr::from_mut(state) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x8F3A432BAA08CFCE, &mut __args, &mut __ret) };

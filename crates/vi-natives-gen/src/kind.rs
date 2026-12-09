@@ -36,6 +36,7 @@ pub enum Plain {
   InteractionTargetState,
   KeyedRecordData,
   UiQueueMessage,
+  SharedState24,
   /// A value the wrappers only carry: `name` is the type in the prototypes.
   Opaque {
     name: &'static str,
@@ -51,7 +52,7 @@ impl Plain {
       Plain::PedInteractionTask => 5,
       Plain::InteractionTargetState => 8,
       Plain::KeyedRecordData => 7,
-      Plain::UiQueueMessage => 3,
+      Plain::UiQueueMessage | Plain::SharedState24 => 3,
       Plain::Opaque { cells, .. } => cells,
       _ => 1,
     }
@@ -166,6 +167,7 @@ fn shape(layout: Layout) -> Shape {
     "interactionTargetState" => Shape::Plain(Plain::InteractionTargetState),
     "keyedRecordData" => Shape::Plain(Plain::KeyedRecordData),
     "uiQueueMessage" => Shape::Plain(Plain::UiQueueMessage),
+    "sharedState24" => Shape::Plain(Plain::SharedState24),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -209,7 +211,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::PedInteractionTask => Some(&[40]),
     Plain::InteractionTargetState => Some(&[64]),
     Plain::KeyedRecordData => Some(&[52]),
-    Plain::UiQueueMessage => Some(&[24]),
+    Plain::UiQueueMessage | Plain::SharedState24 => Some(&[24]),
     Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Opaque { .. } => None,
   }
 }
@@ -273,6 +275,7 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
         | Plain::InteractionTargetState
         | Plain::KeyedRecordData
         | Plain::UiQueueMessage
+        | Plain::SharedState24
     )
   ) && parameter.direction != Some(Direction::Out)
   {

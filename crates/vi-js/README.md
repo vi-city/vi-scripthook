@@ -154,6 +154,7 @@ start and say which.
 | `pedInteractionTask`                    | an output object `{ entity, guid, stateValue }` with an optional Entity, an optional GUID and a signed number |
 | `interactionTargetState`               | an output object `{ entity, relativePosition, position }` with an optional Entity and two Vector3 values. The target variant determines which vector the native fills. |
 | `keyedRecordData`                       | an output object `{ position, typeHash }` with a Vector3 and a 32-bit hash |
+| `sharedState24`                        | an output object `{ dword0, dword4, dword8 }` with signed 32-bit fields named by byte offset |
 | `uiQueueMessage`                        | an output object `{ eventHash, detail }` with a 32-bit hash and a message-specific integer |
 | Output byte buffer sized by an argument    | a `Uint8Array` whose length is the supplied capacity |
 | `vmString`                                  | string                                                               |

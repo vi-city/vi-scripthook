@@ -50,6 +50,14 @@ fn what_a_command_writes_through_references_is_declared_as_an_array() {
     "copyVmStringToBuffer(text: string, byteLength: number): Uint8Array"
   );
   assert_eq!(
+    declared("COPY_SHARED_STATE_24_BYTES"),
+    "copySharedState24Bytes(): [boolean, SharedState24]"
+  );
+  assert_eq!(
+    declared("TRY_GET_GAME_CONFIG_16_BYTE_VALUE"),
+    "tryGetGameConfig16ByteValue(configKey: number | bigint, fieldKey: number | bigint): [boolean, Guid128 | null]"
+  );
+  assert_eq!(
     declared("TRY_GET_KEYED_RECORD_DATA_34"),
     "tryGetKeyedRecordData34(entryKey: number | bigint): [boolean, KeyedRecordData]"
   );

@@ -29,6 +29,7 @@ pub enum Value {
   InteractionTargetState,
   KeyedRecordData,
   UiQueueMessage,
+  SharedState24,
   /// A value that is only carried from one command to another: a handle, an identifier, a record. `name` is its type
   /// in the prototypes (`ped`, `inventoryId`). An entity is one of two cells; all zero names nothing.
   Opaque {
@@ -45,7 +46,7 @@ impl Value {
       Value::PedInteractionTask => 5,
       Value::InteractionTargetState => 8,
       Value::KeyedRecordData => 7,
-      Value::UiQueueMessage => 3,
+      Value::UiQueueMessage | Value::SharedState24 => 3,
       Value::Opaque { cells, .. } => usize::from(cells),
       _ => 1,
     }

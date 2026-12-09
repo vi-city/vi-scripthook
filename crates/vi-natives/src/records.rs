@@ -188,3 +188,31 @@ impl UiQueueMessage {
     (self.0[0] >> 32) as i32
   }
 }
+
+// Build 1.0.2.1, IDA 0x145EFBCF0 copies three cells. Script 973ba46b8bfc304b reads the signed fields at +0x00,
+// +0x04 and +0x08 at PCs 0x327D0A, 0x327E93 and 0x42C1BA respectively.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct SharedState24([u64; 3]);
+
+impl SharedState24 {
+  pub fn from_cells(cells: [u64; 3]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 3] {
+    self.0
+  }
+
+  pub fn dword0(&self) -> i32 {
+    self.0[0] as i32
+  }
+
+  pub fn dword4(&self) -> i32 {
+    (self.0[0] >> 32) as i32
+  }
+
+  pub fn dword8(&self) -> i32 {
+    self.0[1] as i32
+  }
+}

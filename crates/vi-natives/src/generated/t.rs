@@ -6556,7 +6556,7 @@ pub unsafe fn try_get_flow_stage_data(data_key: u32, stage_key: u32, stage_data:
 }
 
 /// `TRY_GET_GAME_CONFIG_16_BYTE_VALUE` (`0xB4FC8C80A0C07ECD`), name confidence 99 of 100. True when the field resolves
-/// and the virtual getter writes a 16-byte value to the supplied buffer.
+/// and the getter writes its 128-bit GUID.
 ///
 /// # Safety
 ///
@@ -6565,9 +6565,12 @@ pub unsafe fn try_get_flow_stage_data(data_key: u32, stage_key: u32, stage_data:
 pub unsafe fn try_get_game_config_16_byte_value(
   config_key: u32,
   field_key: u32,
-  destination: *mut ::core::ffi::c_void,
+  guid: &mut crate::types::Guid128,
 ) -> bool {
-  let mut __args = [u64::from(config_key), u64::from(field_key), destination as u64];
+  let mut __args = [u64::from(config_key), u64::from(field_key), {
+    guid.0 = [0; 2];
+    guid.0.as_mut_ptr() as u64
+  }];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB4FC8C80A0C07ECD, &mut __args, &mut __ret) };
