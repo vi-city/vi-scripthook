@@ -87,20 +87,27 @@ pub fn describe(name: Option<&str>, hash: Option<&str>) -> Result<String, String
     "returns: {}\n",
     native.ret.map_or_else(|| "nothing".to_owned(), value_words)
   ));
-  if native.params.iter().any(|parameter| {
-    matches!(
-      parameter.param,
-      Param::Reference {
-        access: Access::Out | Access::InOut,
-        ..
-      }
-    )
-  }) {
-    text.push_str(
+  let written = native
+    .params
+    .iter()
+    .filter(|parameter| {
+      matches!(
+        parameter.param,
+        Param::Reference {
+          access: Access::Out | Access::InOut,
+          ..
+        }
+      )
+    })
+    .count();
+  text.push_str(match (native.ret, written) {
+    (_, 0) => "",
+    (None, 1) => "\nIn a script the call gives what the command writes through its reference.\n",
+    _ => {
       "\nIn a script the call gives an array: the command's own result first, if it has one, then what each \
-       reference the command writes holds after the call.\n",
-    );
-  }
+       reference the command writes holds after the call.\n"
+    }
+  });
   text.push_str(&format!(
     "\nThe types of a script's values:\n{}",
     declare::types([native])

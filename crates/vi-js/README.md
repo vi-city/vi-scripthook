@@ -162,12 +162,14 @@ load time.
 
 ### Reference parameters
 
-A command that writes through references returns an array: its own result first, if it has one, then what each of
-those parameters holds after the call, in the order of the parameters.
+What a command writes through references comes back from the call. A command that has no result of its own and
+writes one value returns that value. Otherwise it returns an array: its own result first, if it has one, then what
+each of those parameters holds after the call, in the order of the parameters.
 
 ```js
 const [minimum, maximum] = natives.getModelDimensions(model);
 const [found, height] = natives.getWaterHeight({ x: 0, y: 0, z: 100 });
+time = natives.addDateTimeOffsetToEpochSeconds(time, 0, 0, 24, 0, 0, 0);
 ```
 
 What a script passes for a reference is its direction in the prototype:

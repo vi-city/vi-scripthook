@@ -66,6 +66,11 @@ fn a_description_says_how_references_are_passed_and_returned() {
   assert!(key.contains("  text: a string; may be null\n"), "{key}");
   assert!(!key.contains("gives an array"));
 
+  let hour = describe(Some("SET_HOUR_IN_EPOCH_SECONDS"), None).expect("the command is there");
+  assert!(hour.contains("hour: number): number\n"), "{hour}");
+  assert!(hour.contains("gives what the command writes through its reference"));
+  assert!(!hour.contains("gives an array"));
+
   let raw = describe(Some("APPLY_LINKED_ENTRIES_FOR_DESCRIPTOR"), None).expect("the command is there");
   assert!(
     raw.contains("natives.applyLinkedEntriesForDescriptor cannot be called from a script"),

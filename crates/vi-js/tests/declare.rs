@@ -61,10 +61,10 @@ fn what_a_command_writes_through_references_is_declared_as_an_array() {
     declared("GET_POSIX_TIME"),
     "getPosixTime(): [number, number, number, number, number, number]"
   );
-  // What the command reads first is passed, and may be left out for zero.
+  // What the command reads first is passed. The one value it gives is that value, not an array of it.
   assert_eq!(
     declared("SET_HOUR_IN_EPOCH_SECONDS"),
-    "setHourInEpochSeconds(epochSeconds: number | null, hour: number): [number]"
+    "setHourInEpochSeconds(epochSeconds: number | null, hour: number): number"
   );
 }
 

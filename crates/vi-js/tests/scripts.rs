@@ -151,7 +151,7 @@ fn strings_go_in_and_what_a_command_writes_through_references_comes_back() {
     natives.setClockTime(length, minimum.y, maximum.z, false);
     const [year, month, day, hour, minute, second] = natives.getPosixTime();
     natives.setClockTime(year - month, day + hour, minute + second, false);
-    const [seconds] = natives.setHourInEpochSeconds(100, 7);
+    const seconds = natives.setHourInEpochSeconds(100, 7);
     natives.setClockTime(seconds, 0, 0, false);
   "#;
   engine

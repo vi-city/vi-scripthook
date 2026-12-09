@@ -146,12 +146,12 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
     })
     .collect();
 
-  let result = native.ret.map(given_type);
-  let gives = if written.is_empty() {
-    result.unwrap_or_else(|| "void".to_owned())
-  } else {
-    let parts: Vec<String> = result.into_iter().chain(written).collect();
-    format!("[{}]", parts.join(", "))
+  // The result, then what the command writes through references: one value as it is, several as an array.
+  let mut given: Vec<String> = native.ret.map(given_type).into_iter().chain(written).collect();
+  let gives = match given.len() {
+    0 => "void".to_owned(),
+    1 => given.remove(0),
+    _ => format!("[{}]", given.join(", ")),
   };
   Some(format!("({}): {gives}", params.join(", ")))
 }

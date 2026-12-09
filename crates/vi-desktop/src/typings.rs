@@ -159,23 +159,27 @@ fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
 }
 
 fn return_note(native: &NativeInfo) -> Option<String> {
-  let written = native.params.iter().any(|parameter| {
-    matches!(
-      parameter.param,
+  let written: Vec<Value> = native
+    .params
+    .iter()
+    .filter_map(|parameter| match parameter.param {
       Param::Reference {
+        pointee,
         access: Access::Out | Access::InOut,
         ..
-      }
-    )
-  });
-  match (native.ret, written) {
-    (Some(kind), false) => Some(value_note(kind)),
-    (Some(kind), true) => Some(format!(
+      } => Some(pointee),
+      _ => None,
+    })
+    .collect();
+  match (native.ret, written.as_slice()) {
+    (Some(kind), []) => Some(value_note(kind)),
+    (Some(kind), _) => Some(format!(
       "{}, then what each reference holds after the call",
       value_note(kind)
     )),
-    (None, true) => Some("what each reference holds after the call".to_owned()),
-    (None, false) => None,
+    (None, []) => None,
+    (None, [only]) => Some(format!("{}: what the command wrote", value_note(*only))),
+    (None, _) => Some("what each reference holds after the call".to_owned()),
   }
 }
 

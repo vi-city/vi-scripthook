@@ -1,9 +1,10 @@
 //! `natives`: every wrapped command as a function, `natives.getEntityCoords(ped, true)`.
 //!
 //! A script passes a command's parameters in order, leaving out those the command only writes through a reference.
-//! A command that writes through references returns an array: its result, if it has one, then what each of them
-//! holds after the call. `null` is zero in the cell, for a parameter the prototypes say may be. A command that takes
-//! a raw pointer cannot be called from a script, unless the pointer may be zero.
+//! What a command writes through references comes back with its result: one value as it is, several as an array,
+//! the result first, if it has one, then what each reference holds after the call. `null` is zero in the cell, for
+//! a parameter the prototypes say may be. A command that takes a raw pointer cannot be called from a script, unless
+//! the pointer may be zero.
 //!
 //! `unsafe`: a call runs a handler of the game on cells built here.
 
@@ -203,17 +204,21 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: Vec<Value<'js>>)
   if laid.written.is_empty() {
     return Ok(result.unwrap_or(undefined));
   }
-  let returned = Array::new(ctx.clone())?;
   for written in &laid.written {
     // The handler wrote that many bytes: what is above them in the cell is not the value's.
     if written.bytes < 8 {
       laid.slots[written.at] &= (1 << (written.bytes * 8)) - 1;
     }
   }
-  let written = laid
+  let mut written = laid
     .written
     .iter()
     .map(|written| marshal::from_cells(ctx, written.kind, &laid.slots[written.at..]));
+  // The one value of a command that gives nothing else is that value, not an array of it.
+  if result.is_none() && laid.written.len() == 1 {
+    return written.next().unwrap_or(Ok(undefined));
+  }
+  let returned = Array::new(ctx.clone())?;
   for (index, value) in result.map(Ok).into_iter().chain(written).enumerate() {
     returned.set(index, value?)?;
   }
