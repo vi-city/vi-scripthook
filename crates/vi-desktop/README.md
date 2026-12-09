@@ -80,12 +80,13 @@ the Resources tab (`?resources=racing` with that script picked).
   (`typings`): every command on `natives` with its parameters, its name and hash, what it does, and how sure the
   name is. A command that takes a raw pointer is declared deprecated, with that as the reason.
 - **Resources** (the pulse on the `scripts` folder) opens a tab that says what each script costs the game: the
-  milliseconds its turn takes of a frame, on average and in its slowest frame, the commands it calls and the timers
-  it holds, over the last second, ten seconds or minute, and the memory its engine holds now. Above the table, what
-  all the scripts take together, drawn against the length of a frame, and the memory of all the engines. A script
-  picked in the table shows how much of its time goes in the game's commands, which of them cost the most, and its
-  memory against what an engine may hold, with how it grew over the stretch; one that holds four fifths of that is
-  marked. Code run on request shares one engine, so each of its rows shows that engine's memory. The game measures
+  milliseconds its turn takes of a frame, on average and in its slowest frame, and the commands it calls, over the
+  last second, ten seconds or minute, and the memory its engine holds now. Above the table, what all the scripts
+  take together, drawn against the length of a frame, their timers and the memory of all the engines. A script
+  picked in the table shows how much of its time goes in the game's commands, which of them cost the most, the
+  timers that keep it running, and its memory against what an engine may hold, with how it grew over the stretch;
+  one that holds four fifths of that is marked. Code run on request shares one engine, so each of its rows shows
+  that engine's memory. The game measures
   only while the tab is open and not paused, and the tree and the status bar show the costs meanwhile. A script the
   engine stopped for running 200 ms without waiting is marked, with buttons to reload it or turn it off. A snippet
   that still has a timer after its run has a row too, under its file's name and the run's number, with a button

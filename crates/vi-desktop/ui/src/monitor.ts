@@ -168,8 +168,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
       cell(time(row.slowest_ms), stopped ? "stopped" : slow ? "slow" : ""),
       h("span", { class: "cell share" }, track, h("span", {}, share(row.per_frame_ms, data.frame_ms))),
       cell(often(row.commands, data.frame_ms), "wide"),
-      cell(count(timersOf(row.timers))),
-      cell(bytes(row.memory), nearlyFull(row, data) ? "slow" : "", row.run !== null ? SHARED : ""),
+      cell(bytes(row.memory), nearlyFull(row, data) ? "narrow slow" : "narrow", row.run !== null ? SHARED : ""),
     );
     element.setAttribute("role", "button");
     return element;
@@ -187,8 +186,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
       column("SLOWEST", "number"),
       column("OF A FRAME", "share"),
       column("COMMANDS", "number wide"),
-      column("TIMERS", "number"),
-      column("MEMORY", "number"),
+      column("MEMORY", "number narrow"),
     );
     const costliest = data.scripts.reduce((most, row) => Math.max(most, row.per_frame_ms), 0);
     const top = Math.max(costliest * HISTORY_HEADROOM, 0.05);
@@ -214,15 +212,18 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
     const full = data.memory_limit > 0 ? Math.min(1, row.memory / data.memory_limit) : 0;
     const gauge = h("div", { class: nearlyFull(row, data) ? "gauge nearly-full" : "gauge" }, h("span", { class: "part" }));
     (gauge.firstChild as HTMLElement).style.width = `${Math.max(1, full * 100)}%`;
-    const fact = (label: string, value: string) =>
-      h("div", { class: "legend" }, h("span", { class: "label" }, label), h("span", { class: "value" }, value));
     // Below a kilobyte either way it is the engine's own coming and going.
     const grew =
       Math.abs(row.memory_grew) < 1024 ? "no change" : `${row.memory_grew > 0 ? "+" : "−"}${bytes(Math.abs(row.memory_grew))}`;
+    const growing = nearlyFull(row, data) && row.memory_grew >= 1024;
     return [
       gauge,
-      fact("Held now", `${bytes(row.memory)} · ${share(row.memory, data.memory_limit)} of ${bytes(data.memory_limit)}`),
-      fact(`Over the last ${seconds} s`, grew),
+      h(
+        "div",
+        { class: "held" },
+        h("span", {}, `${bytes(row.memory)} of ${bytes(data.memory_limit)}`),
+        h("span", { class: growing ? "change slow" : "change" }, `${grew} in ${seconds} s`),
+      ),
     ];
   }
 

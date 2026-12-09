@@ -234,6 +234,10 @@
   width: 96px;
 }
 
+.cell.number.narrow {
+  width: 56px;
+}
+
 .cell.share {
   gap: 9px;
   width: 104px;
@@ -435,6 +439,21 @@
 
 .gauge.nearly-full .part {
   background: var(--warn);
+}
+
+.held {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text);
+  font: 11.5px var(--font-mono);
+}
+
+.held .change {
+  color: var(--text-muted);
+}
+
+.held .change.slow {
+  color: var(--warn);
 }
 
 .legend .swatch {
