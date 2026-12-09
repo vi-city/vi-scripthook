@@ -42,6 +42,7 @@ pub enum Plain {
   SkyCameraSwitchParameters,
   EventStartData,
   WorldSample,
+  ItemInteractionStartParameters,
   Dwords {
     name: &'static str,
     count: u32,
@@ -60,6 +61,7 @@ impl Plain {
       Plain::ScopedPlacement | Plain::VolumeComponent30Data => 6,
       Plain::PedInteractionTask => 5,
       Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => 8,
+      Plain::ItemInteractionStartParameters => 9,
       Plain::KeyedRecordData | Plain::EventStartData => 7,
       Plain::UiQueueMessage | Plain::SharedState24 => 3,
       Plain::SpatialContextPositions | Plain::CameraStateRecord | Plain::WorldSample => 4,
@@ -90,13 +92,14 @@ pub enum InputRecord {
   VolumeLockRequest,
   MeleeTaskParameters,
   IkPointAtParameters,
+  TrackedLookupRecord,
 }
 
 impl InputRecord {
   fn bytes(self) -> u32 {
     match self {
       Self::InteractionActionSettings | Self::VehicleManagementEventData => 24,
-      Self::UiStateEventData => 32,
+      Self::UiStateEventData | Self::TrackedLookupRecord => 32,
       Self::LinkedEntriesDescriptor | Self::DescriptorQueueRequest => 40,
       Self::TaskSlotTarget => 48,
       Self::EntityOrPositionSpatialRequest => 49,
@@ -242,6 +245,8 @@ fn shape(layout: Layout) -> Shape {
     "volumeLockRequest" => Shape::InputRecord(InputRecord::VolumeLockRequest),
     "meleeTaskParameters" => Shape::InputRecord(InputRecord::MeleeTaskParameters),
     "ikPointAtParameters" => Shape::InputRecord(InputRecord::IkPointAtParameters),
+    "trackedLookupRecord" => Shape::InputRecord(InputRecord::TrackedLookupRecord),
+    "itemInteractionStartParameters" => Shape::Plain(Plain::ItemInteractionStartParameters),
     "shapeTestEntityList" => Shape::EntityList,
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
@@ -293,6 +298,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => Some(&[64]),
     Plain::KeyedRecordData | Plain::EventStartData => Some(&[52]),
     Plain::WorldSample => Some(&[28]),
+    Plain::ItemInteractionStartParameters => Some(&[67]),
     Plain::UiQueueMessage | Plain::SharedState24 => Some(&[24]),
     Plain::SpatialContextPositions | Plain::CameraStateRecord => Some(&[32]),
     Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Dwords { .. } | Plain::Opaque { .. } => None,

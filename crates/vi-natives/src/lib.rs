@@ -33,6 +33,7 @@ mod text;
 pub use buffer::ByteBufferLengthError;
 pub use descriptors::{
   DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, TaskSlotPositionMode, TaskSlotTarget,
+  TrackedLookupRecord,
 };
 pub use generated::{NATIVES, SUBTYPES, commands, types};
 pub use handles::Subtype;
@@ -47,7 +48,7 @@ pub use records::{
 };
 pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
 pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
-pub use task_requests::{IkPointAtParameters, MeleeTaskParameters};
+pub use task_requests::{IkPointAtParameters, ItemInteractionStartParameters, MeleeTaskParameters};
 pub use text::VmString;
 pub use vi_core::call::{Vector2, Vector3, Vector4};
 

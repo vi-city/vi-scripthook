@@ -170,9 +170,9 @@ pub unsafe fn can_queue_scoped_descriptor_request(descriptor: crate::types::Scop
 #[inline]
 pub unsafe fn can_start_item_interaction(
   ped: crate::types::Ped,
-  interaction_parameters: *mut ::core::ffi::c_void,
+  interaction_parameters: &mut crate::ItemInteractionStartParameters,
 ) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], interaction_parameters as u64];
+  let mut __args = [ped.0[0], ped.0[1], ::core::ptr::from_mut(interaction_parameters) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x09D93418D2E643B2, &mut __args, &mut __ret) };

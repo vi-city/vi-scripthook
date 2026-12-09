@@ -1,6 +1,7 @@
 use rquickjs::{Object, Value};
 use vi_natives::{
   DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, TaskSlotPositionMode, TaskSlotTarget,
+  TrackedLookupRecord,
   types::{Entity, Guid128, VolumeId},
 };
 
@@ -26,6 +27,13 @@ pub(super) fn linked(record: &Object<'_>) -> rquickjs::Result<LinkedEntriesDescr
   Ok(LinkedEntriesDescriptor {
     descriptor: identity(record)?,
     linked_key: word_field(record, "linkedKey")?,
+  })
+}
+
+pub(super) fn tracked_lookup(record: &Object<'_>) -> rquickjs::Result<TrackedLookupRecord> {
+  Ok(TrackedLookupRecord {
+    key: word_field(record, "key")?,
+    position: read_vector3(record.ctx(), "position", &record.get("position")?)?,
   })
 }
 

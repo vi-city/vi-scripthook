@@ -282,6 +282,18 @@ fn task_requests_declare_actor_target_and_ik_position() {
 }
 
 #[test]
+fn keyed_interaction_records_have_required_input_and_typed_writeback() {
+  assert_eq!(
+    declared("TRY_TRACK_KEYED_LOOKUP_RECORD"),
+    "tryTrackKeyedLookupRecord(lookupRecord: TrackedLookupRecord, selector: number | bigint): boolean"
+  );
+  assert_eq!(
+    declared("CAN_START_ITEM_INTERACTION"),
+    "canStartItemInteraction(ped: Ped | null, interactionParameters: ItemInteractionStartParameters): [boolean, ItemInteractionStartParameters]"
+  );
+}
+
+#[test]
 fn world_sample_is_a_typed_output() {
   let native = native("FIND_RANDOM_WORLD_SAMPLE_AT_COORD");
   assert_eq!(

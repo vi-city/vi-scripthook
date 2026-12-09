@@ -112,6 +112,7 @@ itemDatabaseItemValue	3	24
 itemDatabasePriceModifier	3	24
 itemDatabaseSlotInfo	2	12
 itemDatabaseUiData	3	24
+itemInteractionStartParameters	9	67
 itemPromptInfoRequest	11	84
 itemSet	1	4
 itemSetEntryId	1	4
@@ -340,6 +341,7 @@ taskSlotTarget	6	48
 taskSubmissionParameters	12	96
 textMessageRegistryRecordFields	2	16
 timestampedRegistryEntry	2	16
+trackedLookupRecord	4	32
 trackedPointId	1	-
 typeIndex	1	-
 uiFeedMessageId	1	4

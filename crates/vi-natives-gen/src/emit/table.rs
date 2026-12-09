@@ -26,6 +26,7 @@ fn value(plain: Plain) -> String {
     Plain::SkyCameraSwitchParameters => "V::SkyCameraSwitchParameters".to_owned(),
     Plain::EventStartData => "V::EventStartData".to_owned(),
     Plain::WorldSample => "V::WorldSample".to_owned(),
+    Plain::ItemInteractionStartParameters => "V::ItemInteractionStartParameters".to_owned(),
     Plain::Dwords { name, count } => format!("V::Dwords {{ name: \"{name}\", count: {count} }}"),
     Plain::Opaque { name, cells } => format!("V::Opaque {{ name: \"{name}\", cells: {cells} }}"),
   }

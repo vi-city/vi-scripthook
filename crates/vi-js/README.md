@@ -208,6 +208,10 @@ The Boolean returned by the two queued forms is the handler's completion value. 
 the Ped and an `IkPointAtParameters` object with `targetPosition` and an optional target expressed as an Entity
 or `null`.
 
+`tryTrackKeyedLookupRecord` takes a record with a key and a position.
+`canStartItemInteraction` returns `[canStart, parameters]`. Reuse the returned `cachedInteractionId` in the next
+check for the same interaction.
+
 The descriptor commands accept `descriptor: { guid, registryId }`. A nonzero `registryId` selects the registry
 entry by ID. Set it to zero to select by GUID. `tryQueueDescriptorRequest` uses the volume handle from
 `getVolumeIdByKey`, or `null` when the request supplies the alternative DWORD at byte offset 24.

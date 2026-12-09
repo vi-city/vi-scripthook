@@ -70,3 +70,55 @@ impl IkPointAtParameters {
     ])
   }
 }
+
+// Build 1.0.2.1, 0x1444F7E60 reads through +0x42 and updates only the cached ID at +0x04.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct ItemInteractionStartParameters([u64; 9]);
+
+impl ItemInteractionStartParameters {
+  pub fn new(interaction_key: u32, cached_interaction_id: u32, dword12: u32, dword52: u32, options: [u8; 5]) -> Self {
+    let [a, b, c, d, e] = options;
+    Self([
+      pair(interaction_key, cached_interaction_id),
+      pair(0, dword12),
+      0,
+      0,
+      0,
+      0,
+      pair(0, dword52),
+      u64::from(a) << 48 | u64::from(b) << 56,
+      u64::from(u32::from_le_bytes([c, d, e, 0])),
+    ])
+  }
+
+  pub fn from_cells(cells: [u64; 9]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 9] {
+    self.0
+  }
+
+  pub fn interaction_key(&self) -> u32 {
+    self.0[0] as u32
+  }
+
+  pub fn cached_interaction_id(&self) -> u32 {
+    (self.0[0] >> 32) as u32
+  }
+
+  pub fn dword12(&self) -> u32 {
+    (self.0[1] >> 32) as u32
+  }
+
+  pub fn dword52(&self) -> u32 {
+    (self.0[6] >> 32) as u32
+  }
+
+  pub fn options(&self) -> [u8; 5] {
+    let first = self.0[7].to_le_bytes();
+    let second = self.0[8].to_le_bytes();
+    [first[6], first[7], second[0], second[1], second[2]]
+  }
+}

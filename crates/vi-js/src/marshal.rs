@@ -169,6 +169,7 @@ pub fn push_cells<'js>(
     Kind::CameraStateRecord => packed_records::push_camera_state(ctx, name, value, cells),
     Kind::SkyCameraSwitchParameters => packed_records::push_sky_camera_switch(ctx, name, value, cells),
     Kind::EventStartData => packed_records::push_event_start(ctx, name, value, cells),
+    Kind::ItemInteractionStartParameters => task_requests::push_item_interaction(ctx, name, value, cells),
     Kind::ScopedPlacement
     | Kind::VolumeComponent30Data
     | Kind::PedInteractionTask
@@ -259,6 +260,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::CameraStateRecord => packed_records::camera_state_from_cells(ctx, cells)?,
     Kind::SkyCameraSwitchParameters => packed_records::sky_camera_switch_from_cells(ctx, cells)?,
     Kind::EventStartData => packed_records::event_start_from_cells(ctx, cells)?,
+    Kind::ItemInteractionStartParameters => task_requests::item_interaction_from_cells(ctx, cells)?,
     Kind::WorldSample => {
       let sample = WorldSample::from_cells(std::array::from_fn(|index| cells[index]));
       let record = Object::new(ctx.clone())?;

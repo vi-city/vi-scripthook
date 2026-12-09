@@ -11907,8 +11907,10 @@ pub unsafe fn try_submit_vehicle_request_and_clear_entry(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_track_keyed_lookup_record(lookup_record: *const ::core::ffi::c_void, selector: u32) -> bool {
-  let mut __args = [lookup_record as u64, u64::from(selector)];
+pub unsafe fn try_track_keyed_lookup_record(lookup_record: &crate::TrackedLookupRecord, selector: u32) -> bool {
+  let __p0 = lookup_record.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64, u64::from(selector)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3F78690E9BF05522, &mut __args, &mut __ret) };

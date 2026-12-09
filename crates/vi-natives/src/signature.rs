@@ -35,6 +35,7 @@ pub enum Value {
   SkyCameraSwitchParameters,
   EventStartData,
   WorldSample,
+  ItemInteractionStartParameters,
   /// A packed sequence of 32-bit fields in byte order.
   Dwords {
     name: &'static str,
@@ -55,6 +56,7 @@ impl Value {
       Value::ScopedPlacement | Value::VolumeComponent30Data => 6,
       Value::PedInteractionTask => 5,
       Value::InteractionTargetState | Value::SkyCameraSwitchParameters => 8,
+      Value::ItemInteractionStartParameters => 9,
       Value::KeyedRecordData | Value::EventStartData => 7,
       Value::UiQueueMessage | Value::SharedState24 => 3,
       Value::SpatialContextPositions | Value::CameraStateRecord | Value::WorldSample => 4,
@@ -113,6 +115,7 @@ pub enum InputRecord {
   VolumeLockRequest,
   MeleeTaskParameters,
   IkPointAtParameters,
+  TrackedLookupRecord,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

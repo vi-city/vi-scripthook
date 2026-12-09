@@ -15,6 +15,19 @@ pub struct LinkedEntriesDescriptor {
   pub linked_key: u32,
 }
 
+pub struct TrackedLookupRecord {
+  pub key: u32,
+  pub position: Vector3,
+}
+
+impl TrackedLookupRecord {
+  pub fn prepare(&self) -> PreparedInputRecord<'static> {
+    // Build 1.0.2.1, 0x143E94CD0 passes the vector at +0x10 to the aligned loads in 0x142B13E50.
+    let [xy, zw] = self.position.to_cells();
+    PreparedInputRecord::plain([u64::from(self.key), 0, xy, zw])
+  }
+}
+
 pub struct DescriptorQueueRequest {
   pub descriptor: DescriptorIdentity,
   pub mode: u32,

@@ -66,6 +66,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::SkyCameraSwitchParameters => "crate::SkyCameraSwitchParameters".to_owned(),
     Plain::EventStartData => "crate::EventStartData".to_owned(),
     Plain::WorldSample => "crate::WorldSample".to_owned(),
+    Plain::ItemInteractionStartParameters => "crate::ItemInteractionStartParameters".to_owned(),
     Plain::Opaque { name, .. } | Plain::Dwords { name, .. } => format!("crate::types::{}", names::type_name(name)),
   }
 }
@@ -90,7 +91,8 @@ fn param_type(passed: &Passed) -> String {
         | InputRecord::TaskSlotTarget
         | InputRecord::EntityOrPositionSpatialRequest
         | InputRecord::MeleeTaskParameters
-        | InputRecord::IkPointAtParameters => {
+        | InputRecord::IkPointAtParameters
+        | InputRecord::TrackedLookupRecord => {
           return format!("&crate::{record:?}");
         }
       };
@@ -132,6 +134,7 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::SkyCameraSwitchParameters
     | Plain::EventStartData
     | Plain::WorldSample
+    | Plain::ItemInteractionStartParameters
     | Plain::Dwords { .. } => Passing {
       before: vec![format!("let {local} = {name}.to_cells();")],
       cells: (0..plain.cells()).map(|cell| format!("{local}[{cell}]")).collect(),
@@ -276,6 +279,7 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::SkyCameraSwitchParameters
     | Plain::EventStartData
     | Plain::WorldSample
+    | Plain::ItemInteractionStartParameters
     | Plain::Dwords { .. } => {
       format!("{}::from_cells(__ret)", plain_type(plain))
     }

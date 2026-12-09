@@ -101,7 +101,11 @@ struct Laid<'js> {
 pub(crate) fn requires_reference_input(kind: Kind) -> bool {
   matches!(
     kind,
-    Kind::Dwords { .. } | Kind::CameraStateRecord | Kind::SkyCameraSwitchParameters | Kind::EventStartData
+    Kind::Dwords { .. }
+      | Kind::CameraStateRecord
+      | Kind::SkyCameraSwitchParameters
+      | Kind::EventStartData
+      | Kind::ItemInteractionStartParameters
   )
 }
 

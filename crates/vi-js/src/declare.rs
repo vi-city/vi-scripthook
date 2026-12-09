@@ -22,6 +22,10 @@ type KeyedRecordData = { position: Vector3; typeHash: number };
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
 type WorldSample = { position: Vector3; angleDegrees: number };
+type ItemInteractionStartParameters = {
+  interactionKey: number; cachedInteractionId: number; dword12: number; dword52: number;
+  options: readonly [byte62: number, byte63: number, byte64: number, byte65: number, byte66: number];
+};
 type SpatialContextPositions = { primary: Vector3; secondary: Vector3 };
 type InteractionActionSettings = {
   fields: readonly [dword0: number, dword4: number, dword8: number, dword12: number]; text: string | null;
@@ -208,6 +212,9 @@ fn append_descriptor_types(text: &mut String, records: &BTreeSet<InputRecord>) {
   if linked {
     text.push_str("type LinkedEntriesDescriptor = { descriptor: DescriptorIdentity; linkedKey: number };\n");
   }
+  if records.contains(&InputRecord::TrackedLookupRecord) {
+    text.push_str("type TrackedLookupRecord = { key: number; position: Vector3 };\n");
+  }
   if queued {
     text.push_str(
       "type DescriptorQueueRequest = {\n  descriptor: DescriptorIdentity; mode: number; dword24: number;\n  volume: VolumeId | null; dword32: number;\n  flags: readonly [flag36: boolean, flag37: boolean, flag38: boolean, flag39: boolean];\n};\n",
@@ -367,6 +374,7 @@ fn given_type(kind: Value) -> String {
     Value::SkyCameraSwitchParameters => "SkyCameraSwitchParameters".to_owned(),
     Value::EventStartData => "EventStartData".to_owned(),
     Value::WorldSample => "WorldSample".to_owned(),
+    Value::ItemInteractionStartParameters => "ItemInteractionStartParameters".to_owned(),
     Value::Dwords { name, .. } => type_name(name),
     Value::Opaque { name, cells: 2.. } => format!("{} | null", type_name(name)),
     Value::Opaque { name, .. } => type_name(name),
