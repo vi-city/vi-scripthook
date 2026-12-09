@@ -4,10 +4,12 @@ use std::mem::offset_of;
 
 use crate::{pe::ImageView, vm::verified_rva};
 
+mod identity;
 mod keyed;
 mod registry;
 mod ui_lists;
 
+pub use identity::{FieldIdentity, FieldUpdate, SCRIPT_BY_ID, UiFieldById, identity_supported};
 pub use keyed::{KEYED_FIND, KEYED_HANDLER, LIVESTREAM_LAYOUT, LivestreamField, keyed_supported};
 pub use registry::{BUCKET_BYTES, Registry, RegistryError, SharedProvider, provider_hash};
 pub use ui_lists::{

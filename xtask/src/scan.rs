@@ -114,6 +114,12 @@ fn report_animation_and_fields(image: &ImageView<'_>) {
     "unavailable"
   };
   println!("registered tooltip lists and UI notification queue {ui_notifications}");
+  let identity_notifications = if vi_core::script_field::identity_supported(image, image.headers().image_base) {
+    "verified"
+  } else {
+    "unavailable"
+  };
+  println!("field identity script and UI notifications {identity_notifications}");
 }
 
 struct Prototype {

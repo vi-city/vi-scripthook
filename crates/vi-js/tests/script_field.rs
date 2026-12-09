@@ -5,14 +5,50 @@ use std::{
 
 use vi_js::{Engine, declare};
 use vi_natives::script_field::{
-  ActivityField, LivestreamField, SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE, SUBMIT_SCRIPT_FIELD_REFERENCE,
+  ActivityField, FieldUpdate, LivestreamField, SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE, SUBMIT_SCRIPT_FIELD_REFERENCE,
   SUBMIT_UI_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE_MODE_2, SubmitError, TooltipCard, UiListMode,
-  set_livestream_submitter, set_submitter, set_tooltip_submitter,
+  set_field_id_submitter, set_livestream_submitter, set_submitter, set_tooltip_submitter,
 };
 
 static SUBMISSIONS: AtomicUsize = AtomicUsize::new(0);
 static LIST_SUBMISSIONS: AtomicUsize = AtomicUsize::new(0);
 static KEYED_SUBMISSIONS: AtomicUsize = AtomicUsize::new(0);
+static ID_SUBMISSIONS: AtomicUsize = AtomicUsize::new(0);
+
+#[test]
+fn all_field_commands_dispatch_subscriber_identities() {
+  set_field_id_submitter(|field, update| {
+    let bit = match (field.keys(), update) {
+      ([0x1234, 0x37AE_4D12], FieldUpdate::Value) => 1,
+      ([0x5678, 0x4567], FieldUpdate::Value) => 2,
+      ([0x9ABC, 0xAAAA], FieldUpdate::List(UiListMode::Added)) => 4,
+      ([0x9ABC, 0xD8AD_7F65], FieldUpdate::List(UiListMode::Removed)) => 8,
+      _ => panic!("unexpected subscriber identity {field:?} for {update:?}"),
+    };
+    assert_eq!(ID_SUBMISSIONS.fetch_or(bit, Ordering::Relaxed) & bit, 0);
+    Ok(())
+  })
+  .expect("install host");
+  let engine = Engine::new(Duration::from_millis(200)).expect("start JS");
+  let script = r"
+    natives.submitScriptFieldReference(0x1234, { fieldPath: [0x12345678] });
+    natives.submitKeyedScriptFieldReference(0x5678, { fieldHash: 0x4567 });
+    natives.submitUiFieldReference(0x9ABC, { fieldHash: 0xAAAA });
+    natives.submitUiFieldReferenceMode2(0x9ABC, { fieldPath: [0xA0B0C0D0, 0xFEDCBA98] });
+    const submit = natives.submitScriptFieldReference;
+    for (const field of [
+      {}, { fieldHash: 0 }, { fieldHash: 1, fieldPath: [1] },
+      { fieldPath: [] }, { fieldPath: [0] }, { fieldPath: [1.5] },
+      { fieldPath: new Array(48).fill(1) }, { fieldPath: new Uint32Array([1]) },
+    ]) {
+      try { submit(1, field); return false; } catch (_) {}
+    }
+    return true;
+  ";
+  let id = engine.eval(script, None, Instant::now()).expect("run JS");
+  assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
+  assert_eq!(ID_SUBMISSIONS.load(Ordering::Relaxed), 15);
+}
 
 #[test]
 fn keyed_notifications_require_the_live_livestream_provider_and_a_typed_field() {
@@ -35,7 +71,10 @@ fn keyed_notifications_require_the_live_livestream_provider_and_a_typed_field() 
     .expect("native");
   assert_eq!(
     declare::signature(native).as_deref(),
-    Some("(providerKey: number, field: 0 | 1 | \"state\"): void")
+    Some(concat!(
+      "(providerKey: number, field: 0 | 1 | \"state\" | { fieldHash: number; fieldPath?: never } | ",
+      "{ fieldPath: readonly [number, ...number[]]; fieldHash?: never }): void"
+    ))
   );
   let engine = Engine::new(Duration::from_millis(200)).expect("start JS");
   let script = r#"
@@ -74,7 +113,10 @@ fn script_field_submission_accepts_only_a_registered_provider_key_and_flag() {
     .expect("native");
   assert_eq!(
     declare::signature(native).as_deref(),
-    Some("(providerKey: number, flag: 0 | 1): void")
+    Some(concat!(
+      "(providerKey: number, field: 0 | 1 | { fieldHash: number; fieldPath?: never } | ",
+      "{ fieldPath: readonly [number, ...number[]]; fieldHash?: never }): void"
+    ))
   );
 
   let engine = Engine::new(Duration::from_millis(200)).expect("start JS");
@@ -117,7 +159,10 @@ fn tooltip_notifications_send_both_list_modes_and_card_variants() {
       .expect("native");
     assert_eq!(
       declare::signature(native).as_deref(),
-      Some("(providerKey: number, card: \"regular\" | \"sticky\"): void")
+      Some(concat!(
+        "(providerKey: number, field: \"regular\" | \"sticky\" | { fieldHash: number; fieldPath?: never } | ",
+        "{ fieldPath: readonly [number, ...number[]]; fieldHash?: never }): void"
+      ))
     );
   }
 

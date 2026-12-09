@@ -1,11 +1,16 @@
-use rquickjs::{Ctx, Exception, Value};
+use std::num::NonZeroU32;
+
+use rquickjs::{Ctx, Exception, Object, Value};
 use vi_natives::script_field::{
-  ActivityField, LivestreamField, SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE, SUBMIT_SCRIPT_FIELD_REFERENCE,
-  SUBMIT_UI_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE_MODE_2, TooltipCard, UiListMode, submit_activity_field,
-  submit_livestream_field, submit_tooltip_field,
+  ActivityField, FieldIdentity, FieldUpdate, LivestreamField, SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE,
+  SUBMIT_SCRIPT_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE_MODE_2, TooltipCard, UiListMode,
+  submit_activity_field, submit_by_id, submit_livestream_field, submit_tooltip_field,
 };
 
 use super::animation::unsigned32;
+
+const FIELD_ID: &str =
+  "{ fieldHash: number; fieldPath?: never } | { fieldPath: readonly [number, ...number[]]; fieldHash?: never }";
 
 pub(super) fn handles(hash: u64) -> bool {
   matches!(
@@ -18,15 +23,13 @@ pub(super) fn handles(hash: u64) -> bool {
 }
 
 pub(super) fn signature(hash: u64) -> Option<String> {
-  let signature = match hash {
-    SUBMIT_SCRIPT_FIELD_REFERENCE => "(providerKey: number, flag: 0 | 1): void",
-    SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE => "(providerKey: number, field: 0 | 1 | \"state\"): void",
-    SUBMIT_UI_FIELD_REFERENCE | SUBMIT_UI_FIELD_REFERENCE_MODE_2 => {
-      "(providerKey: number, card: \"regular\" | \"sticky\"): void"
-    }
+  let shortcut = match hash {
+    SUBMIT_SCRIPT_FIELD_REFERENCE => "0 | 1",
+    SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE => "0 | 1 | \"state\"",
+    SUBMIT_UI_FIELD_REFERENCE | SUBMIT_UI_FIELD_REFERENCE_MODE_2 => "\"regular\" | \"sticky\"",
     _ => return None,
   };
-  Some(signature.to_owned())
+  Some(format!("(providerKey: number, field: {shortcut} | {FIELD_ID}): void"))
 }
 
 pub(super) fn call<'js>(ctx: &Ctx<'js>, hash: u64, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
@@ -36,9 +39,20 @@ pub(super) fn call<'js>(ctx: &Ctx<'js>, hash: u64, args: &[Value<'js>]) -> rquic
       "Expected a registered provider key and a field selector",
     ));
   };
-  let key = unsigned32(key)
-    .filter(|&key| key != 0)
+  let provider = unsigned32(key)
+    .and_then(NonZeroU32::new)
     .ok_or_else(|| Exception::throw_type(ctx, "providerKey must be a nonzero hash32"))?;
+  if let Some(field) = field.as_object() {
+    let field = field_identity(ctx, provider, field)?;
+    let update = match hash {
+      SUBMIT_UI_FIELD_REFERENCE => FieldUpdate::List(UiListMode::Added),
+      SUBMIT_UI_FIELD_REFERENCE_MODE_2 => FieldUpdate::List(UiListMode::Removed),
+      _ => FieldUpdate::Value,
+    };
+    submit_by_id(field, update).map_err(|error| Exception::throw_message(ctx, &error.to_string()))?;
+    return Ok(Value::new_undefined(ctx.clone()));
+  }
+  let key = provider.get();
   let result = match hash {
     SUBMIT_SCRIPT_FIELD_REFERENCE => {
       let field = match unsigned32(field) {
@@ -55,6 +69,38 @@ pub(super) fn call<'js>(ctx: &Ctx<'js>, hash: u64, args: &[Value<'js>]) -> rquic
   };
   result.map_err(|error| Exception::throw_message(ctx, &error.to_string()))?;
   Ok(Value::new_undefined(ctx.clone()))
+}
+
+fn field_identity(ctx: &Ctx<'_>, provider: NonZeroU32, field: &Object<'_>) -> rquickjs::Result<FieldIdentity> {
+  let hash: Value<'_> = field.get("fieldHash")?;
+  let path: Value<'_> = field.get("fieldPath")?;
+  if path.is_undefined() {
+    let hash = unsigned32(&hash)
+      .and_then(NonZeroU32::new)
+      .ok_or_else(|| Exception::throw_type(ctx, "fieldHash must be a nonzero hash32"))?;
+    return Ok(FieldIdentity::new(provider, hash));
+  }
+  if !hash.is_undefined() {
+    return Err(Exception::throw_type(ctx, "Pass either fieldHash or fieldPath"));
+  }
+  let path = path
+    .as_array()
+    .ok_or_else(|| Exception::throw_type(ctx, "fieldPath must be an array of property hashes"))?;
+  let length = path.len();
+  if !(1..=FieldIdentity::MAX_PATH).contains(&length) {
+    return Err(Exception::throw_range(ctx, "fieldPath must have 1 to 47 elements"));
+  }
+  let mut segments = Vec::with_capacity(length);
+  for index in 0..length {
+    let segment = path.get::<Value<'_>>(index)?;
+    segments.push(
+      unsigned32(&segment)
+        .and_then(NonZeroU32::new)
+        .ok_or_else(|| Exception::throw_type(ctx, "fieldPath elements must be nonzero hash32 values"))?,
+    );
+  }
+  FieldIdentity::from_path(provider, &segments)
+    .ok_or_else(|| Exception::throw_range(ctx, "fieldPath hashes to an invalid field identity"))
 }
 
 fn livestream_field(ctx: &Ctx<'_>, value: &Value<'_>) -> rquickjs::Result<LivestreamField> {

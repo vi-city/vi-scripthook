@@ -1,4 +1,27 @@
-use vi_core::script_field::{BUCKET_BYTES, Registry, RegistryError, SharedProvider, provider_hash};
+use std::num::NonZeroU32;
+
+use vi_core::script_field::{BUCKET_BYTES, FieldIdentity, Registry, RegistryError, SharedProvider, provider_hash};
+
+#[test]
+fn property_paths_hash_in_order_using_the_last_component_as_the_seed() {
+  let nonzero = |value| NonZeroU32::new(value).expect("nonzero fixture");
+  let provider = nonzero(0xE136_B659);
+  let one = [nonzero(0x1234_5678)];
+  let nested = [nonzero(0xA0B0_C0D0), nonzero(0xFEDC_BA98)];
+  assert_eq!(
+    FieldIdentity::from_path(provider, &one).expect("field").keys(),
+    [0xE136_B659, 0x37AE_4D12]
+  );
+  assert_eq!(
+    FieldIdentity::from_path(provider, &nested).expect("field").keys(),
+    [0xE136_B659, 0xD8AD_7F65]
+  );
+  assert_eq!(FieldIdentity::from_path(provider, &[]), None);
+  assert_eq!(
+    FieldIdentity::from_path(provider, &[one[0]; FieldIdentity::MAX_PATH + 1]),
+    None
+  );
+}
 
 const BASE: usize = 0x1000;
 const KEY: u32 = 0xC364_B9D1;

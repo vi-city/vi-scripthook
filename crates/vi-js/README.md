@@ -495,6 +495,15 @@ unavailable or mismatched providers. The UI sink can merge or discard
 notifications. Rust callers use
 `vi_natives::script_field::submit_tooltip_field` with a `UiListMode` and `TooltipCard`.
 
+All four field-notification natives also accept a subscriber identity. Pass
+`{ fieldHash }` with the field hash from the UI subscription, or
+`{ fieldPath: [containerHash, propertyHash] }` with the path relative to the
+provider. A top-level property takes a one-element path. Use the same provider
+key as the subscription and call the list variants for list properties. The
+game resolves the identity on its UI thread and ignores fields with no active
+subscription. Rust callers use `FieldIdentity`, `FieldUpdate`, and
+`vi_natives::script_field::submit_by_id`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

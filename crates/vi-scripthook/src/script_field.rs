@@ -7,8 +7,8 @@ use std::{mem, sync::OnceLock};
 use vi_core::{
   pe::ImageView,
   script_field::{
-    self as abi, ActivityField, LivestreamField, ObjectLayout, Registry, ScriptNotification, SharedProvider,
-    TooltipCard, UiListMode, UiNotification,
+    self as abi, ActivityField, FieldIdentity, FieldUpdate, LivestreamField, ObjectLayout, Registry,
+    ScriptNotification, SharedProvider, TooltipCard, UiFieldById, UiListMode, UiNotification,
   },
 };
 use vi_natives::script_field::{self as api, SubmitError};
@@ -26,6 +26,13 @@ type FindKeyed = unsafe extern "win64" fn(usize, &mut [u32; 2], &u32, usize, u32
 type Publish = unsafe extern "win64" fn(usize, &[u32; 2], &u64);
 type Enqueue = unsafe extern "win64" fn(usize, &mut ScriptNotification);
 type DispatchUi = unsafe extern "win64" fn(usize, &mut UiNotification);
+type DispatchScriptId = unsafe extern "win64" fn(usize, &FieldIdentity);
+type DispatchUiId = unsafe extern "win64" fn(usize, &mut UiFieldById);
+
+struct IdentityDispatch {
+  script: DispatchScriptId,
+  ui: DispatchUiId,
+}
 
 struct Sink {
   base: usize,
@@ -39,6 +46,7 @@ struct Sink {
 }
 
 static SINK: OnceLock<Sink> = OnceLock::new();
+static BY_ID: OnceLock<IdentityDispatch> = OnceLock::new();
 
 pub(crate) fn register(base: usize, image: &ImageView<'_>, handlers: [Option<u32>; 5]) {
   let [script, provider, ui, ui_mode2, keyed] = handlers;
@@ -55,6 +63,26 @@ pub(crate) fn register(base: usize, image: &ImageView<'_>, handlers: [Option<u32
     return;
   }
   install_submitters(dispatch_ui.is_some(), find_keyed.is_some());
+  register_identity_dispatch(base, image);
+}
+
+fn register_identity_dispatch(base: usize, image: &ImageView<'_>) {
+  if !abi::identity_supported(image, base as u64) {
+    tracing::warn!("field notifications by identity are unavailable on this image");
+    return;
+  }
+  // SAFETY: both dispatchers were verified, including the queue readers and relevant vtable slots.
+  let dispatch = unsafe {
+    IdentityDispatch {
+      script: mem::transmute::<usize, DispatchScriptId>(base + abi::SCRIPT_BY_ID as usize),
+      ui: mem::transmute::<usize, DispatchUiId>(base + abi::UI_DISPATCH as usize),
+    }
+  };
+  if BY_ID.set(dispatch).is_ok()
+    && let Err(error) = api::set_field_id_submitter(submit_by_id)
+  {
+    tracing::warn!(%error, "field identity notification host registration rejected");
+  }
 }
 
 fn install_submitters(ui_available: bool, keyed_available: bool) {
@@ -294,4 +322,25 @@ fn submit_tooltip(provider_key: u32, mode: UiListMode, card: TooltipCard) -> Res
 fn submit_livestream(provider_key: u32, field: LivestreamField) -> Result<(), SubmitError> {
   let sink = SINK.get().ok_or(SubmitError::Unavailable)?;
   native_scope::with_native_roots(|| sink.submit_livestream(provider_key, field)).ok_or(SubmitError::Unavailable)?
+}
+
+fn submit_by_id(field: FieldIdentity, update: FieldUpdate) -> Result<(), SubmitError> {
+  let sink = SINK.get().ok_or(SubmitError::Unavailable)?;
+  let dispatch = BY_ID.get().ok_or(SubmitError::Unavailable)?;
+  native_scope::with_native_roots(|| {
+    let manager = sink.active_manager()?;
+    match update {
+      FieldUpdate::Value => {
+        // SAFETY: the engine resolves both hashes in its live subscriber registry and copies them if queued.
+        unsafe { (dispatch.script)(manager, &field) };
+      }
+      FieldUpdate::List(mode) => {
+        let mut packet = UiFieldById::new(sink.base, field, mode);
+        // SAFETY: this packet contains a mode and subscriber hashes. The engine resolves the current field.
+        unsafe { (dispatch.ui)(manager, &mut packet) };
+      }
+    }
+    Ok(())
+  })
+  .ok_or(SubmitError::Unavailable)?
 }
