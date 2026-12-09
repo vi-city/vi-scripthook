@@ -50,6 +50,8 @@ type CombatContextData = {
   entries80: number[]; entries88: number[]; entries104: number[];
 };
 type VariantRegistryArrays = { entries0: number[]; entries8: number[]; entries16: number[] };
+type OutfitItemCounters = { category8: number; category12: number; category16: number; category20: number };
+type OutfitCollectionCounts = OutfitItemCounters & { items: Array<{ entryId: number; word4: number }> };
 type ItemInteractionStartParameters = {
   interactionKey: number; cachedInteractionId: number; dword12: number; dword52: number;
   options: readonly [byte62: number, byte63: number, byte64: number, byte65: number, byte66: number];
@@ -380,6 +382,7 @@ fn managed_output_type(output: ManagedOutput) -> String {
     ManagedOutput::FactionTrace => "FactionTraceInfo | null",
     ManagedOutput::CombatContext => "CombatContextData | null",
     ManagedOutput::VariantRegistry => "VariantRegistryArrays | null",
+    ManagedOutput::OutfitCounts => "OutfitCollectionCounts",
   }
   .to_owned()
 }
@@ -406,7 +409,16 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
       Param::PackedHash32Array => taken.push((parameter.name, "readonly (number | bigint)[]".to_owned(), true)),
       Param::SpecialAbilitySlot | Param::ScopedRecordSlot => taken.push((parameter.name, "0 | 1".to_owned(), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
-      Param::ManagedOut(output) => written.push(managed_output_type(output)),
+      Param::Managed { output, access } => {
+        if access == Access::InOut {
+          taken.push((
+            parameter.name,
+            "OutfitItemCounters | null | undefined".to_owned(),
+            false,
+          ));
+        }
+        written.push(managed_output_type(output));
+      }
       Param::Pointer if parameter.nullable => taken.push((parameter.name, "null".to_owned(), false)),
       Param::Pointer => return None,
       kind if kind.managed_output().is_some() => written.push(managed_output_type(ManagedOutput::FactionTrace)),

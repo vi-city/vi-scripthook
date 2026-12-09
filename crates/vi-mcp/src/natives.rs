@@ -108,7 +108,7 @@ pub fn describe(name: Option<&str>, hash: Option<&str>) -> Result<String, String
       matches!(
         parameter.param,
         Param::ByteBufferOut { .. }
-          | Param::ManagedOut(_)
+          | Param::Managed { .. }
           | Param::Reference {
             access: Access::Out | Access::InOut,
             ..
@@ -220,7 +220,10 @@ fn param_words(param: Param) -> String {
     Param::Value(value) => value_words(value),
     Param::Text => "a string".to_owned(),
     Param::ByteBufferOut { .. } => "an output byte buffer sized by another argument".to_owned(),
-    Param::ManagedOut(_) => "copied managed record or null".to_owned(),
+    Param::Managed {
+      access: Access::InOut, ..
+    } => "outfit counters updated in the result".to_owned(),
+    Param::Managed { .. } => "copied managed record or null".to_owned(),
     Param::InputRecord(record) => format!("a {record:?} input record"),
     Param::ShapeTestEntityList => "an array of Entity handles to ignore".to_owned(),
     Param::EntityReference => "an Entity handle or null".to_owned(),

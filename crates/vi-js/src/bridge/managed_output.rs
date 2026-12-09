@@ -7,7 +7,7 @@ use std::{fmt, slice};
 use rquickjs::{Array, Ctx, Object, Value};
 use vi_natives::signature::{ManagedOutput, Value as Kind};
 
-use super::faction_trace::FactionTrace;
+use super::{faction_trace::FactionTrace, outfit_counts::OutfitCounts};
 use crate::marshal;
 
 #[repr(C, align(16))]
@@ -19,8 +19,13 @@ impl ManagedStorage {
     self.0.as_mut_ptr()
   }
 
+  pub(super) fn set_outfit_counters(&mut self, counters: [u32; 4]) {
+    self.0[..3].copy_from_slice(vi_natives::OutfitCollectionCounts::new(counters).cells());
+  }
+
   /// # Safety
-  /// The selected native successfully wrote this storage. Its pointers are still live in the host's scope.
+  /// The storage came from the selected native. Its pointers are still live in the host's scope. On a miss,
+  /// only the initialized outfit counting record can be copied.
   pub(super) unsafe fn copy_from_vm(&self, kind: ManagedOutput) -> Result<ManagedSnapshot, CopyError> {
     match kind {
       // SAFETY: the first cell of the successful faction trace output contains the rooted object.
@@ -31,6 +36,10 @@ impl ManagedStorage {
       ManagedOutput::VariantRegistry => {
         unsafe { DwordGroups::copy([self.0[0], self.0[1], self.0[2]]) }.map(ManagedSnapshot::VariantRegistry)
       }
+      // SAFETY: the call either published the rooted item list or left the zeroed cell and seed counters intact.
+      ManagedOutput::OutfitCounts => {
+        unsafe { OutfitCounts::copy_from_vm([self.0[0], self.0[1], self.0[2]]) }.map(ManagedSnapshot::OutfitCounts)
+      }
     }
   }
 }
@@ -39,6 +48,7 @@ pub(super) enum ManagedSnapshot {
   Faction(FactionTrace),
   Combat(CombatContext),
   VariantRegistry(DwordGroups),
+  OutfitCounts(OutfitCounts),
 }
 
 impl ManagedSnapshot {
@@ -46,6 +56,7 @@ impl ManagedSnapshot {
     match self {
       Self::Faction(result) => result.into_js(ctx),
       Self::Combat(result) => result.into_js(ctx),
+      Self::OutfitCounts(result) => result.into_js(ctx),
       Self::VariantRegistry(groups) => {
         let result = Object::new(ctx.clone())?;
         groups.write_fields(ctx, &result, ["entries0", "entries8", "entries16"])?;
@@ -66,7 +77,7 @@ impl fmt::Display for CopyError {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     f.write_str(match self {
       Self::MissingFactionTrace => "Faction trace native returned success without an object",
-      Self::InvalidArray => "Managed native returned an invalid DWORD array",
+      Self::InvalidArray => "Managed native returned an invalid array layout",
       Self::Allocation => "Could not allocate the managed native output copy",
     })
   }
@@ -133,9 +144,9 @@ impl DwordGroups {
     // SAFETY: the caller vouches for the three array references.
     unsafe {
       Ok(Self([
-        copy_words(first as *const u8)?,
-        copy_words(second as *const u8)?,
-        copy_words(third as *const u8)?,
+        copy_array(first as *const u8)?,
+        copy_array(second as *const u8)?,
+        copy_array(third as *const u8)?,
       ]))
     }
   }
@@ -160,22 +171,22 @@ pub(super) unsafe fn field<T: Copy>(object: *const u8, offset: usize) -> T {
 }
 
 /// # Safety
-/// A non-null pointer is a live VM array of pointer-free DWORDs from a successful native.
-pub(super) unsafe fn copy_words(array: *const u8) -> Result<Vec<u32>, CopyError> {
+/// A non-null pointer is a live VM array with initialized pointer-free elements whose ABI matches `T`.
+pub(super) unsafe fn copy_array<T: Copy>(array: *const u8) -> Result<Vec<T>, CopyError> {
   if array.is_null() {
     return Ok(Vec::new());
   }
   // SAFETY: 0x1451A4400 on build 1.0.2.1 initializes the count, capacity, stride and element flags.
   let (count, capacity, stride, flags): (u32, u32, u32, u8) =
     unsafe { (field(array, 8), field(array, 12), field(array, 16), field(array, 20)) };
-  if count > capacity || stride != 4 || flags & 1 != 0 {
+  if count > capacity || stride as usize != size_of::<T>() || flags & 1 != 0 {
     return Err(CopyError::InvalidArray);
   }
   let count = count as usize;
-  let mut words = Vec::new();
-  words.try_reserve_exact(count).map_err(|_| CopyError::Allocation)?;
-  // SAFETY: the aligned VM array holds count initialized 4-byte entries at +0x28.
-  let source = unsafe { slice::from_raw_parts(array.add(40).cast::<u32>(), count) };
-  words.extend_from_slice(source);
-  Ok(words)
+  let mut elements = Vec::new();
+  elements.try_reserve_exact(count).map_err(|_| CopyError::Allocation)?;
+  // SAFETY: the VM array holds count initialized elements of the promised layout at +0x28.
+  let source = unsafe { slice::from_raw_parts(array.add(40).cast::<T>(), count) };
+  elements.extend_from_slice(source);
+  Ok(elements)
 }

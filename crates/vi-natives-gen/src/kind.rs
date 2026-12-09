@@ -135,13 +135,21 @@ impl InputRecord {
 pub enum ManagedRecord {
   CombatContext,
   VariantRegistry,
+  OutfitCounts,
 }
 
 impl ManagedRecord {
   fn bytes(self) -> u32 {
     match self {
       Self::CombatContext => 128,
-      Self::VariantRegistry => 24,
+      Self::VariantRegistry | Self::OutfitCounts => 24,
+    }
+  }
+
+  pub fn access(self) -> Access {
+    match self {
+      Self::CombatContext | Self::VariantRegistry => Access::Out,
+      Self::OutfitCounts => Access::InOut,
     }
   }
 }
@@ -252,6 +260,7 @@ fn shape(layout: Layout) -> Shape {
     "cString" | "nativeDataPointer" => Shape::Address,
     "combatContextData" => Shape::ManagedOut(ManagedRecord::CombatContext),
     "variantRegistryArrays" => Shape::ManagedOut(ManagedRecord::VariantRegistry),
+    "outfitCollectionCounts" => Shape::ManagedOut(ManagedRecord::OutfitCounts),
     "bool" | "bool32" => Shape::Plain(Plain::Bool),
     "int8" => int(8, true),
     "int16" => int(16, true),
@@ -425,12 +434,16 @@ fn sized_output_buffer(parameter: &Parameter, parameters: &[Parameter], length: 
 }
 
 fn managed_output(record: ManagedRecord, parameter: &Parameter) -> Result<Param, KindError> {
-  if parameter.direction == Some(Direction::Out) && !parameter.nullable && parameter.byte_length_parameter.is_none() {
+  let (direction, problem) = match record.access() {
+    Access::InOut => (Direction::InOut, Problem::InOutOnly),
+    Access::In | Access::Out => (Direction::Out, Problem::OutputOnly),
+  };
+  if parameter.direction == Some(direction) && !parameter.nullable && parameter.byte_length_parameter.is_none() {
     Ok(Param::ManagedOut(record))
   } else {
     Err(KindError {
       ty: parameter.ty.clone(),
-      problem: Problem::OutputOnly,
+      problem,
     })
   }
 }

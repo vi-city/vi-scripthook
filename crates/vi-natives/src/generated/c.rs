@@ -7041,8 +7041,9 @@ pub unsafe fn count_nonmatching_scoped_entry_group_members(scope_key: u32, entry
   __ret[0] as i32
 }
 
-/// `COUNT_OUTFIT_COLLECTION_ITEM_TYPES` (`0x279EBA5C6B88DD2F`), name confidence 94 of 100. Returns true when the
-/// collection is available for counting. Updates the caller's counter record with the item's categories.
+/// `COUNT_OUTFIT_COLLECTION_ITEM_TYPES` (`0x279EBA5C6B88DD2F`), name confidence 94 of 100. Returns true when at least
+/// one item passes the filter. Writes the item list and adds its categories to the supplied counters. Flag bit 0
+/// bypasses the current outfit filter.
 ///
 /// # Safety
 ///
@@ -7050,10 +7051,10 @@ pub unsafe fn count_nonmatching_scoped_entry_group_members(scope_key: u32, entry
 #[inline]
 pub unsafe fn count_outfit_collection_item_types(
   outfit_collection: crate::types::OutfitCollectionId,
-  counts: *mut ::core::ffi::c_void,
+  counts: &mut crate::OutfitCollectionCounts,
   flags: u8,
 ) -> bool {
-  let mut __args = [outfit_collection.0[0], counts as u64, u64::from(flags)];
+  let mut __args = [outfit_collection.0[0], counts.prepare() as u64, u64::from(flags)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x279EBA5C6B88DD2F, &mut __args, &mut __ret) };

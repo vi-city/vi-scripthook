@@ -13,19 +13,19 @@ thread_local! {
 
 type FindType = unsafe extern "win64" fn(*const u8, u64) -> *const u8;
 
-struct DwordArrayTypes {
+struct ManagedArrayTypes {
   base: usize,
   find_type: FindType,
 }
 
-static DWORD_ARRAY_TYPES: OnceLock<DwordArrayTypes> = OnceLock::new();
+static MANAGED_ARRAY_TYPES: OnceLock<ManagedArrayTypes> = OnceLock::new();
 
 pub(crate) fn register(base: usize, image: &ImageView<'_>) {
   if !vm::supports_native_stack_roots(image) {
     tracing::warn!("managed native outputs are unavailable on this image");
     return;
   }
-  DwordArrayTypes::register(base, image);
+  ManagedArrayTypes::register(base, image);
   // SAFETY: the verified VM can scan the native stack. The callback runs only inside a dispatch tick with an
   // active GC read gate, and the native depth stays positive for the whole callback.
   if let Err(error) = unsafe { vi_natives::set_managed_output_scope(run) } {
@@ -140,20 +140,20 @@ unsafe fn current_script_supports(tls: *const u8, output: ManagedOutput) -> bool
   match output {
     ManagedOutput::FactionTrace => true,
     // SAFETY: this is the live thread of the active dispatch, with its VM read gate held.
-    ManagedOutput::CombatContext | ManagedOutput::VariantRegistry => DWORD_ARRAY_TYPES
+    ManagedOutput::CombatContext | ManagedOutput::VariantRegistry | ManagedOutput::OutfitCounts => MANAGED_ARRAY_TYPES
       .get()
       .is_some_and(|types| unsafe { types.available(thread, output) }),
   }
 }
 
-impl DwordArrayTypes {
+impl ManagedArrayTypes {
   fn register(base: usize, image: &ImageView<'_>) {
     let Some(rva) = vm::script_type_lookup(image) else {
       return;
     };
     // SAFETY: the verified image contains this routine, and it stays mapped throughout runtime.
     let find_type = unsafe { mem::transmute::<usize, FindType>(base + rva as usize) };
-    if DWORD_ARRAY_TYPES.set(Self { base, find_type }).is_err() {
+    if MANAGED_ARRAY_TYPES.set(Self { base, find_type }).is_err() {
       tracing::warn!("script type lookup is already registered");
     }
   }
@@ -161,7 +161,11 @@ impl DwordArrayTypes {
   /// # Safety
   /// The thread is the registered active script on this OS thread, with the VM read gate held.
   unsafe fn available(&self, thread: *const u8, output: ManagedOutput) -> bool {
-    const ELEMENT_HASH: u64 = 0xFB9E_D3D4_10ED_B0D9;
+    let (element_hash, element_bytes) = match output {
+      ManagedOutput::CombatContext | ManagedOutput::VariantRegistry => (0xFB9E_D3D4_10ED_B0D9, 4u16),
+      ManagedOutput::OutfitCounts => (0xACDB_F465_B568_F414, 8u16),
+      ManagedOutput::FactionTrace => return false,
+    };
     // SAFETY: build 1.0.2.1 script thread vtable 0x146308290 has the always-true predicate at +0x58.
     // 0x144F61E80 only supplies the thread ID for an eligible thread, and ignores state 7.
     let pool_thread = unsafe { thread.cast::<usize>().read() } == self.base + 0x0630_8290;
@@ -183,16 +187,16 @@ impl DwordArrayTypes {
         return false;
       }
       // SAFETY: the program, its imports, and the code and ABI of the read-only lookup have been verified.
-      unsafe { (self.find_type)(program, ELEMENT_HASH) }
+      unsafe { (self.find_type)(program, element_hash) }
     };
     if descriptor.is_null() {
       return false;
     }
     // SAFETY: a cached or resolved descriptor remains live with the active program.
     unsafe {
-      descriptor.add(0x10).cast::<u64>().read() == ELEMENT_HASH
-        && descriptor.add(0x70).cast::<u16>().read() == 4
-        && descriptor.add(8).cast::<u64>().read() == 0x21
+      descriptor.add(0x10).cast::<u64>().read() == element_hash
+        && descriptor.add(0x70).cast::<u16>().read() == element_bytes
+        && descriptor.add(8).cast::<u64>().read() == (u64::from(element_bytes) << 3 | 1)
     }
   }
 }

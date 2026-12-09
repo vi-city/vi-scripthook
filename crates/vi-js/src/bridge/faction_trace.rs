@@ -5,7 +5,7 @@
 use rquickjs::{Array, Ctx, Object, Value};
 use vi_natives::signature::Value as Kind;
 
-use super::managed_output::{CopyError, copy_words, field};
+use super::managed_output::{CopyError, copy_array, field};
 use crate::marshal;
 
 pub(super) struct FactionTrace {
@@ -39,7 +39,7 @@ impl FactionTrace {
         key: field(object, 8),
         related_entity: field(object, 12),
         trace_type: field(object, 28),
-        entry_ids: copy_words(field(object, 32))?,
+        entry_ids: copy_array(field(object, 32))?,
         position: field(object, 40),
         value56: field(object, 56),
         value60: field(object, 60),

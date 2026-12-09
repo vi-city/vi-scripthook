@@ -47,7 +47,10 @@ fn parameter(passed: &Passed) -> String {
     Param::SpecialAbilitySlot => "P::SpecialAbilitySlot".to_owned(),
     Param::ScopedRecordSlot => "P::ScopedRecordSlot".to_owned(),
     Param::ByteBufferOut { length_parameter } => format!("P::ByteBufferOut {{ length_parameter: {length_parameter} }}"),
-    Param::ManagedOut(record) => format!("P::ManagedOut(crate::signature::ManagedOutput::{record:?})"),
+    Param::ManagedOut(record) => format!(
+      "P::Managed {{ output: crate::signature::ManagedOutput::{record:?}, access: A::{:?} }}",
+      record.access()
+    ),
     Param::Pointer { .. } => "P::Pointer".to_owned(),
     Param::Reference { pointee, bytes, access } => format!(
       "P::Reference {{ pointee: {}, bytes: {bytes}, access: A::{access:?} }}",

@@ -157,13 +157,16 @@ fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
         Param::PackedHash32Array => "an array of 32-bit hashes".to_owned(),
         Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
         Param::ScopedRecordSlot => "scoped record slot 0 or 1".to_owned(),
+        Param::Managed {
+          access: Access::InOut, ..
+        } => "initial outfit counters, or null to start at zero".to_owned(),
         Param::Pointer if parameter.nullable => "a raw pointer: only `null` can be passed".to_owned(),
         Param::Reference {
           access: Access::Out, ..
         }
         | Param::Pointer
         | Param::ByteBufferOut { .. }
-        | Param::ManagedOut(_) => return None,
+        | Param::Managed { .. } => return None,
         Param::Reference {
           pointee,
           access: Access::In,
@@ -192,7 +195,10 @@ fn return_note(native: &NativeInfo) -> Option<String> {
         ..
       } => Some(value_note(pointee)),
       Param::ByteBufferOut { .. } => Some("a Uint8Array".to_owned()),
-      Param::ManagedOut(_) => Some("copied managed record or null".to_owned()),
+      Param::Managed {
+        access: Access::InOut, ..
+      } => Some("updated outfit counters and copied items".to_owned()),
+      Param::Managed { .. } => Some("copied managed record or null".to_owned()),
       _ => None,
     })
     .collect();

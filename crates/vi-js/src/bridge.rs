@@ -13,10 +13,12 @@
 
 mod faction_trace;
 mod managed_output;
+mod outfit_counts;
 
 use std::ffi::CString;
 
 use managed_output::{ManagedSnapshot, ManagedStorage};
+use outfit_counts::outfit_counters;
 use rquickjs::{Array, Ctx, Exception, Function, Object, TypedArray, Value, function::Rest, qjs};
 use smallvec::SmallVec;
 use tracing::error;
@@ -84,7 +86,10 @@ enum Passed {
     target: usize,
   },
   ByteBuffer(usize),
-  Managed(ManagedOutput),
+  Managed {
+    output: ManagedOutput,
+    counters: [u32; 4],
+  },
   Zero,
 }
 
@@ -130,7 +135,10 @@ fn takes(parameter: &Parameter) -> bool {
   !matches!(
     parameter.param,
     Param::ByteBufferOut { .. }
-      | Param::ManagedOut(_)
+      | Param::Managed {
+        access: Access::Out,
+        ..
+      }
       | Param::Reference {
         access: Access::Out,
         ..
@@ -332,8 +340,12 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
     let arg = if takes(parameter) { arguments.next() } else { None };
     let given = arg.filter(|arg| !arg.is_null() && !arg.is_undefined());
     if let Some(output) = parameter.param.managed_output() {
+      let counters = match output {
+        ManagedOutput::OutfitCounts => outfit_counters(ctx, name, given)?,
+        _ => [0; 4],
+      };
       laid.written.push(Written::Managed);
-      laid.passed.push(Passed::Managed(output));
+      laid.passed.push(Passed::Managed { output, counters });
       continue;
     }
     let passed = match (parameter.param, given) {
@@ -382,7 +394,7 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
           .push(text.ok_or_else(|| fail(format!("{name}: expected a string")))?);
         Passed::Text(laid.texts.len() - 1)
       }
-      (Param::Pointer | Param::Reference { .. } | Param::ManagedOut(_), _) => {
+      (Param::Pointer | Param::Reference { .. } | Param::Managed { .. }, _) => {
         return Err(fail(format!(
           "{}: {name} is a raw pointer, which a script cannot pass",
           native.name
@@ -443,13 +455,14 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
           .ok_or_else(|| Exception::throw_type(ctx, "Native output byte buffer is detached"))?;
         cells.push(bytes.as_ptr().cast::<u8>() as u64);
       }
-      Passed::Managed(kind) => {
-        if managed_kind.replace(kind).is_some() {
+      Passed::Managed { output, counters } => {
+        if managed_kind.replace(output).is_some() {
           return Err(Exception::throw_message(
             ctx,
             "Multiple managed outputs in one call are unsupported",
           ));
         }
+        managed_storage.set_outfit_counters(counters);
         cells.push(managed_storage.as_mut_ptr() as u64);
       }
       Passed::Zero => cells.push(0),
@@ -465,7 +478,7 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
   let snapshot = if let Some(kind) = managed_kind {
     vi_natives::with_managed_output(kind, || {
       invoke(&mut cells, &mut ret);
-      if ret.first() == Some(&0) {
+      if ret.first() == Some(&0) && kind != ManagedOutput::OutfitCounts {
         return Ok(None);
       }
       // SAFETY: the output stays on the native stack and the host keeps its references live during this copy.

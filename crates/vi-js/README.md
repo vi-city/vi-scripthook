@@ -257,6 +257,10 @@ script program.
 `natives.tryGetVariantRegistryRecord24(recordId)` uses the same VM element type and returns
 `[found, arrays]`. On success, `arrays` contains the three DWORD lists as `entries0`, `entries8` and `entries16`.
 
+`natives.countOutfitCollectionItemTypes(collection, counters, flags)` copies its item list and returns it with
+the updated counters as `[found, counts]`. Pass `null` for zero starting counters. A miss returns the starting
+counters and an empty item list. Each item contains its outfit registry entry ID and the second DWORD at offset 4.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

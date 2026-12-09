@@ -440,3 +440,32 @@ impl VariantRegistryArrays {
     self.0.as_mut_ptr()
   }
 }
+
+/// Build 1.0.2.1 worker 0x143EB2840 replaces the array cell and adds to the four counters.
+#[repr(transparent)]
+#[derive(Default)]
+pub struct OutfitCollectionCounts([u64; 3]);
+
+impl OutfitCollectionCounts {
+  pub fn new([a, b, c, d]: [u32; 4]) -> Self {
+    Self([0, pair(a, b), pair(c, d)])
+  }
+
+  pub fn counters(&self) -> [u32; 4] {
+    [
+      self.0[1] as u32,
+      (self.0[1] >> 32) as u32,
+      self.0[2] as u32,
+      (self.0[2] >> 32) as u32,
+    ]
+  }
+
+  pub fn cells(&self) -> &[u64; 3] {
+    &self.0
+  }
+
+  pub(crate) fn prepare(&mut self) -> *mut u64 {
+    self.0[0] = 0;
+    self.0.as_mut_ptr()
+  }
+}

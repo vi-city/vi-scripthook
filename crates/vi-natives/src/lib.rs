@@ -65,8 +65,9 @@ pub use invoker::{
 pub use physical_attachment::{AttachmentBone, AttachmentRotationOrder, PhysicalAttachmentParameters};
 pub use records::{
   CameraStateRecord, CombatContextData, EventStartData, InteractionTargetState, KeyCodeInfo, KeyedRecordData,
-  KeyedRecordState, PedInteractionTask, ScopedPlacement, SharedState24, SkyCameraSwitchParameters,
-  SpatialContextPositions, UiQueueMessage, VariantRegistryArrays, VolumeComponent30Data, WorldSample,
+  KeyedRecordState, OutfitCollectionCounts, PedInteractionTask, ScopedPlacement, SharedState24,
+  SkyCameraSwitchParameters, SpatialContextPositions, UiQueueMessage, VariantRegistryArrays, VolumeComponent30Data,
+  WorldSample,
 };
 pub use render_record::RenderRecordParameters;
 pub use scoped_options::{ScopedMarkerVariant, ScopedRecordOptions, ScopedRecordSlot, ScopedRecordTarget};
