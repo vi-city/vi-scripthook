@@ -305,7 +305,11 @@ fn world_sample_is_a_typed_output() {
 
 #[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
-  assert_eq!(declare::signature(native("SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE")), None);
+  let without_adapter = NativeInfo {
+    hash: 0,
+    ..*native("SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE")
+  };
+  assert_eq!(declare::signature(&without_adapter), None);
   assert_eq!(
     declared("TEXT_LABEL_TO_STRING"),
     "textLabelToString(label: null, reserved: bigint | number): bigint"
@@ -388,7 +392,10 @@ fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supporte
     animation_component::{APPLY_FLOAT_PAIRS, APPLY_VECTORS},
     animation_record::CREATE_ANIMATION_RECORD,
     scoped_event::{ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT, TRIGGER_NETWORK_SCRIPT_EVENT},
-    script_field::{SUBMIT_SCRIPT_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE_MODE_2},
+    script_field::{
+      SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE, SUBMIT_SCRIPT_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE,
+      SUBMIT_UI_FIELD_REFERENCE_MODE_2,
+    },
     script_table::{COPY_SCRIPT_TABLE_ENTRY, COPY_SCRIPT_TABLE_ENTRY_IF_AVAILABLE},
   };
   let mut names = HashSet::new();
@@ -413,6 +420,7 @@ fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supporte
         | ENQUEUE_TYPED_EVENT
         | TRIGGER_NETWORK_SCRIPT_EVENT
         | SUBMIT_SCRIPT_FIELD_REFERENCE
+        | SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE
         | SUBMIT_UI_FIELD_REFERENCE
         | SUBMIT_UI_FIELD_REFERENCE_MODE_2
         | COPY_SCRIPT_TABLE_ENTRY

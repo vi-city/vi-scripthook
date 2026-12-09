@@ -1,8 +1,9 @@
 use std::{fmt, sync::OnceLock};
 
-pub use vi_core::script_field::{ActivityField, TooltipCard, UiListMode};
+pub use vi_core::script_field::{ActivityField, LivestreamField, TooltipCard, UiListMode};
 
 pub const SUBMIT_SCRIPT_FIELD_REFERENCE: u64 = 0x635B_9DBE_C306_DF1D;
+pub const SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE: u64 = 0x329E_E9EE_5730_DA8C;
 pub const REGISTER_UI_DATA_PROVIDER: u64 = 0xA6F1_6282_0AC1_73A1;
 pub const SUBMIT_UI_FIELD_REFERENCE: u64 = 0xBDA2_D65C_B47B_15BE;
 pub const SUBMIT_UI_FIELD_REFERENCE_MODE_2: u64 = 0x3E9C_0A16_5D5D_2381;
@@ -35,9 +36,11 @@ impl fmt::Display for SubmitError {
 impl std::error::Error for SubmitError {}
 
 pub type SubmitActivityField = fn(u32, ActivityField) -> Result<(), SubmitError>;
+pub type SubmitLivestreamField = fn(u32, LivestreamField) -> Result<(), SubmitError>;
 pub type SubmitTooltipField = fn(u32, UiListMode, TooltipCard) -> Result<(), SubmitError>;
 
 static SUBMIT: OnceLock<SubmitActivityField> = OnceLock::new();
+static SUBMIT_LIVESTREAM: OnceLock<SubmitLivestreamField> = OnceLock::new();
 static SUBMIT_TOOLTIP: OnceLock<SubmitTooltipField> = OnceLock::new();
 
 pub fn set_submitter(submit: SubmitActivityField) -> Result<(), crate::InvokerAlreadySet> {
@@ -46,6 +49,14 @@ pub fn set_submitter(submit: SubmitActivityField) -> Result<(), crate::InvokerAl
 
 pub fn submit_activity_field(provider_key: u32, field: ActivityField) -> Result<(), SubmitError> {
   SUBMIT.get().ok_or(SubmitError::Unavailable)?(provider_key, field)
+}
+
+pub fn set_livestream_submitter(submit: SubmitLivestreamField) -> Result<(), crate::InvokerAlreadySet> {
+  SUBMIT_LIVESTREAM.set(submit).map_err(|_| crate::InvokerAlreadySet)
+}
+
+pub fn submit_livestream_field(provider_key: u32, field: LivestreamField) -> Result<(), SubmitError> {
+  SUBMIT_LIVESTREAM.get().ok_or(SubmitError::Unavailable)?(provider_key, field)
 }
 
 pub fn set_tooltip_submitter(submit: SubmitTooltipField) -> Result<(), crate::InvokerAlreadySet> {

@@ -7,8 +7,8 @@ use std::{mem, sync::OnceLock};
 use vi_core::{
   pe::ImageView,
   script_field::{
-    self as abi, ActivityField, ObjectLayout, Registry, ScriptNotification, SharedProvider, TooltipCard, UiListMode,
-    UiNotification,
+    self as abi, ActivityField, LivestreamField, ObjectLayout, Registry, ScriptNotification, SharedProvider,
+    TooltipCard, UiListMode, UiNotification,
   },
 };
 use vi_natives::script_field::{self as api, SubmitError};
@@ -22,6 +22,7 @@ use crate::{
 type Manager = unsafe extern "win64" fn() -> usize;
 type Thread = unsafe extern "win64" fn() -> u64;
 type Find = unsafe extern "win64" fn(usize, &mut [u32; 2], usize, &u32, u32);
+type FindKeyed = unsafe extern "win64" fn(usize, &mut [u32; 2], &u32, usize, u32);
 type Publish = unsafe extern "win64" fn(usize, &[u32; 2], &u64);
 type Enqueue = unsafe extern "win64" fn(usize, &mut ScriptNotification);
 type DispatchUi = unsafe extern "win64" fn(usize, &mut UiNotification);
@@ -31,6 +32,7 @@ struct Sink {
   manager: Manager,
   thread: Thread,
   find: Find,
+  find_keyed: Option<FindKeyed>,
   publish: Publish,
   enqueue: Enqueue,
   dispatch_ui: Option<DispatchUi>,
@@ -38,28 +40,32 @@ struct Sink {
 
 static SINK: OnceLock<Sink> = OnceLock::new();
 
-pub(crate) fn register(base: usize, image: &ImageView<'_>, handlers: [Option<u32>; 4]) {
-  let [script, provider, ui, ui_mode2] = handlers;
+pub(crate) fn register(base: usize, image: &ImageView<'_>, handlers: [Option<u32>; 5]) {
+  let [script, provider, ui, ui_mode2, keyed] = handlers;
   if [script, provider] != [Some(abi::HANDLER), Some(abi::PROVIDER_BINDER)] || !abi::supported(image) {
     tracing::warn!("registered script field notifications are unavailable on this image");
     return;
   }
   let dispatch_ui = checked_ui_dispatch(base, image, [ui, ui_mode2]);
+  let find_keyed = checked_keyed_lookup(base, image, keyed);
   // SAFETY: the executable body's instructions, registry layouts, and dispatch callsites were checked above.
-  let sink = unsafe { Sink::from_verified(base, dispatch_ui) };
+  let sink = unsafe { Sink::from_verified(base, dispatch_ui, find_keyed) };
   if SINK.set(sink).is_err() {
     tracing::warn!("script field notification sink is already registered");
     return;
   }
-  install_submitters(dispatch_ui.is_some());
+  install_submitters(dispatch_ui.is_some(), find_keyed.is_some());
 }
 
-fn install_submitters(ui_available: bool) {
+fn install_submitters(ui_available: bool, keyed_available: bool) {
   if let Err(error) = api::set_submitter(submit) {
     tracing::warn!(%error, "script field notification host registration rejected");
   }
   if ui_available && let Err(error) = api::set_tooltip_submitter(submit_tooltip) {
     tracing::warn!(%error, "UI field notification host registration rejected");
+  }
+  if keyed_available && let Err(error) = api::set_livestream_submitter(submit_livestream) {
+    tracing::warn!(%error, "keyed script field notification host registration rejected");
   }
 }
 
@@ -72,10 +78,19 @@ fn checked_ui_dispatch(base: usize, image: &ImageView<'_>, handlers: [Option<u32
   Some(unsafe { mem::transmute::<usize, DispatchUi>(base + abi::UI_DISPATCH as usize) })
 }
 
+fn checked_keyed_lookup(base: usize, image: &ImageView<'_>, handler: Option<u32>) -> Option<FindKeyed> {
+  if handler != Some(abi::KEYED_HANDLER) || !abi::keyed_supported(image) {
+    tracing::warn!("keyed script field notifications are unavailable on this image");
+    return None;
+  }
+  // SAFETY: the keyed worker and caller both match the fingerprint for this signature.
+  Some(unsafe { mem::transmute::<usize, FindKeyed>(base + abi::KEYED_FIND as usize) })
+}
+
 impl Sink {
   /// # Safety
   /// The image at `base` is live and matches the script notification fingerprints in `abi`.
-  unsafe fn from_verified(base: usize, dispatch_ui: Option<DispatchUi>) -> Self {
+  unsafe fn from_verified(base: usize, dispatch_ui: Option<DispatchUi>, find_keyed: Option<FindKeyed>) -> Self {
     let at = |rva| base + rva as usize;
     // SAFETY: the image and the calling conventions of all functions were verified by the caller.
     unsafe {
@@ -84,6 +99,7 @@ impl Sink {
         manager: mem::transmute::<usize, Manager>(at(abi::MANAGER)),
         thread: mem::transmute::<usize, Thread>(at(abi::THREAD)),
         find: mem::transmute::<usize, Find>(at(abi::FIND_REGISTERED_FIELD)),
+        find_keyed,
         publish: mem::transmute::<usize, Publish>(at(abi::PUBLISH_FIELD)),
         enqueue: mem::transmute::<usize, Enqueue>(at(abi::SCRIPT_QUEUE)),
         dispatch_ui,
@@ -134,17 +150,34 @@ impl Sink {
 
   fn submit(&self, provider_key: u32, field: ActivityField) -> Result<(), SubmitError> {
     let manager = self.active_manager()?;
-    // SAFETY: this is the original script native's thread check. It reads the current engine thread's TLS.
-    let current = unsafe { (self.thread)() };
     let owner = self.checked_owner(manager, provider_key, &abi::ACTIVITY_LAYOUT)?;
-    let address = offset(owner, 8 + field.payload_offset())?;
-    if !memory::is_readable(address, 1) {
+    self.notify(manager, owner, (field.payload_offset(), 1), None)
+  }
+
+  fn submit_livestream(&self, provider_key: u32, field: LivestreamField) -> Result<(), SubmitError> {
+    self.find_keyed.ok_or(SubmitError::Unavailable)?;
+    let manager = self.active_manager()?;
+    let owner = self.checked_owner(manager, provider_key, &abi::LIVESTREAM_LAYOUT)?;
+    self.notify(manager, owner, field.payload_span(), Some(provider_key))
+  }
+
+  fn notify(
+    &self,
+    manager: usize,
+    owner: usize,
+    (payload_offset, width): (usize, usize),
+    key: Option<u32>,
+  ) -> Result<(), SubmitError> {
+    let address = offset(owner, 8 + payload_offset)?;
+    if !memory::is_readable(address, width) {
       return Err(SubmitError::MissingProvider);
     }
+    // SAFETY: this is the original script native's thread check. It reads the current engine thread's TLS.
+    let current = unsafe { (self.thread)() };
     if read(offset(manager, abi::MANAGER_THREAD_OFFSET)?).map(u64::from_le_bytes) == Some(current) {
-      self.notify_current(manager, address)
+      self.notify_current(manager, address, key)
     } else {
-      self.notify_queued(manager, owner, field)
+      self.notify_queued(manager, owner, payload_offset, key)
     }
   }
 
@@ -167,11 +200,16 @@ impl Sink {
     Ok(())
   }
 
-  fn notify_current(&self, manager: usize, field: usize) -> Result<(), SubmitError> {
+  fn notify_current(&self, manager: usize, field: usize, key: Option<u32>) -> Result<(), SubmitError> {
     let mut subscription = [0; 2];
-    // SAFETY: the live owner and field range are verified under native roots. This is the same read-only lookup
-    // as 0x141B1A5A0, including its default key and mode.
-    unsafe { (self.find)(manager, &mut subscription, field, &abi::DEFAULT_KEY, abi::SCRIPT_MODE) };
+    if let Some(key) = key {
+      let find = self.find_keyed.ok_or(SubmitError::Unavailable)?;
+      // SAFETY: the field lies in the verified live provider and this is the sink thread, as in 0x1456B6C20.
+      unsafe { find(manager, &mut subscription, &key, field, abi::SCRIPT_MODE) };
+    } else {
+      // SAFETY: the live owner and field range are verified under native roots, as in 0x141B1A5A0.
+      unsafe { (self.find)(manager, &mut subscription, field, &abi::DEFAULT_KEY, abi::SCRIPT_MODE) };
+    }
     if subscription.contains(&0) {
       return Err(SubmitError::MissingSubscription);
     }
@@ -181,9 +219,15 @@ impl Sink {
     Ok(())
   }
 
-  fn notify_queued(&self, manager: usize, owner: usize, field: ActivityField) -> Result<(), SubmitError> {
+  fn notify_queued(
+    &self,
+    manager: usize,
+    owner: usize,
+    payload_offset: usize,
+    key: Option<u32>,
+  ) -> Result<(), SubmitError> {
     let held = Held::queued_field(owner).ok_or(SubmitError::HandlesExhausted)?;
-    let mut packet = ScriptNotification::new(self.base + abi::SCRIPT_RECORD_VTABLE as usize, held.token(), field);
+    let mut packet = ScriptNotification::new(self.base, held.token(), key, payload_offset);
     // SAFETY: this is the managed variant of the original queue entry, with a checked kind-0 handle to the
     // registered owner and an offset within its payload. The queue takes the handle only if it moves the entry.
     unsafe { (self.enqueue)(offset(manager, abi::SCRIPT_QUEUE_OFFSET)?, &mut packet) };
@@ -245,4 +289,9 @@ fn submit(provider_key: u32, field: ActivityField) -> Result<(), SubmitError> {
 fn submit_tooltip(provider_key: u32, mode: UiListMode, card: TooltipCard) -> Result<(), SubmitError> {
   let sink = SINK.get().ok_or(SubmitError::Unavailable)?;
   native_scope::with_native_roots(|| sink.submit_tooltip(provider_key, mode, card)).ok_or(SubmitError::Unavailable)?
+}
+
+fn submit_livestream(provider_key: u32, field: LivestreamField) -> Result<(), SubmitError> {
+  let sink = SINK.get().ok_or(SubmitError::Unavailable)?;
+  native_scope::with_native_roots(|| sink.submit_livestream(provider_key, field)).ok_or(SubmitError::Unavailable)?
 }

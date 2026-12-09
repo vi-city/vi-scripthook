@@ -480,6 +480,12 @@ provider in both the registration and subscription tables. This overload submits
 a field update for the value already present. Rust callers use
 `vi_natives::script_field::submit_activity_field`.
 
+`natives.submitKeyedScriptFieldReference(providerKey, field)` notifies a
+registered `UiSocialMediaLivestreamScriptedApp` subscriber about one of its two
+Boolean fields (`0` or `1`) or its 32-bit `"state"` field. ClubVideo uses the
+provider key `0x87BA8D29`. Rust callers use
+`vi_natives::script_field::submit_livestream_field`.
+
 `natives.submitUiFieldReference(providerKey, card)` and
 `natives.submitUiFieldReferenceMode2(providerKey, card)` send the list-add and
 list-remove notifications for a live `UiTooltipCardDataProvider`. GameModes

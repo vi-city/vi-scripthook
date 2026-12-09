@@ -4,9 +4,11 @@ use std::mem::offset_of;
 
 use crate::{pe::ImageView, vm::verified_rva};
 
+mod keyed;
 mod registry;
 mod ui_lists;
 
+pub use keyed::{KEYED_FIND, KEYED_HANDLER, LIVESTREAM_LAYOUT, LivestreamField, keyed_supported};
 pub use registry::{BUCKET_BYTES, Registry, RegistryError, SharedProvider, provider_hash};
 pub use ui_lists::{
   LIST_LAYOUT, TOOLTIP_LAYOUT, TooltipCard, UI_DISPATCH, UI_HANDLERS, UiListMode, UiNotification, ui_supported,
@@ -28,7 +30,8 @@ pub const PROVIDER_HANDLE_OFFSET: usize = 1216;
 pub const MANAGER_THREAD_OFFSET: usize = 8;
 pub const MANAGER_ACTIVE_OFFSET: usize = 535_312;
 pub const SCRIPT_QUEUE_OFFSET: usize = 6728;
-pub const SCRIPT_RECORD_VTABLE: u32 = 0x061A_F590;
+const SCRIPT_RECORD_VTABLE: u32 = 0x061A_F590;
+const KEYED_RECORD_VTABLE: u32 = 0x061A_F630;
 pub const DEFAULT_KEY: u32 = 0x3E97_B7D7;
 pub const SCRIPT_MODE: u32 = 2;
 
@@ -74,14 +77,14 @@ pub struct ScriptNotification {
 }
 
 impl ScriptNotification {
-  pub fn new(vtable: usize, handle: u32, field: ActivityField) -> Self {
+  pub fn new(base: usize, handle: u32, key: Option<u32>, payload_offset: usize) -> Self {
     Self {
-      vtable,
+      vtable: base + key.map_or(SCRIPT_RECORD_VTABLE, |_| KEYED_RECORD_VTABLE) as usize,
       handle,
       _padding: 0,
-      key: DEFAULT_KEY,
+      key: key.unwrap_or(DEFAULT_KEY),
       mode: SCRIPT_MODE,
-      payload_offset: field.payload_offset() as u64,
+      payload_offset: payload_offset as u64,
     }
   }
 }

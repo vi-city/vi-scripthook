@@ -24663,8 +24663,8 @@ pub unsafe fn submit_keyed_record_payload(entry_key: u32, payload: crate::types:
   __ret[0] != 0
 }
 
-/// `SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE` (`0x329EE9EE5730DA8C`), name confidence 99 of 100. Submits the keyed script
-/// field reference to the active field update context.
+/// `SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE` (`0x329EE9EE5730DA8C`), name confidence 99 of 100. Submits a field
+/// notification to the subscriber identified by the provider key.
 ///
 /// # Safety
 ///

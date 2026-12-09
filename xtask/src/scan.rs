@@ -102,6 +102,12 @@ fn report_animation_and_fields(image: &ImageView<'_>) {
     "unavailable"
   };
   println!("registered activity fields and notification queue {field_notifications}");
+  let keyed_notifications = if vi_core::script_field::keyed_supported(image) {
+    "verified"
+  } else {
+    "unavailable"
+  };
+  println!("registered livestream fields and keyed notification queue {keyed_notifications}");
   let ui_notifications = if vi_core::script_field::ui_supported(image) {
     "verified"
   } else {

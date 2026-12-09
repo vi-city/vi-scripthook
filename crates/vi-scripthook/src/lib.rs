@@ -197,6 +197,7 @@ fn register_native_bridges(game: &GameImage, natives: &HashMap<u64, u32>) {
       vi_natives::script_field::REGISTER_UI_DATA_PROVIDER,
       vi_natives::script_field::SUBMIT_UI_FIELD_REFERENCE,
       vi_natives::script_field::SUBMIT_UI_FIELD_REFERENCE_MODE_2,
+      vi_natives::script_field::SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE,
     ]
     .map(|hash| natives.get(&hash).copied()),
   );
