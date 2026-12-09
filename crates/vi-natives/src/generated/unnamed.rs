@@ -95,8 +95,8 @@ pub unsafe fn _0x128b4af1e366de4d() -> bool {
   __ret[0] != 0
 }
 
-/// `0x12B59CE98E74147F`, known only by its hash. No return value. This no-op wrapper ignores the descriptor address in
-/// ordinary execution.
+/// `0x12B59CE98E74147F`, known only by its hash. This native has no gameplay effect in this build and accepts a null
+/// descriptor.
 ///
 /// # Safety
 ///
