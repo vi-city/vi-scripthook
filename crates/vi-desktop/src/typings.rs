@@ -220,6 +220,7 @@ fn value_note(kind: Value) -> String {
     Value::KeyedRecordData => "a keyed record { position, typeHash }".to_owned(),
     Value::SharedState24 => "three signed 32-bit fields { dword0, dword4, dword8 }".to_owned(),
     Value::SpatialContextPositions => "two Vector3 values { primary, secondary }".to_owned(),
+    Value::Dwords { name, count } => format!("a `{name}` tuple of {count} 32-bit fields in byte order"),
     Value::UiQueueMessage => "a UI queue message { eventHash, detail }".to_owned(),
     Value::Opaque { name, .. } => format!("a `{name}`, as a command gave it"),
   }

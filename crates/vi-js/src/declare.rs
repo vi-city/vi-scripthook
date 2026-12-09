@@ -57,6 +57,7 @@ fn extended(ty: &str) -> Option<&'static str> {
 /// for the type it extends: a `Ped` is passed where an `Entity` is taken, a `Vehicle` is not passed for a `Ped`.
 pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   let mut carried = BTreeMap::new();
+  let mut dwords = BTreeMap::new();
   let mut has_ped_interaction_task = false;
   let mut has_interaction_target_state = false;
   let mut note_opaque = |name, cells| {
@@ -69,6 +70,9 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   };
   let mut note = |value| match value {
     Value::Opaque { name, cells } => note_opaque(name, cells),
+    Value::Dwords { name, count } => {
+      dwords.insert(name, count);
+    }
     Value::PedInteractionTask => {
       has_ped_interaction_task = true;
       note_opaque("entity", 2);
@@ -90,6 +94,14 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
     }
   }
   let mut text = String::from(BUILTIN_TYPES);
+  for (name, count) in dwords {
+    let fields: Vec<String> = (0..count).map(|index| format!("dword{}: number", index * 4)).collect();
+    text.push_str(&format!(
+      "type {} = readonly [{}];\n",
+      type_name(name),
+      fields.join(", ")
+    ));
+  }
   if has_ped_interaction_task {
     text.push_str("type PedInteractionTask = { entity: Entity | null; guid: Guid128 | null; stateValue: number };\n");
   }
@@ -172,12 +184,13 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
       Param::Reference { pointee, access, .. } => {
         if access != Access::Out {
           let ty = taken_type(pointee);
-          let ty = if ty.ends_with("| null") {
+          let required = matches!(pointee, Value::Dwords { .. }) && (access == Access::InOut || !parameter.nullable);
+          let ty = if required || ty.ends_with("| null") {
             ty
           } else {
             format!("{ty} | null")
           };
-          taken.push((parameter.name, ty, false));
+          taken.push((parameter.name, ty, required));
         }
         if access != Access::In {
           written.push(given_type(pointee));
@@ -229,6 +242,7 @@ fn given_type(kind: Value) -> String {
     Value::UiQueueMessage => "UiQueueMessage".to_owned(),
     Value::SharedState24 => "SharedState24".to_owned(),
     Value::SpatialContextPositions => "SpatialContextPositions".to_owned(),
+    Value::Dwords { name, .. } => type_name(name),
     Value::Opaque { name, cells: 2.. } => format!("{} | null", type_name(name)),
     Value::Opaque { name, .. } => type_name(name),
   }

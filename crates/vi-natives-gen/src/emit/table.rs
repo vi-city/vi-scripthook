@@ -22,6 +22,7 @@ fn value(plain: Plain) -> String {
     Plain::UiQueueMessage => "V::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "V::SharedState24".to_owned(),
     Plain::SpatialContextPositions => "V::SpatialContextPositions".to_owned(),
+    Plain::Dwords { name, count } => format!("V::Dwords {{ name: \"{name}\", count: {count} }}"),
     Plain::Opaque { name, cells } => format!("V::Opaque {{ name: \"{name}\", cells: {cells} }}"),
   }
 }

@@ -156,6 +156,7 @@ start and say which.
 | `keyedRecordData`                       | an output object `{ position, typeHash }` with a Vector3 and a 32-bit hash |
 | `sharedState24`                        | an output object `{ dword0, dword4, dword8 }` with signed 32-bit fields named by byte offset |
 | `spatialContextPositions`              | an object `{ primary, secondary }` with two Vector3 values |
+| packed DWORD records                  | a fixed-length tuple of 32-bit integers in byte order |
 | `uiQueueMessage`                        | an output object `{ eventHash, detail }` with a 32-bit hash and a message-specific integer |
 | Output byte buffer sized by an argument    | a `Uint8Array` whose length is the supplied capacity |
 | `vmString`                                  | string                                                               |

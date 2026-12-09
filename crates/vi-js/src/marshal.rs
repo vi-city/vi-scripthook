@@ -19,7 +19,7 @@
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
 
-use rquickjs::{BigInt, Ctx, Exception, Object, Value};
+use rquickjs::{Array, BigInt, Ctx, Exception, Object, Value};
 use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};
 use vi_natives::{
@@ -156,6 +156,7 @@ pub fn push_cells<'js>(
       cells.extend(positions.to_cells());
       Ok(())
     }
+    Kind::Dwords { count, .. } => push_dwords(ctx, name, value, usize::from(count), cells),
     Kind::ScopedPlacement
     | Kind::VolumeComponent30Data
     | Kind::PedInteractionTask
@@ -241,6 +242,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::UiQueueMessage => ui_queue_message_from_cells(ctx, cells)?,
     Kind::SharedState24 => shared_state_from_cells(ctx, cells)?,
     Kind::SpatialContextPositions => spatial_positions_from_cells(ctx, cells)?,
+    Kind::Dwords { count, .. } => dwords_from_cells(ctx, usize::from(count), cells)?,
     Kind::Opaque { cells: count, .. } => opaque_from_cells(ctx, &cells[..usize::from(count)])?,
   })
 }
@@ -299,6 +301,31 @@ fn spatial_positions_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs:
 fn read_vector3(ctx: &Ctx<'_>, name: &str, value: &Value<'_>) -> rquickjs::Result<Vector3> {
   let [x, y, z] = lanes(value, ["x", "y", "z"]).ok_or_else(|| wrong(ctx, name, "an object { x, y, z }"))?;
   Ok(Vector3::new(x, y, z))
+}
+
+fn push_dwords(ctx: &Ctx<'_>, name: &str, value: &Value<'_>, count: usize, cells: &mut Cells) -> rquickjs::Result<()> {
+  let expected = || wrong(ctx, name, &format!("an array of {count} 32-bit integers"));
+  let array = value
+    .as_array()
+    .filter(|array| array.len() == count)
+    .ok_or_else(expected)?;
+  let start = cells.len();
+  cells.resize(start + count.div_ceil(2), 0);
+  for index in 0..count {
+    let word = number(&array.get(index)?)
+      .filter(|word| word.fract() == 0.0 && (f64::from(i32::MIN)..=f64::from(u32::MAX)).contains(word))
+      .ok_or_else(expected)? as i64 as u32;
+    cells[start + index / 2] |= u64::from(word) << (32 * (index % 2));
+  }
+  Ok(())
+}
+
+fn dwords_from_cells<'js>(ctx: &Ctx<'js>, count: usize, cells: &[u64]) -> rquickjs::Result<Value<'js>> {
+  let array = Array::new(ctx.clone())?;
+  for index in 0..count {
+    array.set(index, (cells[index / 2] >> (32 * (index % 2))) as u32)?;
+  }
+  Ok(array.into_value())
 }
 
 fn vector3_object<'js>(ctx: &Ctx<'js>, Vector3 { x, y, z, .. }: Vector3) -> rquickjs::Result<Value<'js>> {

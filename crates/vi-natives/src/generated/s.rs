@@ -24347,8 +24347,8 @@ pub unsafe fn stop_scripted_sound(sound_id: crate::types::ScriptSoundId, stop_op
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_camera_action_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_camera_action_event(event_data: &crate::types::CameraActionEventData) {
+  let mut __args = [::core::ptr::from_ref(event_data) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB69F133EADFB8D13, &mut __args, &mut []) };
 }
@@ -24675,8 +24675,8 @@ pub unsafe fn submit_local_ped_scoped_position_request() {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_location_action_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_location_action_event(event_data: &crate::types::LocationActionEventData) {
+  let mut __args = [::core::ptr::from_ref(event_data) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBCCFDDF43BD542E9, &mut __args, &mut []) };
 }
@@ -24718,8 +24718,8 @@ pub unsafe fn submit_managed_inventory_operation(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_microgame_over_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_microgame_over_event(event_data: &crate::types::MicrogameOverEventData) {
+  let mut __args = [::core::ptr::from_ref(event_data) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBA43A917EB3B7F52, &mut __args, &mut []) };
 }
@@ -24754,8 +24754,8 @@ pub unsafe fn submit_move_over_event_for_key_pair(first_key: u32, second_key: u3
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_packed_four_entry_request(request_data: *const ::core::ffi::c_void) {
-  let mut __args = [request_data as u64];
+pub unsafe fn submit_packed_four_entry_request(request_data: &crate::types::PackedFourEntryRequestData) {
+  let mut __args = [::core::ptr::from_ref(request_data) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB156FF787B8057AC, &mut __args, &mut []) };
 }
@@ -24925,8 +24925,8 @@ pub unsafe fn submit_player_loadout_event_type_9(target: crate::types::HandlePai
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_player_progress_event(event_data: *const ::core::ffi::c_void) {
-  let mut __args = [event_data as u64];
+pub unsafe fn submit_player_progress_event(event_data: &crate::types::PlayerProgressEventData) {
+  let mut __args = [::core::ptr::from_ref(event_data) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB91544EC9476D61C, &mut __args, &mut []) };
 }

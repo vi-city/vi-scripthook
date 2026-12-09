@@ -39,6 +39,18 @@ fn types(layouts: &Layouts, families: &Families) -> String {
     })
     .collect();
   let mut source = format!("{HEADER}crate::handles::opaque_types! {{\n{}}}\n", rows.concat());
+  let dword_records: String = layouts
+    .all()
+    .into_iter()
+    .filter_map(|layout| {
+      layout
+        .dwords
+        .map(|count| format!("  {}: {count},\n", names::type_name(layout.name)))
+    })
+    .collect();
+  if !dword_records.is_empty() {
+    source.push_str(&format!("\ncrate::handles::dword_records! {{\n{dword_records}}}\n"));
+  }
   let extended: Vec<String> = families
     .pairs()
     .into_iter()

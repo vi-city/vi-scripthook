@@ -199,6 +199,7 @@ fn value_words(value: Value) -> String {
     Value::KeyedRecordData => "keyed record { position, typeHash }".to_owned(),
     Value::SharedState24 => "shared state with signed fields at byte offsets 0, 4 and 8".to_owned(),
     Value::SpatialContextPositions => "two Vector3 values { primary, secondary }".to_owned(),
+    Value::Dwords { name, count } => format!("a {name} tuple of {count} 32-bit fields"),
     Value::UiQueueMessage => "UI queue message { eventHash, detail }".to_owned(),
     Value::Opaque { name, cells } => format!("{name}, {cells} cell(s) a script only carries"),
   }

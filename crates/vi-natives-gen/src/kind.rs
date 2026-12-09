@@ -38,6 +38,10 @@ pub enum Plain {
   UiQueueMessage,
   SharedState24,
   SpatialContextPositions,
+  Dwords {
+    name: &'static str,
+    count: u32,
+  },
   /// A value the wrappers only carry: `name` is the type in the prototypes.
   Opaque {
     name: &'static str,
@@ -55,6 +59,7 @@ impl Plain {
       Plain::KeyedRecordData => 7,
       Plain::UiQueueMessage | Plain::SharedState24 => 3,
       Plain::SpatialContextPositions => 4,
+      Plain::Dwords { count, .. } => count.div_ceil(2),
       Plain::Opaque { cells, .. } => cells,
       _ => 1,
     }
@@ -141,6 +146,12 @@ enum Shape {
 }
 
 fn shape(layout: Layout) -> Shape {
+  if let Some(count) = layout.dwords {
+    return Shape::Plain(Plain::Dwords {
+      name: layout.name,
+      count,
+    });
+  }
   let int = |bits, signed| Shape::Plain(Plain::Int { bits, signed });
   match layout.name {
     "void" => Shape::Void,
@@ -216,7 +227,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::KeyedRecordData => Some(&[52]),
     Plain::UiQueueMessage | Plain::SharedState24 => Some(&[24]),
     Plain::SpatialContextPositions => Some(&[32]),
-    Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Opaque { .. } => None,
+    Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Dwords { .. } | Plain::Opaque { .. } => None,
   }
 }
 
@@ -242,7 +253,7 @@ fn reference(
     });
   };
   match pointee {
-    Plain::Opaque { .. } => {}
+    Plain::Opaque { .. } | Plain::Dwords { .. } => {}
     Plain::Vector2 | Plain::Vector4 | Plain::Raw => return Err(fail(Problem::Reference)),
     _ if !pointee_bytes(pointee).is_some_and(|sizes| sizes.contains(&bytes)) => return Err(fail(Problem::Size)),
     Plain::Bool if nullable => return Err(fail(Problem::NullableReference)),

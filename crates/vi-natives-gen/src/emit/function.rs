@@ -62,7 +62,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::UiQueueMessage => "crate::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "crate::SharedState24".to_owned(),
     Plain::SpatialContextPositions => "crate::SpatialContextPositions".to_owned(),
-    Plain::Opaque { name, .. } => format!("crate::types::{}", names::type_name(name)),
+    Plain::Opaque { name, .. } | Plain::Dwords { name, .. } => format!("crate::types::{}", names::type_name(name)),
   }
 }
 
@@ -104,7 +104,8 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::KeyedRecordData
     | Plain::UiQueueMessage
     | Plain::SharedState24
-    | Plain::SpatialContextPositions => Passing {
+    | Plain::SpatialContextPositions
+    | Plain::Dwords { .. } => Passing {
       before: vec![format!("let {local} = {name}.to_cells();")],
       cells: (0..plain.cells()).map(|cell| format!("{local}[{cell}]")).collect(),
       after: Vec::new(),
@@ -165,6 +166,9 @@ fn address(value: &str, pointee: Plain, access: Access) -> String {
     (Plain::Opaque { .. }, Access::InOut) => format!("{value}.0.as_mut_ptr() as u64"),
     (Plain::Opaque { cells, .. }, Access::Out) => {
       format!("{{ {value}.0 = [0; {cells}]; {value}.0.as_mut_ptr() as u64 }}")
+    }
+    (Plain::Dwords { count, .. }, Access::Out) => {
+      format!("{{ {value}.0 = [0; {count}]; {value}.0.as_mut_ptr() as u64 }}")
     }
     (_, Access::In) => format!("::core::ptr::from_ref({value}) as u64"),
     _ => format!("::core::ptr::from_mut({value}) as u64"),
@@ -230,7 +234,8 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::KeyedRecordData
     | Plain::UiQueueMessage
     | Plain::SharedState24
-    | Plain::SpatialContextPositions => {
+    | Plain::SpatialContextPositions
+    | Plain::Dwords { .. } => {
       format!("{}::from_cells(__ret)", plain_type(plain))
     }
     Plain::Opaque { .. } => format!("{}(__ret)", plain_type(plain)),

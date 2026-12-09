@@ -147,6 +147,20 @@ fn native_input_records_have_typed_parameters() {
 }
 
 #[test]
+fn native_dword_records_are_required_tuples() {
+  let command = native("SUBMIT_PACKED_FOUR_ENTRY_REQUEST");
+  assert_eq!(
+    declare::signature(command).as_deref(),
+    Some("(requestData: PackedFourEntryRequestData): void")
+  );
+  assert!(
+    declare::types([command]).contains(
+      "type PackedFourEntryRequestData = readonly [dword0: number, dword4: number, dword8: number, dword12: number, dword16: number, dword20: number];"
+    )
+  );
+}
+
+#[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
   assert_eq!(declare::signature(native("APPLY_LINKED_ENTRIES_FOR_DESCRIPTOR")), None);
   assert_eq!(

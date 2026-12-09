@@ -1,4 +1,4 @@
-# name	cells	bytes behind a reference (- where not known)
+# name	cells	bytes behind a reference (- where not known)	optional field layout
 # Copied from `ValueType` of vi-decompiler (src/catalog.rs, commit a89ffb4): `cells()` and `reference_bytes()`.
 activeCameraState	5	40
 activityTransitionParameters	8	64
@@ -8,6 +8,7 @@ bool	1	1
 bool32	1	4
 cString	1	-
 camera	1	4
+cameraActionEventData	4	28	dwords
 cameraDofParameters	4	29
 cameraVectorPairBlendData	5	40
 catalogItemDetails	11	88
@@ -115,6 +116,7 @@ keyedRecordState	2	12
 keyedRegistryEntryRecord	8	64
 keyedSpatialSample	4	28
 keyedTransformAuxiliaryData	2	16
+locationActionEventData	5	36	dwords
 lookAtRequestParameters	15	120
 lookupRecordDetails	4	28
 lookupRecordHeader	2	12
@@ -210,6 +212,7 @@ managedWantedIncidentInformation	1	-
 managedWeaponStateDataArray	1	8
 managedWorldEventRequestHandleArray	1	8
 managedWorldSample	1	-
+microgameOverEventData	4	28	dwords
 missionInventoryOptions	1	7
 missionSectionOptions	4	32
 missionSectionSelection	1	7
@@ -226,6 +229,7 @@ objectSpatialQueryResult	10	80
 offsetLookupEntryData	3	22
 outfitCollectionId	1	4
 packedCommandParameters	7	56
+packedFourEntryRequestData	3	24	dwords
 packedKeyPairOptions	5	40
 packedRuntimeRequestParameters	4	32
 particleFxHandle	1	4
@@ -247,6 +251,7 @@ playerControllerActionRequest	1	8
 playerEntityCommandOptions	5	40
 playerEntityOptions	1	2
 playerIndex	1	-
+playerProgressEventData	4	32	dwords
 playerRecordId	1	4
 playerRegistryResultSpan	2	16
 playerTransitionParameters	12	96

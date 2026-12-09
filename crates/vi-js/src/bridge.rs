@@ -178,6 +178,9 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
       (Param::Reference { pointee, bytes, access }, given)
         if given.is_some() || !parameter.nullable || access != Access::In =>
       {
+        if matches!(pointee, Kind::Dwords { .. }) && access != Access::Out && given.is_none() {
+          return Err(fail(format!("{}: {name} is missing", native.name)));
+        }
         let alignment = pointee.reference_alignment();
         let at = laid.slots.len().next_multiple_of(alignment / size_of::<u64>());
         laid.slots.resize(at, 0);

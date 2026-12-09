@@ -327,6 +327,14 @@ crate::handles::opaque_types! {
   WorldItemCreationParameters: 18,
 }
 
+crate::handles::dword_records! {
+  CameraActionEventData: 7,
+  LocationActionEventData: 9,
+  MicrogameOverEventData: 7,
+  PackedFourEntryRequestData: 6,
+  PlayerProgressEventData: 8,
+}
+
 crate::handles::subtypes! {
   Object: Entity,
   Ped: Entity,
