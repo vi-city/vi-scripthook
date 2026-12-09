@@ -135,16 +135,18 @@ pub unsafe fn warp_ped_out_of_vehicle(ped: crate::types::Ped) {
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn was_entity_last_damaged_by_entity(
-  entity: crate::types::Entity,
-  attacker: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
+  attacker: impl Into<crate::types::Entity>,
   include_excluded_damage_type: bool,
   include_mounted_source: bool,
 ) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let __p1: crate::types::Entity = attacker.into();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
-    attacker.0[0],
-    attacker.0[1],
+    __p0.0[0],
+    __p0.0[1],
+    __p1.0[0],
+    __p1.0[1],
     u64::from(include_excluded_damage_type),
     u64::from(include_mounted_source),
   ];
@@ -391,16 +393,17 @@ pub unsafe fn waypoint_playback_start_shooting_at_coord(
 #[inline]
 pub unsafe fn waypoint_playback_start_shooting_at_entity(
   ped: crate::types::Ped,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   option: bool,
   firing_pattern_hash: u32,
   duration: f32,
 ) {
+  let __p1: crate::types::Entity = target.into();
   let mut __args = [
     ped.0[0],
     ped.0[1],
-    target.0[0],
-    target.0[1],
+    __p1.0[0],
+    __p1.0[1],
     u64::from(option),
     u64::from(firing_pattern_hash),
     u64::from(duration.to_bits()),

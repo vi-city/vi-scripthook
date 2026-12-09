@@ -81,8 +81,9 @@ pub unsafe fn network_check_access_and_alert_if_fail() -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn network_get_entity_is_networked(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn network_get_entity_is_networked(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB8623387387D86A6, &mut __args, &mut __ret) };
@@ -170,8 +171,9 @@ pub unsafe fn network_get_player_index_from_ped(ped: crate::types::Ped) -> i32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn network_get_player_owner_of_entity(entity: crate::types::Entity) -> i32 {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn network_get_player_owner_of_entity(entity: impl Into<crate::types::Entity>) -> i32 {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBC36A7C1593F878B, &mut __args, &mut __ret) };
@@ -192,8 +194,8 @@ pub unsafe fn network_get_this_script_is_network_script() -> bool {
   __ret[0] != 0
 }
 
-/// `NETWORK_GET_TUNABLE_BOOL_BY_HASH` (`0x5662B4D94D52A2D6`), name confidence 98 of 100. Boolean tunable value, with
-/// the supplied fallback.
+/// `NETWORK_GET_TUNABLE_BOOL_BY_HASH` (`0x5662B4D94D52A2D6`), name confidence 98 of 100. Also
+/// `NETWORK_TRY_ACCESS_TUNABLE_BOOL_HASH`. Boolean tunable value, with the supplied fallback.
 ///
 /// # Safety
 ///
@@ -524,6 +526,23 @@ pub unsafe fn network_spawn_config_set_tuning_float(setting: u32, value: f32) {
   unsafe { crate::invoke(0x84673F72F9F7CD90, &mut __args, &mut []) };
 }
 
+/// `NETWORK_TRY_ACCESS_TUNABLE_BOOL_HASH`: another name for
+/// [`network_get_tunable_bool_by_hash`](crate::commands::network_get_tunable_bool_by_hash), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `network_get_tunable_bool_by_hash`: use that")]
+#[inline]
+pub unsafe fn network_try_access_tunable_bool_hash(
+  namespace_hash: u32,
+  tunable_hash: u32,
+  default_value: bool,
+) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::network_get_tunable_bool_by_hash(namespace_hash, tunable_hash, default_value) }
+}
+
 /// `NETWORK_UNREGISTER_NETWORKED_ENTITY` (`0x446FC7298C97197C`), name confidence 95 of 100. No return value. This build
 /// performs no unregister operation.
 ///
@@ -531,8 +550,9 @@ pub unsafe fn network_spawn_config_set_tuning_float(setting: u32, value: f32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn network_unregister_networked_entity(entity: crate::types::Entity) {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn network_unregister_networked_entity(entity: impl Into<crate::types::Entity>) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x446FC7298C97197C, &mut __args, &mut []) };
 }
@@ -543,8 +563,9 @@ pub unsafe fn network_unregister_networked_entity(entity: crate::types::Entity) 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn network_use_logarithmic_blending_this_frame(entity: crate::types::Entity) {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn network_use_logarithmic_blending_this_frame(entity: impl Into<crate::types::Entity>) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBE5AA4907B9D41DC, &mut __args, &mut []) };
 }

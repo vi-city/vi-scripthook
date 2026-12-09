@@ -1,5 +1,6 @@
-//! The two files of vi-decompiler the wrappers are generated from: `native-prototypes.json`, what every command
-//! takes and returns, and `native-names.tsv`, how sure each command's name is.
+//! The files of vi-decompiler the wrappers are generated from: `native-prototypes.json`, what every command takes and
+//! returns, `native-names.tsv`, how sure each command's name is, `native-aliases.tsv`, the other names a command is
+//! known by, and `native-subtypes.tsv`, which types are another type with more known of it.
 
 use std::{
   collections::{BTreeMap, HashMap},
@@ -40,13 +41,13 @@ pub enum Direction {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Alias {
+pub struct Name {
   pub name: String,
   /// The evidence for what the name says, from 0 to 100. An older table has none.
   pub confidence: Option<u8>,
 }
 
-pub type Aliases = HashMap<u64, Alias>;
+pub type Names = HashMap<u64, Name>;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum InputError {
@@ -113,8 +114,8 @@ pub fn parse(text: &str) -> Result<Vec<Prototype>, InputError> {
 
 /// The rows of a name table: `hash<TAB>name<TAB>confidence`, the confidence left out in an older one. A line that
 /// starts with `#` is a comment.
-pub fn parse_aliases(text: &str) -> Result<Aliases, InputError> {
-  let mut aliases = Aliases::new();
+pub fn parse_names(text: &str) -> Result<Names, InputError> {
+  let mut names = Names::new();
   for row in text.trim_start_matches('\u{FEFF}').lines() {
     if row.trim().is_empty() || row.starts_with('#') {
       continue;
@@ -130,14 +131,58 @@ pub fn parse_aliases(text: &str) -> Result<Aliases, InputError> {
       .map(|score| score.trim().parse::<u8>().ok().filter(|score| *score <= 100))
       .map(|score| score.ok_or_else(|| entry(key, "has a confidence that is not a number from 0 to 100")))
       .transpose()?;
-    let alias = Alias {
+    let named = Name {
       name: name.to_owned(),
       confidence,
     };
     let hash = hash(key).ok_or_else(|| entry(key, "is not a 0x hash"))?;
-    if aliases.insert(hash, alias).is_some() {
+    if names.insert(hash, named).is_some() {
       return Err(entry(key, "is named twice"));
     }
   }
+  Ok(names)
+}
+
+/// The rows of an alias table: `hash<TAB>alias<TAB>confidence<TAB>source`, of which the generator takes the hash and
+/// the alias. A command may have several rows. A line that starts with `#` is a comment.
+pub fn parse_aliases(text: &str) -> Result<Vec<(u64, String)>, InputError> {
+  let mut aliases = Vec::new();
+  for row in text.trim_start_matches('\u{FEFF}').lines() {
+    if row.trim().is_empty() || row.starts_with('#') {
+      continue;
+    }
+    let mut fields = row.split('\t');
+    let key = fields.next().unwrap_or_default();
+    let alias = fields
+      .next()
+      .filter(|alias| !alias.is_empty())
+      .ok_or_else(|| entry(key, "has no alias"))?;
+    let scored = fields
+      .next()
+      .is_none_or(|score| score.trim().parse::<u8>().is_ok_and(|score| score <= 100));
+    if !scored {
+      return Err(entry(key, "has a confidence that is not a number from 0 to 100"));
+    }
+    let hash = hash(key).ok_or_else(|| entry(key, "is not a 0x hash"))?;
+    aliases.push((hash, alias.to_owned()));
+  }
   Ok(aliases)
+}
+
+/// The rows of a subtype table: `type<TAB>extends`. A line that starts with `#` is a comment.
+pub fn parse_subtypes(text: &str) -> Result<Vec<(String, String)>, InputError> {
+  let mut subtypes = Vec::new();
+  for row in text.trim_start_matches('\u{FEFF}').lines() {
+    if row.trim().is_empty() || row.starts_with('#') {
+      continue;
+    }
+    let mut fields = row.split('\t').map(str::trim);
+    let ty = fields.next().unwrap_or_default();
+    let extended = fields
+      .next()
+      .filter(|extended| !extended.is_empty())
+      .ok_or_else(|| entry(ty, "does not say which type it extends"))?;
+    subtypes.push((ty.to_owned(), extended.to_owned()));
+  }
+  Ok(subtypes)
 }

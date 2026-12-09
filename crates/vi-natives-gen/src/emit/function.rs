@@ -7,6 +7,8 @@ pub struct Wrapper {
   pub hash: u64,
   /// The command's name, or `_0x…` for one known only by its hash.
   pub command: String,
+  /// The other names the command is known by.
+  pub aliases: Vec<String>,
   pub named: bool,
   pub confidence: Option<u8>,
   pub comment: String,
@@ -22,6 +24,8 @@ pub struct Passed {
   pub label: String,
   pub param: Param,
   pub nullable: bool,
+  /// Other types extend the parameter's: it takes a value of any of them.
+  pub widened: bool,
 }
 
 /// What one parameter adds to a wrapper's body. Locals start with `__`, which no parameter name does.
@@ -59,6 +63,7 @@ fn param_type(passed: &Passed) -> String {
     if passed.nullable { format!("Option<{ty}>") } else { ty }
   };
   match passed.param {
+    Param::Plain(plain) if passed.widened => format!("impl Into<{}>", plain_type(plain)),
     Param::Plain(plain) => plain_type(plain),
     Param::Text => optional("&::core::ffi::CStr".to_owned()),
     Param::Pointer { constant: true } => "*const ::core::ffi::c_void".to_owned(),
@@ -151,6 +156,12 @@ fn pass(passed: &Passed, index: usize) -> Passing {
   let name = passed.name.as_str();
   let local = format!("__p{index}");
   match passed.param {
+    Param::Plain(plain) if passed.widened => {
+      let mut passing = pass_plain(&local, &local, plain);
+      let widened = format!("let {local}: {} = {name}.into();", plain_type(plain));
+      passing.before.insert(0, widened);
+      passing
+    }
     Param::Plain(plain) => pass_plain(name, &local, plain),
     Param::Text => pass_text(name, &local, passed.nullable),
     Param::Pointer { .. } => one(format!("{name} as u64")),
@@ -205,6 +216,12 @@ fn summary(wrapper: &Wrapper) -> String {
     ),
     (true, None) => format!("`{}` (`0x{:016X}`).", wrapper.command, wrapper.hash),
   };
+  let also: Vec<String> = wrapper.aliases.iter().map(|alias| format!("`{alias}`")).collect();
+  let known = if also.is_empty() {
+    known
+  } else {
+    format!("{known} Also {}.", also.join(", "))
+  };
   if wrapper.comment.is_empty() {
     known
   } else {
@@ -218,11 +235,6 @@ pub fn function(wrapper: &Wrapper) -> String {
     .iter()
     .enumerate()
     .map(|(index, passed)| pass(passed, index))
-    .collect();
-  let signature: Vec<String> = wrapper
-    .params
-    .iter()
-    .map(|passed| format!("{}: {}", passed.name, param_type(passed)))
     .collect();
   let cells: Vec<&str> = passings
     .iter()
@@ -252,11 +264,39 @@ pub fn function(wrapper: &Wrapper) -> String {
   body.extend(returned(wrapper.ret));
 
   format!(
-    "/// {}\n///\n/// # Safety\n///\n/// See the crate's documentation.\n#[inline]\npub unsafe fn {}({}){} {{\n  {}\n}}\n",
+    "/// {}\n///\n/// # Safety\n///\n/// See the crate's documentation.\n#[inline]\npub unsafe fn {}{} {{\n  {}\n}}\n",
     summary(wrapper),
     wrapper.function,
-    signature.join(", "),
-    ret_type(wrapper.ret).map_or_else(String::new, |ty| format!(" -> {ty}")),
+    signature(wrapper),
     body.join("\n  "),
+  )
+}
+
+fn signature(wrapper: &Wrapper) -> String {
+  let params: Vec<String> = wrapper
+    .params
+    .iter()
+    .map(|passed| format!("{}: {}", passed.name, param_type(passed)))
+    .collect();
+  format!(
+    "({}){}",
+    params.join(", "),
+    ret_type(wrapper.ret).map_or_else(String::new, |ty| format!(" -> {ty}"))
+  )
+}
+
+/// The command under another name it is known by: a function that calls the wrapper, and says which name to use.
+pub fn alias(wrapper: &Wrapper, alias: &str) -> String {
+  let function = &wrapper.function;
+  let arguments: Vec<&str> = wrapper.params.iter().map(|passed| passed.name.as_str()).collect();
+  format!(
+    "/// `{alias}`: another name for [`{function}`](crate::commands::{function}), the same command.\n///\n\
+     /// # Safety\n///\n/// See the crate's documentation.\n\
+     #[deprecated(note = \"another name for `{function}`: use that\")]\n#[inline]\n\
+     pub unsafe fn {}{} {{\n  // SAFETY: the caller's, by this function's contract.\n  \
+     unsafe {{ crate::commands::{function}({}) }}\n}}\n",
+    names::function(alias),
+    signature(wrapper),
+    arguments.join(", "),
   )
 }

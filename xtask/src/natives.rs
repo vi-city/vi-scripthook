@@ -6,6 +6,8 @@ use std::{
   process::Command,
 };
 
+use vi_natives_gen::Inputs;
+
 use crate::{Options, workspace_root};
 
 const GENERATED: &str = "crates/vi-natives/src/generated";
@@ -18,9 +20,24 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     None => prototypes.with_file_name("native-names.tsv"),
   };
   let read = |path: &Path| fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()));
-  let names_text = if names.exists() { Some(read(&names)?) } else { None };
-  let files = vi_natives_gen::generate(&read(&prototypes)?, names_text.as_deref())
-    .map_err(|error| format!("{}: {error}", prototypes.display()))?;
+  let aliases = match options.value("--aliases") {
+    Some(path) => PathBuf::from(path),
+    None => prototypes.with_file_name("native-aliases.tsv"),
+  };
+  let subtypes = match options.value("--subtypes") {
+    Some(path) => PathBuf::from(path),
+    None => prototypes.with_file_name("native-subtypes.tsv"),
+  };
+  // Only the prototypes must be there: without the other tables, a command has no score, alias or wider type.
+  let optional = |path: &Path| if path.exists() { read(path).map(Some) } else { Ok(None) };
+  let (names_text, aliases_text, subtypes_text) = (optional(&names)?, optional(&aliases)?, optional(&subtypes)?);
+  let files = vi_natives_gen::generate(&Inputs {
+    prototypes: &read(&prototypes)?,
+    names: names_text.as_deref(),
+    aliases: aliases_text.as_deref(),
+    subtypes: subtypes_text.as_deref(),
+  })
+  .map_err(|error| format!("{}: {error}", prototypes.display()))?;
 
   // Written and formatted outside the source tree, then copied in where they differ. Formatting them in place
   // failed now and then, with editors and scanners watching the files it had just created.

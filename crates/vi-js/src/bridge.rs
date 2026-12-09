@@ -1,4 +1,5 @@
-//! `natives`: every wrapped command as a function, `natives.getEntityCoords(ped, true)`.
+//! `natives`: every wrapped command as a function, `natives.getEntityCoords(ped, true)`, under its name and under
+//! each of its aliases.
 //!
 //! A script passes a command's parameters in order, leaving out those the command only writes through a reference.
 //! What a command writes through references comes back with its result: one value as it is, several as an array,
@@ -28,16 +29,19 @@ use crate::{
 pub fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
   let natives = Object::new(ctx.clone())?;
   for native in vi_natives::NATIVES {
-    let name = camel_case(native.name);
-    // No two commands may share a name, nor take one every object has.
-    if natives.contains_key(name.as_str())? {
-      error!(command = native.name, "the name {name} is taken already");
-      return Err(Exception::throw_type(ctx, &format!("two commands are named {name}")));
-    }
     let function = Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
       call(&ctx, native, args.0)
     })?;
-    natives.set(name, function)?;
+    // A command is there under its name and under every other name it is known by: one function.
+    for name in std::iter::once(native.name).chain(native.aliases.iter().copied()) {
+      let name = camel_case(name);
+      // No two commands may share a name, nor take one every object has.
+      if natives.contains_key(name.as_str())? {
+        error!(command = native.name, "the name {name} is taken already");
+        return Err(Exception::throw_type(ctx, &format!("two commands are named {name}")));
+      }
+      natives.set(name, function.clone())?;
+    }
   }
   ctx.globals().set("natives", natives)
 }

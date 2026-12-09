@@ -38,10 +38,16 @@ const snippets = new Map<string, string>([
 
 const declarations = `
 type Vector3 = { x: number; y: number; z: number };
+declare const __gameType: unique symbol;
+/**
+ * What tells a value of one of the game's types from a plain string, and from a value of another type. It is there
+ * for the editor only: when a script runs, the value is the string a command gave.
+ */
+type GameType<Name extends string> = { readonly [__gameType]: { readonly [Key in Name]: true } };
 /** \`entity\`: 32 hex digits, as a command gave it. \`null\` is one that is all zero. */
-type Entity = string;
-/** \`ped\`: 32 hex digits, as a command gave it. \`null\` is one that is all zero. */
-type Ped = string;
+type Entity = string & GameType<"entity">;
+/** \`ped\`: 32 hex digits, as a command gave it. \`null\` is one that is all zero. Taken wherever \`Entity\` is. */
+type Ped = Entity & GameType<"ped">;
 declare const natives: {
   /**
    * \`GET_LOCAL_PLAYER_PED\` \`0x6471F11FF69D8A77\`
@@ -52,6 +58,10 @@ declare const natives: {
    * @confidence 99 of 100 — how sure the name is of what the command does
    */
   getLocalPlayerPed(): Ped | null;
+  /**
+   * @deprecated Another name for \`getLocalPlayerPed\`, the same command: use that.
+   */
+  playerPedId(): Ped | null;
   /**
    * \`GET_ENTITY_COORDS\` \`0x6C660BB25792A0F9\`
    *

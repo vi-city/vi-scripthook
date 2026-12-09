@@ -125,11 +125,18 @@ the game's code and its scripts, and each carries how sure it is, from 0 to 100.
 found to do, so some are not the ones other games' catalogs use: `GET_LOCAL_PLAYER_PED`, not `PLAYER_PED_ID`;
 `SET_ENTITY_HEADING_RADIANS`, which takes radians.
 
+A command may have aliases, other names it is known by: the name the GTA V native it stands for has
+(`natives.playerPedId` is `natives.getLocalPlayerPed`), or a name an earlier version of the scripthook gave it. An
+alias is the same function under another name. The declaration file marks it deprecated and points at the name to
+use, since the name says what the command does here: `getEntityHeading` is `getEntityHeadingRadians`, and gives
+radians. Only a command whose alias is known to mean the same has one: a GTA V name that is not on `natives` was not
+matched to a command.
+
 A few dozen commands are known only by their hash. Such a command is `natives._0x03EA8FCE23FA8479(…)`: what it takes
 is worked out, what it is for is not.
 
-No two commands share a name; were the prototypes to bring two that do, the engine would refuse to start and say
-which.
+No two commands share a name or an alias; were the prototypes to bring two that do, the engine would refuse to
+start and say which.
 
 ### Values
 
@@ -148,7 +155,12 @@ which.
 
 The prototypes name some three hundred types of their own: handles, identifiers, whole records of parameters. A
 script only carries a value of such a type, from the command that gave it to the command that takes it, and the
-declaration file names each (`Ped`, `Blip`, `EnterCoverParameters`), so the editor says which is wanted where. Five
+declaration file gives each a type of its own (`Ped`, `Blip`, `EnterCoverParameters`): a string the editor tells
+from a plain one and from the other types, so it says which is wanted where and refuses a `Vehicle` passed for a
+`Ped`. A type that is another with more known of it is taken for that one too: a `Ped`, a `Vehicle` and a
+`GameObject` are each an `Entity`, and go wherever an entity is taken. The other way is the script's word:
+`/** @type {Ped} */ (entity)` says an entity is a ped, as it says a string kept from before is a handle. None of
+this is there when the script runs: the engine passes the same strings either way. Five
 of them are numbers a script counts with, and are numbers here: `playerIndex`, `typeIndex`, `spatialRegionIndex`,
 `spatialRegionEntryIndex` and `entityType`.
 

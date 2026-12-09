@@ -236,8 +236,12 @@ pub unsafe fn ui_prompt_context_set_radius(prompt_id: crate::types::UiPromptId, 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn ui_prompt_context_set_volume(prompt_id: crate::types::UiPromptId, volume: crate::types::Entity) {
-  let mut __args = [prompt_id.0[0], volume.0[0], volume.0[1]];
+pub unsafe fn ui_prompt_context_set_volume(
+  prompt_id: crate::types::UiPromptId,
+  volume: impl Into<crate::types::Entity>,
+) {
+  let __p1: crate::types::Entity = volume.into();
+  let mut __args = [prompt_id.0[0], __p1.0[0], __p1.0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x998BDC41B2EF8BF9, &mut __args, &mut []) };
 }
@@ -892,13 +896,14 @@ pub unsafe fn unregister_current_script_scoped_entry_category_4() {
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn unregister_entity_callback(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   callback_key: u32,
   registration: crate::types::EntityCallbackHandle,
 ) {
+  let __p0: crate::types::Entity = entity.into();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     u64::from(callback_key),
     registration.0[0],
     registration.0[1],
@@ -915,13 +920,14 @@ pub unsafe fn unregister_entity_callback(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn unregister_entity_callback_channel_2(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   callback_key: u32,
   registration: crate::types::EntityCallbackHandle,
 ) {
+  let __p0: crate::types::Entity = entity.into();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     u64::from(callback_key),
     registration.0[0],
     registration.0[1],
@@ -1238,10 +1244,15 @@ pub unsafe fn update_content_pool_keyed_record_reference(entry_key: u32, referen
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn update_entity_bone_state(entity: crate::types::Entity, bone_index: u32, use_immediate_update: bool) {
+pub unsafe fn update_entity_bone_state(
+  entity: impl Into<crate::types::Entity>,
+  bone_index: u32,
+  use_immediate_update: bool,
+) {
+  let __p0: crate::types::Entity = entity.into();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     u64::from(bone_index),
     u64::from(use_immediate_update),
   ];
@@ -1255,8 +1266,9 @@ pub unsafe fn update_entity_bone_state(entity: crate::types::Entity, bone_index:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn update_entity_linked_state_all_filters(entity: crate::types::Entity) {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn update_entity_linked_state_all_filters(entity: impl Into<crate::types::Entity>) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x6CEAB8DEDA79634D, &mut __args, &mut []) };
 }
@@ -1376,8 +1388,9 @@ pub unsafe fn update_paired_registry_type_150_keys(first_key: u32, second_key: u
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn update_ped_active_context_registry_entry(entity: crate::types::Entity) {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn update_ped_active_context_registry_entry(entity: impl Into<crate::types::Entity>) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC69645F312B47851, &mut __args, &mut []) };
 }
@@ -1547,14 +1560,15 @@ pub unsafe fn update_queued_world_event_content_for_record(record: crate::types:
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn update_queued_world_event_content_for_target_async(
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   selection_mode: u32,
   cancellation_token: crate::types::ManagedCancellationToken,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
+  let __p0: crate::types::Entity = target.into();
   let mut __args = [
-    target.0[0],
-    target.0[1],
+    __p0.0[0],
+    __p0.0[1],
     u64::from(selection_mode),
     cancellation_token.0[0],
     i64::from(task_type_index) as u64,
@@ -1801,8 +1815,9 @@ pub unsafe fn update_vehicle_generators_in_volume(volume_id: crate::types::Volum
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn update_vehicle_linked_component_records(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn update_vehicle_linked_component_records(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x2A7A3A72438480BB, &mut __args, &mut __ret) };
@@ -1820,17 +1835,18 @@ pub unsafe fn update_vehicle_slot_entry_with_target(
   slot_key: u32,
   entry_key: u32,
   enabled: bool,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   option: i32,
 ) {
+  let __p4: crate::types::Entity = target.into();
   let mut __args = [
     vehicle.0[0],
     vehicle.0[1],
     u64::from(slot_key),
     u64::from(entry_key),
     u64::from(enabled),
-    target.0[0],
-    target.0[1],
+    __p4.0[0],
+    __p4.0[1],
     i64::from(option) as u64,
   ];
   // SAFETY: the caller's, by this function's contract.
@@ -1848,10 +1864,11 @@ pub unsafe fn update_vehicle_task_target_with_scalars(
   enabled: bool,
   value: f32,
   vehicle: crate::types::Vehicle,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   first_value: f32,
   second_value: f32,
 ) {
+  let __p4: crate::types::Entity = target.into();
   let mut __args = [
     owner.0[0],
     owner.0[1],
@@ -1859,8 +1876,8 @@ pub unsafe fn update_vehicle_task_target_with_scalars(
     u64::from(value.to_bits()),
     vehicle.0[0],
     vehicle.0[1],
-    target.0[0],
-    target.0[1],
+    __p4.0[0],
+    __p4.0[1],
     u64::from(first_value.to_bits()),
     u64::from(second_value.to_bits()),
   ];
@@ -1874,8 +1891,9 @@ pub unsafe fn update_vehicle_task_target_with_scalars(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn use_footstep_script_sweeteners(entity: crate::types::Entity, sweetener: u32, option: u32) {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(sweetener), u64::from(option)];
+pub unsafe fn use_footstep_script_sweeteners(entity: impl Into<crate::types::Entity>, sweetener: u32, option: u32) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(sweetener), u64::from(option)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xAE2EBD5AE0226149, &mut __args, &mut []) };
 }

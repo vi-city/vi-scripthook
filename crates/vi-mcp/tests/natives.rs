@@ -23,6 +23,19 @@ fn a_search_takes_a_script_s_name_for_a_command_too() {
 }
 
 #[test]
+fn a_command_is_found_and_described_by_the_name_gta_v_has_for_it() {
+  for query in ["PLAYER_PED_ID", "player ped id", "playerPedId"] {
+    let found = search(query, None).expect("the alias matches");
+    assert!(found.contains("GET_LOCAL_PLAYER_PED  ["), "{query}: {found}");
+    assert!(found.contains("  also called: PLAYER_PED_ID"), "{query}: {found}");
+  }
+  let described = describe(Some("PLAYER_PED_ID"), None).expect("the alias names the command");
+  assert!(described.starts_with("GET_LOCAL_PLAYER_PED"), "{described}");
+  assert!(described.contains("also called: PLAYER_PED_ID (the same command"));
+  assert_eq!(describe(Some("natives.playerPedId"), None), Ok(described));
+}
+
+#[test]
 fn a_search_keeps_to_its_limit_and_needs_words() {
   let clock = search("clock", Some(3)).expect("commands match");
   assert!(clock.starts_with("3 of "), "{clock}");
@@ -47,7 +60,7 @@ fn a_command_is_described_by_either_name_or_by_its_hash() {
   assert!(by_name.contains("  entity: entity, 2 cell(s) a script only carries\n  reservedFlag: bool\n"));
   assert!(by_name.contains("returns: vector3"));
   // Only the types this command names are told.
-  assert!(by_name.contains("type Entity = string;"));
+  assert!(by_name.contains("type Entity = string & GameType<"));
   assert!(!by_name.contains("type Ped "));
 
   assert_eq!(describe(Some("natives.getEntityCoords"), None), Ok(by_name.clone()));

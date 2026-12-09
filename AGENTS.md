@@ -7,8 +7,10 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
 - The repository holds no game files. The tools look for them two folders above the workspace, and each takes a flag
   to look elsewhere: `game_scarlett_master.exe` (the executable) and `Larp/` (larp's folder).
 - What the commands are is vi-decompiler's to say, a repository checked out beside this one
-  (`../vi-decompiler`): `native-prototypes.json`, what every command takes and returns, and `native-names.tsv`, how
-  sure each name is.
+  (`../vi-decompiler`): `native-prototypes.json`, what every command takes and returns, `native-names.tsv`, how
+  sure each name is, `native-aliases.tsv`, the other names a command is known by (the one a GTA V native has, or
+  one an earlier version of the scripthook gave it), and `native-subtypes.tsv`, which types are another type with
+  more known of it (a ped is an entity).
 - A fact about the game that the code relies on is noted beside that code, in a line or two (rules 14 and 17).
 - The wrappers of `crates/vi-natives` are generated from those prototypes and checked in
   (`crates/vi-natives/src/generated/`). Never edit them: change the prototypes or the generator, and run
@@ -34,13 +36,16 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   by default, `winmm` with `VI_PROXY_DLL`): `build.rs` turns every export of the system's copy into a forwarder, and
   the DLL loads `mods\vi_scripthook.dll`. It does nothing else.
 - `crates/vi-natives-gen` (`vi-natives-gen`): turns vi-decompiler's native prototypes into Rust source — reads the
-  prototypes and the table of names (`prototypes`), knows how many cells and bytes each type of theirs takes
-  (`layout`, a table copied from vi-decompiler into `types.tsv`), decides how each value is passed (`kind`), names
-  things (`names`) and writes one `unsafe fn` per command (`emit`), named `_0x…` where only the hash is known. A type
-  its table does not have stops the generation: the table is then brought up to date. No game, no operating system.
-- `crates/vi-natives` (`vi-natives`): the generated wrappers, all in `commands::`, with what they need at run time:
+  prototypes and the tables of names and aliases (`prototypes`), knows how many cells and bytes each type of
+  theirs takes (`layout`, a table copied from vi-decompiler into `types.tsv`), decides how each value is passed
+  (`kind`), which types are passed for which (`family`), names things (`names`) and writes one `unsafe fn` per command (`emit`), named `_0x…` where only the
+  hash is known. A type its table does not have stops the generation: the table is then brought up to date. So
+  does an alias that is another command's name or alias. No game, no operating system.
+- `crates/vi-natives` (`vi-natives`): the generated wrappers, all in `commands::`, each alias of a command as a
+  deprecated function that calls it, with what they need at run time:
   the VM string (`text`), the invoker a host sets (`invoker`), and a type for every type of the prototypes that is
-  only carried from one command to another (`types::Ped`, `types::InventoryId`, made by the macro of `handles`). The
+  only carried from one command to another (`types::Ped`, `types::InventoryId`, made by the macro of `handles`); a
+  type that extends another turns into it (`Subtype`), and a parameter of the wider type takes either. The
   wrappers are the files of `generated/`, one per first letter of the names, written by `cargo xtask natives`, whose
   `mod.rs` also lists every command's signature as data (`signature`).
 - `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` and the

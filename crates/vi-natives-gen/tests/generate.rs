@@ -1,64 +1,13 @@
+mod support;
+
+use support::{file, generate, layouts, native, prototypes, taken};
 use vi_natives_gen::{
-  GenerateError, GeneratedFile, generate,
+  GenerateError,
   kind::{self, Access, KindError, Param, Plain, Problem, Ret},
   layout::{LayoutError, Layouts},
   names,
-  prototypes::{self, Direction, InputError, Parameter},
+  prototypes::{Direction, InputError, parse_names},
 };
-
-/// A parameter as `name: type`, with `in`, `out` or `inout` before the type of a reference and `?` after one that
-/// may be zero: `groundZ: out float32`, `text: vmString?`.
-fn parameter(text: &str) -> String {
-  let (name, ty) = text.split_once(": ").expect("a parameter is `name: type`");
-  let (ty, nullable) = match ty.strip_suffix('?') {
-    Some(ty) => (ty, true),
-    None => (ty, false),
-  };
-  let (direction, ty) = match ty.split_once(' ') {
-    Some((direction, ty)) => (format!(r#", "direction": "{direction}""#), ty),
-    None => (String::new(), ty),
-  };
-  let nullable = if nullable { r#", "nullable": true"# } else { "" };
-  format!(r#"{{ "name": "{name}", "type": "{ty}"{direction}{nullable} }}"#)
-}
-
-fn native(name: Option<&str>, parameters: &[&str], result: &str) -> String {
-  let parameters: Vec<String> = parameters.iter().map(|text| parameter(text)).collect();
-  let name = name.map_or_else(String::new, |name| format!(r#""name": "{name}", "#));
-  format!(
-    r#"{{ "rva": "0x04468310", {name}"parameters": [{}], "result": "{result}",
-         "return_comment": "What it gives.", "evidence": "Seen in a script." }}"#,
-    parameters.join(", ")
-  )
-}
-
-fn prototypes(natives: &[(&str, String)]) -> String {
-  let natives: Vec<String> = natives
-    .iter()
-    .map(|(hash, native)| format!(r#""{hash}": {native}"#))
-    .collect();
-  format!(
-    r#"{{ "build": {{ "version": "1.0.2.1" }}, "natives": {{ {} }} }}"#,
-    natives.join(", ")
-  )
-}
-
-fn file<'a>(files: &'a [GeneratedFile], name: &str) -> &'a str {
-  &files
-    .iter()
-    .find(|file| file.name == name)
-    .expect("the file is generated")
-    .source
-}
-
-fn taken(text: &str) -> Parameter {
-  let parsed: Parameter = serde_json::from_str(&parameter(text)).expect("the parameter is valid");
-  parsed
-}
-
-fn layouts() -> Layouts {
-  Layouts::load().expect("the generator's own table is valid")
-}
 
 #[test]
 fn a_command_becomes_an_unsafe_function_in_the_file_of_its_first_letter() {
@@ -72,6 +21,7 @@ fn a_command_becomes_an_unsafe_function_in_the_file_of_its_first_letter() {
   let files = generate(
     &prototypes(&[("0x6C660BB25792A0F9", coords), ("0x0000000000000002", hours)]),
     Some(names),
+    None,
   )
   .expect("the prototypes are valid");
   assert_eq!(
@@ -92,13 +42,13 @@ fn a_command_becomes_an_unsafe_function_in_the_file_of_its_first_letter() {
   assert!(source.contains("let mut __args = [entity.0[0], entity.0[1], u64::from(reserved_flag)];"));
   assert!(source.contains("unsafe { crate::invoke(0x6C660BB25792A0F9, &mut __args, &mut __ret) };"));
   assert!(index.contains(concat!(
-    r#"NativeInfo { name: "GET_ENTITY_COORDS", hash: 0x6C660BB25792A0F9, confidence: Some(99), "#,
+    r#"NativeInfo { name: "GET_ENTITY_COORDS", aliases: &[], hash: 0x6C660BB25792A0F9, confidence: Some(99), "#,
     r#"comment: "What it gives.", params: &[X::new("entity", P::Value(V::Opaque { name: "entity", cells: 2 })), "#,
     r#"X::new("reservedFlag", P::Value(V::Bool))], ret: Some(V::Vector3) }"#
   )));
   // A name the table does not score has no confidence.
   assert!(file(&files, "s.rs").contains("/// `SET_CLOCK_HOURS` (`0x0000000000000002`). What it gives.\n"));
-  assert!(index.contains(r#"name: "SET_CLOCK_HOURS", hash: 0x0000000000000002, confidence: None,"#));
+  assert!(index.contains(r#"name: "SET_CLOCK_HOURS", aliases: &[], hash: 0x0000000000000002, confidence: None,"#));
 }
 
 #[test]
@@ -106,13 +56,14 @@ fn a_command_known_only_by_its_hash_is_the_function_of_that_hash() {
   let files = generate(
     &prototypes(&[("0x0207ADBAA8BE3B91", native(None, &["p0: cell"], "void"))]),
     None,
+    None,
   )
   .expect("the prototypes are valid");
   let source = file(&files, "unnamed.rs");
 
   assert!(source.contains("/// `0x0207ADBAA8BE3B91`, known only by its hash. What it gives.\n"));
   assert!(source.contains("pub unsafe fn _0x0207adbaa8be3b91(p0: u64) {"));
-  assert!(file(&files, "mod.rs").contains(r#"name: "_0x0207ADBAA8BE3B91", hash: 0x0207ADBAA8BE3B91"#));
+  assert!(file(&files, "mod.rs").contains(r#"name: "_0x0207ADBAA8BE3B91", aliases: &[], hash: 0x0207ADBAA8BE3B91"#));
 }
 
 #[test]
@@ -120,6 +71,7 @@ fn the_name_table_is_the_later_word_on_a_name() {
   let files = generate(
     &prototypes(&[("0x0000000000000001", native(Some("OLD_NAME"), &[], "void"))]),
     Some("0x0000000000000001\tBETTER_NAME\n"),
+    None,
   )
   .expect("the inputs are valid");
   assert!(file(&files, "b.rs").contains("pub unsafe fn better_name() {"));
@@ -128,6 +80,7 @@ fn the_name_table_is_the_later_word_on_a_name() {
     generate(
       &prototypes(&[("0x0000000000000001", native(None, &[], "void"))]),
       Some("0x0000000000000009\tNOWHERE\t90\n"),
+      None,
     ),
     Err(GenerateError::NoPrototype {
       hash: 9,
@@ -138,7 +91,7 @@ fn the_name_table_is_the_later_word_on_a_name() {
 
 #[test]
 fn every_type_of_the_table_that_is_only_carried_gets_a_type() {
-  let files = generate(&prototypes(&[]), None).expect("no prototypes is valid");
+  let files = generate(&prototypes(&[]), None, None).expect("no prototypes is valid");
   let types = file(&files, "types.rs");
 
   assert!(types.contains("crate::handles::opaque_types! {\n"));
@@ -171,7 +124,8 @@ fn a_value_is_written_through_a_reference_of_the_size_the_table_gives() {
     ],
     "void",
   );
-  let files = generate(&prototypes(&[("0x2FAB58182347222A", dimensions)]), None).expect("the prototypes are valid");
+  let files =
+    generate(&prototypes(&[("0x2FAB58182347222A", dimensions)]), None, None).expect("the prototypes are valid");
   let source = file(&files, "g.rs");
 
   assert!(source.contains(
@@ -205,7 +159,7 @@ fn what_may_be_zero_is_an_option() {
     ],
     "int32",
   );
-  let files = generate(&prototypes(&[("0x0000000000000003", remove)]), None).expect("the prototypes are valid");
+  let files = generate(&prototypes(&[("0x0000000000000003", remove)]), None, None).expect("the prototypes are valid");
   let source = file(&files, "r.rs");
 
   assert!(source.contains("label: Option<&::core::ffi::CStr>,"));
@@ -224,6 +178,7 @@ fn a_type_the_table_does_not_have_stops_the_generation() {
   let error = |parameters: &[&str], result: &str| {
     generate(
       &prototypes(&[("0x0000000000000001", native(Some("DO_IT"), parameters, result))]),
+      None,
       None,
     )
     .expect_err("the generator cannot pass it")
@@ -263,7 +218,7 @@ fn two_commands_under_one_function_name_stop_the_generation() {
     ("0x0000000000000002", native(Some("_GET_PED"), &[], "void")),
   ]);
   assert_eq!(
-    generate(&both, None),
+    generate(&both, None, None),
     Err(GenerateError::SameName {
       function: "get_ped".to_owned(),
     })
@@ -273,17 +228,17 @@ fn two_commands_under_one_function_name_stop_the_generation() {
 #[test]
 fn inputs_that_are_not_shaped_as_expected_are_refused() {
   assert!(matches!(
-    generate("[]", None),
+    generate("[]", None, None),
     Err(GenerateError::Prototypes(InputError::Json(_)))
   ));
   assert_eq!(
-    generate(&prototypes(&[("PLAYER", native(None, &[], "void"))]), None),
+    generate(&prototypes(&[("PLAYER", native(None, &[], "void"))]), None, None),
     Err(GenerateError::Prototypes(InputError::Entry {
       entry: "PLAYER".to_owned(),
       problem: "is not keyed by a 0x hash",
     }))
   );
-  let names = |text| prototypes::parse_aliases(text).expect_err("the table is not valid");
+  let names = |text| parse_names(text).expect_err("the table is not valid");
   assert_eq!(
     names("0x01\tGET_PED\t101\n"),
     InputError::Entry {

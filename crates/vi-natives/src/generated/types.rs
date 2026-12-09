@@ -325,3 +325,9 @@ crate::handles::opaque_types! {
   WorldEventRequestData: 2,
   WorldItemCreationParameters: 18,
 }
+
+crate::handles::subtypes! {
+  Object: Entity,
+  Ped: Entity,
+  Vehicle: Entity,
+}

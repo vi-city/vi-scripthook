@@ -63,3 +63,754 @@ pub unsafe fn vehicle_waypoint_playback_use_default_speed(vehicle: crate::types:
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x2D7B769CA314DA58, &mut __args, &mut []) };
 }
+
+/// `VI_CHARGE_SPECIAL_ABILITY`: another name for [`charge_special_ability`](crate::commands::charge_special_ability),
+/// the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `charge_special_ability`: use that")]
+#[inline]
+pub unsafe fn vi_charge_special_ability(
+  ped: crate::types::Ped,
+  ability_index: i32,
+  amount: f32,
+  flag0x08: bool,
+  flag0x20: bool,
+) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::charge_special_ability(ped, ability_index, amount, flag0x08, flag0x20) }
+}
+
+/// `VI_CRASH_NOW_STRING`: another name for [`crash_now_string`](crate::commands::crash_now_string), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `crash_now_string`: use that")]
+#[inline]
+pub unsafe fn vi_crash_now_string(message: Option<&::core::ffi::CStr>) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::crash_now_string(message) }
+}
+
+/// `VI_CREATE_OBJECT_ASYNC`: another name for [`create_object_async`](crate::commands::create_object_async), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_object_async`: use that")]
+#[inline]
+pub unsafe fn vi_create_object_async(
+  model_key: u64,
+  position: crate::Vector3,
+  creation_option_a: bool,
+  creation_option_b: bool,
+  reserved: u64,
+  creation_option_c: bool,
+  creation_option_d: bool,
+  creation_mode: i32,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::create_object_async(
+      model_key,
+      position,
+      creation_option_a,
+      creation_option_b,
+      reserved,
+      creation_option_c,
+      creation_option_d,
+      creation_mode,
+      cancellation_token,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_CREATE_OBJECT_ASYNC_V2`: another name for [`create_object_async_v2`](crate::commands::create_object_async_v2),
+/// the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_object_async_v2`: use that")]
+#[inline]
+pub unsafe fn vi_create_object_async_v2(
+  model_key: u64,
+  position: crate::Vector3,
+  creation_option_a: bool,
+  creation_option_b: bool,
+  reserved: u64,
+  creation_option_c: bool,
+  creation_mode: i32,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::create_object_async_v2(
+      model_key,
+      position,
+      creation_option_a,
+      creation_option_b,
+      reserved,
+      creation_option_c,
+      creation_mode,
+      cancellation_token,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_CREATE_PED_ASYNC`: another name for [`create_ped_async`](crate::commands::create_ped_async), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_ped_async`: use that")]
+#[inline]
+pub unsafe fn vi_create_ped_async(
+  model_key: u64,
+  position: crate::Vector3,
+  heading_radians: f32,
+  creation_option_a: bool,
+  creation_option_b: bool,
+  creation_option_c: bool,
+  reserved: u64,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  creation_mode: i32,
+  creation_option_d: bool,
+  related_entity: impl Into<crate::types::Entity>,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::create_ped_async(
+      model_key,
+      position,
+      heading_radians,
+      creation_option_a,
+      creation_option_b,
+      creation_option_c,
+      reserved,
+      cancellation_token,
+      creation_mode,
+      creation_option_d,
+      related_entity,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_CREATE_PED_ASYNC_V2`: another name for [`create_ped_async_v2`](crate::commands::create_ped_async_v2), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_ped_async_v2`: use that")]
+#[inline]
+pub unsafe fn vi_create_ped_async_v2(
+  character_key: u32,
+  position: crate::Vector3,
+  heading_radians: f32,
+  creation_option_a: bool,
+  creation_option_b: bool,
+  creation_option_c: bool,
+  creation_flags: crate::types::ManagedArray,
+  creation_option_d: bool,
+  placement_bits: u64,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::create_ped_async_v2(
+      character_key,
+      position,
+      heading_radians,
+      creation_option_a,
+      creation_option_b,
+      creation_option_c,
+      creation_flags,
+      creation_option_d,
+      placement_bits,
+      cancellation_token,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_CREATE_PED_ASYNC_V3`: another name for [`create_ped_async_v3`](crate::commands::create_ped_async_v3), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_ped_async_v3`: use that")]
+#[inline]
+pub unsafe fn vi_create_ped_async_v3(
+  character_key: u32,
+  position: crate::Vector3,
+  heading_radians: f32,
+  creation_option_a: bool,
+  creation_option_b: bool,
+  creation_option_c: bool,
+  creation_flags: crate::types::ManagedArray,
+  creation_option_d: bool,
+  placement_bits: u64,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::create_ped_async_v3(
+      character_key,
+      position,
+      heading_radians,
+      creation_option_a,
+      creation_option_b,
+      creation_option_c,
+      creation_flags,
+      creation_option_d,
+      placement_bits,
+      cancellation_token,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_CREATE_PED_ASYNC_V4`: another name for [`create_ped_async_v4`](crate::commands::create_ped_async_v4), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_ped_async_v4`: use that")]
+#[inline]
+pub unsafe fn vi_create_ped_async_v4(
+  character_key: u32,
+  position: crate::Vector3,
+  heading_radians: f32,
+  creation_option_a: bool,
+  creation_option_b: bool,
+  creation_option_c: bool,
+  creation_flags: crate::types::ManagedArray,
+  creation_option_d: bool,
+  placement_bits: u64,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::create_ped_async_v4(
+      character_key,
+      position,
+      heading_radians,
+      creation_option_a,
+      creation_option_b,
+      creation_option_c,
+      creation_flags,
+      creation_option_d,
+      placement_bits,
+      cancellation_token,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_CREATE_PED_FROM_MODEL_ASYNC`: another name for
+/// [`create_ped_from_model_async`](crate::commands::create_ped_from_model_async), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_ped_from_model_async`: use that")]
+#[inline]
+pub unsafe fn vi_create_ped_from_model_async(
+  model_key: u64,
+  position: crate::Vector3,
+  heading_radians: f32,
+  creation_option_a: bool,
+  creation_option_b: bool,
+  reserved: u64,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  creation_mode: i32,
+  creation_option_c: bool,
+  related_entity: impl Into<crate::types::Entity>,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::create_ped_from_model_async(
+      model_key,
+      position,
+      heading_radians,
+      creation_option_a,
+      creation_option_b,
+      reserved,
+      cancellation_token,
+      creation_mode,
+      creation_option_c,
+      related_entity,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_CREATE_PED_INSIDE_VEHICLE_ASYNC`: another name for
+/// [`create_ped_inside_vehicle_async`](crate::commands::create_ped_inside_vehicle_async), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_ped_inside_vehicle_async`: use that")]
+#[inline]
+pub unsafe fn vi_create_ped_inside_vehicle_async(
+  vehicle: crate::types::Vehicle,
+  character_key: u32,
+  seat_index: i32,
+  creation_option_a: bool,
+  creation_option_b: bool,
+  creation_option_c: bool,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::create_ped_inside_vehicle_async(
+      vehicle,
+      character_key,
+      seat_index,
+      creation_option_a,
+      creation_option_b,
+      creation_option_c,
+      cancellation_token,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_CREATE_PROP_ASYNC`: another name for [`create_prop_async`](crate::commands::create_prop_async), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_prop_async`: use that")]
+#[inline]
+pub unsafe fn vi_create_prop_async(
+  prop_key: u32,
+  position: crate::Vector3,
+  rotation: crate::Vector3,
+  creation_option: bool,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::create_prop_async(
+      prop_key,
+      position,
+      rotation,
+      creation_option,
+      cancellation_token,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_CREATE_VEHICLE_ASYNC`: another name for [`create_vehicle_async`](crate::commands::create_vehicle_async), the
+/// same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_vehicle_async`: use that")]
+#[inline]
+pub unsafe fn vi_create_vehicle_async(
+  parameters: crate::types::VehicleCreationParameters,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::create_vehicle_async(parameters, cancellation_token, task_type_index) }
+}
+
+/// `VI_CREATE_WORLD_ITEM_ASYNC`: another name for
+/// [`create_world_item_async`](crate::commands::create_world_item_async), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `create_world_item_async`: use that")]
+#[inline]
+pub unsafe fn vi_create_world_item_async(
+  parameters: crate::types::WorldItemCreationParameters,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::create_world_item_async(parameters, cancellation_token, task_type_index) }
+}
+
+/// `VI_DOES_TEXT_BLOCK_EXIST`: another name for [`does_text_block_exist`](crate::commands::does_text_block_exist), the
+/// same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `does_text_block_exist`: use that")]
+#[inline]
+pub unsafe fn vi_does_text_block_exist(block_key: u32) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::does_text_block_exist(block_key) }
+}
+
+/// `VI_FILL_PLAYER_SPECIAL_ABILITY_PART`: another name for
+/// [`fill_player_special_ability_part`](crate::commands::fill_player_special_ability_part), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `fill_player_special_ability_part`: use that")]
+#[inline]
+pub unsafe fn vi_fill_player_special_ability_part(ped: crate::types::Ped, ability_index: i32, part_index: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::fill_player_special_ability_part(ped, ability_index, part_index) }
+}
+
+/// `VI_GET_PED_VITAL`: another name for [`get_ped_vital`](crate::commands::get_ped_vital), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `get_ped_vital`: use that")]
+#[inline]
+pub unsafe fn vi_get_ped_vital(ped: crate::types::Ped, reserved: u64) -> f32 {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::get_ped_vital(ped, reserved) }
+}
+
+/// `VI_GET_PLAYER_CHARACTER_HASH`: another name for
+/// [`get_player_character_hash`](crate::commands::get_player_character_hash), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `get_player_character_hash`: use that")]
+#[inline]
+pub unsafe fn vi_get_player_character_hash(player_index: i32) -> u32 {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::get_player_character_hash(player_index) }
+}
+
+/// `VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT`: another name for
+/// [`get_player_special_ability_amount`](crate::commands::get_player_special_ability_amount), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `get_player_special_ability_amount`: use that")]
+#[inline]
+pub unsafe fn vi_get_player_special_ability_amount(player_ped: crate::types::Ped, ability_index: i32) -> f32 {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::get_player_special_ability_amount(player_ped, ability_index) }
+}
+
+/// `VI_GET_PLAYERS_LAST_VEHICLE_B`: another name for
+/// [`get_players_last_vehicle_b`](crate::commands::get_players_last_vehicle_b), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `get_players_last_vehicle_b`: use that")]
+#[inline]
+pub unsafe fn vi_get_players_last_vehicle_b() -> crate::types::Vehicle {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::get_players_last_vehicle_b() }
+}
+
+/// `VI_GET_SECONDARY_PLAYER_PED`: another name for
+/// [`get_secondary_player_ped`](crate::commands::get_secondary_player_ped), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `get_secondary_player_ped`: use that")]
+#[inline]
+pub unsafe fn vi_get_secondary_player_ped() -> crate::types::Ped {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::get_secondary_player_ped() }
+}
+
+/// `VI_GIVE_ITEM_TO_PED_ASYNC`: another name for [`give_item_to_ped_async`](crate::commands::give_item_to_ped_async),
+/// the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `give_item_to_ped_async`: use that")]
+#[inline]
+pub unsafe fn vi_give_item_to_ped_async(
+  ped: crate::types::Ped,
+  parameters: crate::types::GiveItemParameters,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::give_item_to_ped_async(ped, parameters, cancellation_token, task_type_index) }
+}
+
+/// `VI_HAS_PED_PROFILE_LOADED`: another name for [`has_ped_profile_loaded`](crate::commands::has_ped_profile_loaded),
+/// the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `has_ped_profile_loaded`: use that")]
+#[inline]
+pub unsafe fn vi_has_ped_profile_loaded(profile_hash: u32) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::has_ped_profile_loaded(profile_hash) }
+}
+
+/// `VI_RAISE_PLAYER_WANTED_LEVEL`: another name for
+/// [`raise_player_wanted_level`](crate::commands::raise_player_wanted_level), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `raise_player_wanted_level`: use that")]
+#[inline]
+pub unsafe fn vi_raise_player_wanted_level(ped: crate::types::Ped, wanted_level: i32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::raise_player_wanted_level(ped, wanted_level) }
+}
+
+/// `VI_RELEASE_AUDIO_OBJECT`: another name for [`release_audio_object`](crate::commands::release_audio_object), the
+/// same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `release_audio_object`: use that")]
+#[inline]
+pub unsafe fn vi_release_audio_object(audio_object_id: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::release_audio_object(audio_object_id) }
+}
+
+/// `VI_RELEASE_AUDIO_OBJECT_SET`: another name for
+/// [`release_audio_object_set`](crate::commands::release_audio_object_set), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `release_audio_object_set`: use that")]
+#[inline]
+pub unsafe fn vi_release_audio_object_set(audio_object_set_id: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::release_audio_object_set(audio_object_set_id) }
+}
+
+/// `VI_RELEASE_MIXER_SCENE`: another name for [`release_mixer_scene`](crate::commands::release_mixer_scene), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `release_mixer_scene`: use that")]
+#[inline]
+pub unsafe fn vi_release_mixer_scene(mixer_scene_id: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::release_mixer_scene(mixer_scene_id) }
+}
+
+/// `VI_RELEASE_MIXER_SCENE_SET`: another name for
+/// [`release_mixer_scene_set`](crate::commands::release_mixer_scene_set), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `release_mixer_scene_set`: use that")]
+#[inline]
+pub unsafe fn vi_release_mixer_scene_set(mixer_scene_set_id: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::release_mixer_scene_set(mixer_scene_set_id) }
+}
+
+/// `VI_RELEASE_PED_PROFILE`: another name for [`release_ped_profile`](crate::commands::release_ped_profile), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `release_ped_profile`: use that")]
+#[inline]
+pub unsafe fn vi_release_ped_profile(profile_hash: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::release_ped_profile(profile_hash) }
+}
+
+/// `VI_RELEASE_PROP_SET`: another name for [`release_prop_set`](crate::commands::release_prop_set), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `release_prop_set`: use that")]
+#[inline]
+pub unsafe fn vi_release_prop_set(prop_set_hash: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::release_prop_set(prop_set_hash) }
+}
+
+/// `VI_RELEASE_SOUND`: another name for [`release_sound`](crate::commands::release_sound), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `release_sound`: use that")]
+#[inline]
+pub unsafe fn vi_release_sound(sound_id: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::release_sound(sound_id) }
+}
+
+/// `VI_RELEASE_SOUND_SET`: another name for [`release_sound_set`](crate::commands::release_sound_set), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `release_sound_set`: use that")]
+#[inline]
+pub unsafe fn vi_release_sound_set(sound_set_id: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::release_sound_set(sound_set_id) }
+}
+
+/// `VI_REQUEST_MODEL_ASYNC`: another name for [`request_model_async`](crate::commands::request_model_async), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `request_model_async`: use that")]
+#[inline]
+pub unsafe fn vi_request_model_async(
+  model_key: u64,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::request_model_async(model_key, cancellation_token, task_type_index) }
+}
+
+/// `VI_REQUEST_PED_OUTFIT_ASYNC`: another name for
+/// [`request_ped_outfit_async`](crate::commands::request_ped_outfit_async), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `request_ped_outfit_async`: use that")]
+#[inline]
+pub unsafe fn vi_request_ped_outfit_async(
+  ped: crate::types::Ped,
+  outfit_id: u32,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::request_ped_outfit_async(ped, outfit_id, cancellation_token, task_type_index) }
+}
+
+/// `VI_REQUEST_PED_PROFILE`: another name for [`request_ped_profile`](crate::commands::request_ped_profile), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `request_ped_profile`: use that")]
+#[inline]
+pub unsafe fn vi_request_ped_profile(profile_hash: u32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::request_ped_profile(profile_hash) }
+}
+
+/// `VI_REQUEST_PTFX_ASSET_ASYNC`: another name for
+/// [`request_ptfx_asset_async`](crate::commands::request_ptfx_asset_async), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `request_ptfx_asset_async`: use that")]
+#[inline]
+pub unsafe fn vi_request_ptfx_asset_async(
+  asset_key: u32,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::request_ptfx_asset_async(asset_key, cancellation_token, task_type_index) }
+}
+
+/// `VI_RESET_PLAYER_SPECIAL_ABILITY`: another name for
+/// [`reset_player_special_ability`](crate::commands::reset_player_special_ability), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `reset_player_special_ability`: use that")]
+#[inline]
+pub unsafe fn vi_reset_player_special_ability(ped: crate::types::Ped, ability_index: i32) {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::reset_player_special_ability(ped, ability_index) }
+}
+
+/// `VI_SWITCH_PLAYER_CHARACTER_ASYNC`: another name for
+/// [`switch_player_character_async`](crate::commands::switch_player_character_async), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `switch_player_character_async`: use that")]
+#[inline]
+pub unsafe fn vi_switch_player_character_async(
+  character_key: u32,
+  switch_option_a: bool,
+  switch_option_b: bool,
+  switch_option_c: bool,
+  cancellation_token: crate::types::ManagedCancellationToken,
+  task_type_index: i32,
+) -> crate::types::ManagedTask {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::switch_player_character_async(
+      character_key,
+      switch_option_a,
+      switch_option_b,
+      switch_option_c,
+      cancellation_token,
+      task_type_index,
+    )
+  }
+}
+
+/// `VI_TEXT_LABEL_TO_STRING`: another name for [`text_label_to_string`](crate::commands::text_label_to_string), the
+/// same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `text_label_to_string`: use that")]
+#[inline]
+pub unsafe fn vi_text_label_to_string(label: *const ::core::ffi::c_void, reserved: u64) -> u64 {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::text_label_to_string(label, reserved) }
+}

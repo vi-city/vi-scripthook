@@ -83,6 +83,9 @@ pub fn declarations() -> String {
   text.push_str("\n/** The game's commands. */\ndeclare const natives: {\n");
   for native in NATIVES {
     member(&mut text, native);
+    for other in declare::aliases(native) {
+      alias(&mut text, native, &other);
+    }
   }
   text.push_str("};\n");
   text.push_str(GLOBALS);
@@ -125,6 +128,18 @@ fn member(text: &mut String, native: &NativeInfo) {
        {name}(...cannot: never[]): never;"
     ),
   };
+}
+
+/// Another name of a command: the same member again, which the editor strikes through and points at the name to
+/// use.
+fn alias(text: &mut String, native: &NativeInfo, alias: &str) {
+  let name = declare::name(native);
+  let signature = declare::signature(native).unwrap_or_else(|| "(...cannot: never[]): never".to_owned());
+  // Writing to a `String` cannot fail.
+  let _ = writeln!(
+    text,
+    "  /**\n   * @deprecated Another name for `{name}`, the same command: use that.\n   */\n  {alias}{signature};"
+  );
 }
 
 /// What each parameter a script passes is, in a few words, in the order it passes them.

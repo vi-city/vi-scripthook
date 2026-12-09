@@ -7,17 +7,19 @@ use std::{
 };
 
 use vi_natives::{
-  Vector3, commands,
-  types::{Entity, LookupRecordHeader, Ped, WeaponGuid},
+  Subtype, Vector3, commands,
+  types::{Entity, LookupRecordHeader, Ped, Vehicle, WeaponGuid},
 };
 
 const FILL_KEYED_LOOKUP_RECORD_HEADER: u64 = 0xCF7B_019C_E3A9_2DC9;
 const GET_CLOCK_HOURS: u64 = 0x3D4E_6E66_37D3_0DF7;
 const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
 const GET_HASH_KEY: u64 = 0x36D4_0BF6_D8EA_1B16;
+const GET_LOCAL_PLAYER_PED: u64 = 0x6471_F11F_F69D_8A77;
 const GET_MODEL_DIMENSIONS: u64 = 0x2FAB_5818_2347_222A;
 const GET_POSIX_TIME: u64 = 0x587B_1BAA_6FCC_752B;
 const REMOVE_WEAPON_FROM_PED_BY_GUID: u64 = 0x6E7E_EB7A_AE3C_48EA;
+const SET_ENTITY_HEADING_RADIANS: u64 = 0xBA3B_9AE4_30D4_63F9;
 
 thread_local! {
   static RESULT: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
@@ -89,6 +91,24 @@ fn a_wrapper_passes_its_arguments_as_cells_and_reads_the_result() {
 }
 
 #[test]
+fn a_command_that_takes_an_entity_takes_a_ped_or_a_vehicle_as_it_is() {
+  let position = Vector3::new(1.5, -2.0, 30.0);
+  answering(&position.to_cells());
+  // SAFETY: the invoker is the stand-in above.
+  assert_eq!(unsafe { commands::get_entity_coords(Ped([7, 9]), true) }, position);
+  // SAFETY: as above.
+  unsafe { commands::get_entity_coords(Vehicle([3, 4]), false) };
+  assert_eq!(
+    calls(),
+    [(GET_ENTITY_COORDS, vec![7, 9, 1]), (GET_ENTITY_COORDS, vec![3, 4, 0])]
+  );
+
+  // Down the other way is the caller's word, with the same cells.
+  let entity = Entity::from(Ped([7, 9]));
+  assert_eq!(Ped::assume(entity), Ped([7, 9]));
+}
+
+#[test]
 fn a_value_that_is_only_carried_keeps_the_cells_a_command_gave() {
   answering(&[0, 0]);
   // SAFETY: the invoker is the stand-in above.
@@ -99,6 +119,27 @@ fn a_value_that_is_only_carried_keeps_the_cells_a_command_gave() {
   assert_eq!(ped, Ped([7, 9]));
   assert!(!ped.is_null());
   assert_eq!(Entity::from(ped), Entity([7, 9]));
+}
+
+#[test]
+#[expect(
+  deprecated,
+  reason = "an alias says which name to use: what is tested is that it is the same command"
+)]
+fn an_alias_calls_the_command_it_is_another_name_for() {
+  answering(&[7, 9]);
+  // SAFETY: the invoker is the stand-in above.
+  assert_eq!(unsafe { commands::player_ped_id() }, Ped([7, 9]));
+  assert_eq!(calls(), [(GET_LOCAL_PLAYER_PED, vec![])]);
+
+  let position = Vector3::new(1.5, -2.0, 30.0);
+  answering(&[]);
+  // SAFETY: as above.
+  unsafe { commands::set_entity_heading(Entity([1, 2]), position.x) };
+  assert_eq!(
+    calls(),
+    [(SET_ENTITY_HEADING_RADIANS, vec![1, 2, u64::from(1.5f32.to_bits())])]
+  );
 }
 
 #[test]

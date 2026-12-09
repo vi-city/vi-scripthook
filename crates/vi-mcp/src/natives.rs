@@ -16,9 +16,14 @@ pub fn search(query: &str, limit: Option<usize>) -> Result<String, String> {
   if words.is_empty() {
     return Err("Give a `query`: words of a command's name.".to_owned());
   }
+  let has = |name: &str| words.iter().all(|word| name.contains(word.as_str()));
+  let is = |name: &str| words.len() == 1 && name.eq_ignore_ascii_case(&words[0]);
+  // A command is found by any name it is known by: its own, or the one a GTA V native has.
   let named = |native: &NativeInfo| {
-    words.iter().all(|word| native.name.contains(word.as_str()))
-      || (words.len() == 1 && declare::name(native).eq_ignore_ascii_case(&words[0]))
+    has(native.name)
+      || native.aliases.iter().any(|alias| has(alias))
+      || is(&declare::name(native))
+      || declare::aliases(native).iter().any(|alias| is(alias))
   };
   let mut found: Vec<&NativeInfo> = NATIVES.iter().filter(|native| named(native)).collect();
   if found.is_empty() {
@@ -47,6 +52,9 @@ pub fn search(query: &str, limit: Option<usize>) -> Result<String, String> {
       confidence(native),
       call(native)
     ));
+    if !native.aliases.is_empty() {
+      text.push_str(&format!("  also called: {}\n", native.aliases.join(", ")));
+    }
     if !native.comment.is_empty() {
       text.push_str(&format!("  {}\n", native.comment));
     }
@@ -69,6 +77,12 @@ pub fn describe(name: Option<&str>, hash: Option<&str>) -> Result<String, String
     confidence(native),
     call(native)
   );
+  if !native.aliases.is_empty() {
+    text.push_str(&format!(
+      "also called: {} (the same command: a script may call it by that name too)\n",
+      native.aliases.join(", ")
+    ));
+  }
   if !native.comment.is_empty() {
     text.push_str(&format!("what it does: {}\n", native.comment));
   }
@@ -147,9 +161,12 @@ fn same_name(name: &str, asked: &str) -> bool {
 
 fn by_name(asked: &str) -> Option<&'static NativeInfo> {
   let asked = asked.trim().trim_start_matches("natives.");
-  NATIVES
-    .iter()
-    .find(|native| same_name(native.name, asked) || declare::name(native) == asked)
+  NATIVES.iter().find(|native| {
+    same_name(native.name, asked)
+      || declare::name(native) == asked
+      || native.aliases.iter().any(|alias| same_name(alias, asked))
+      || declare::aliases(native).iter().any(|alias| alias == asked)
+  })
 }
 
 fn by_hash(asked: &str) -> Result<&'static NativeInfo, String> {

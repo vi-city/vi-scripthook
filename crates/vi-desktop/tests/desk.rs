@@ -513,7 +513,13 @@ fn the_declarations_name_every_command_and_what_a_script_has_beside_them() {
   assert!(coords.contains("@param reservedFlag true or false"), "{coords}");
   assert!(coords.contains("@returns a position { x, y, z }"), "{coords}");
   assert!(coords.contains("@confidence "), "{coords}");
-  assert!(text.contains("type Entity = string;"));
+  assert!(text.contains("declare const __gameType: unique symbol;"));
+  assert!(text.contains("type Ped = Entity & GameType<"));
+  // An alias is the command again, struck through, pointing at the name to use.
+  assert!(text.contains(concat!(
+    "   * @deprecated Another name for `getLocalPlayerPed`, the same command: use that.\n",
+    "   */\n  playerPedId(): Ped | null;"
+  )));
   assert!(text.contains("declare function wait(ms: number): Promise<void>;"));
   assert!(text.contains("declare const console: {"));
   assert!(!documented("Known only by its hash").contains("@confidence"));

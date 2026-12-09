@@ -165,8 +165,9 @@ pub unsafe fn _0x20b4d7a044ee231d(ped: crate::types::Ped) -> crate::types::Handl
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn _0x21066f23131802b8(entity: crate::types::Entity, reserved: u64) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], reserved];
+pub unsafe fn _0x21066f23131802b8(entity: impl Into<crate::types::Entity>, reserved: u64) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], reserved];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x21066F23131802B8, &mut __args, &mut __ret) };

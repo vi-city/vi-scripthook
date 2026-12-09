@@ -532,13 +532,19 @@ fn keyed_record_state_returns_three_unsigned_fields() {
 }
 
 #[test]
-fn every_command_is_on_natives_under_a_name_of_its_own() {
-  let engine = engine(&[]);
+fn every_command_is_on_natives_under_its_name_and_its_aliases() {
+  let engine = engine(&[(GET_LOCAL_PLAYER_PED, &[0xAAAA, 0xBBBB])]);
   let id = engine
     .eval("Object.keys(natives).length", None, Instant::now())
     .expect("the code compiles");
-  let commands = vi_natives::NATIVES.len().to_string();
-  assert_eq!(engine.eval_result(id), Some(Ok(commands)));
+  let names: usize = vi_natives::NATIVES.iter().map(|native| 1 + native.aliases.len()).sum();
+  assert_eq!(engine.eval_result(id), Some(Ok(names.to_string())));
+
+  // An alias is the command's own function under another name.
+  let same =
+    "natives.playerPedId === natives.getLocalPlayerPed && natives.playerPedId() === natives.getLocalPlayerPed()";
+  let id = engine.eval(same, None, Instant::now()).expect("the code compiles");
+  assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
 
   let by_hash = vi_natives::NATIVES
     .iter()

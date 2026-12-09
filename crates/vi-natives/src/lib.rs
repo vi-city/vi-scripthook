@@ -1,8 +1,11 @@
 //! Typed wrappers for the game's native commands, one `unsafe fn` per command of vi-decompiler's native prototypes.
 //!
 //! A command with a name is that name in snake case (`commands::get_entity_coords`). One known only by its hash is
-//! `_0x…`, the hash in small letters (`commands::_0x0207adbaa8be3b91`). A type the prototypes name that the wrappers
-//! only carry from one command to another is a type of [`types`] (`types::Ped`, `types::InventoryId`).
+//! `_0x…`, the hash in small letters (`commands::_0x0207adbaa8be3b91`). An alias of a command, another name it is
+//! known by, is a function too (`commands::player_ped_id`), deprecated in favour of the command's own name. A type the
+//! prototypes name that the wrappers only carry from one command to another is a type of [`types`] (`types::Ped`,
+//! `types::InventoryId`). A type that is another with more known of it turns into that one, and a command that takes
+//! the wider type takes it as it is: `commands::get_entity_coords(ped, true)`.
 //!
 //! # Safety
 //!
@@ -21,7 +24,8 @@ mod records;
 pub mod signature;
 mod text;
 
-pub use generated::{NATIVES, commands, types};
+pub use generated::{NATIVES, SUBTYPES, commands, types};
+pub use handles::Subtype;
 pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
 pub use records::KeyedRecordState;
 pub use text::VmString;
@@ -31,6 +35,8 @@ pub use vi_core::call::{Vector2, Vector3, Vector4};
 pub struct NativeInfo {
   /// `_0x…`, the hash, for a command nobody has named.
   pub name: &'static str,
+  /// The other names the command is known by: the one a GTA V native has, or one this project gave it before.
+  pub aliases: &'static [&'static str],
   pub hash: u64,
   /// The evidence for what the name says, from 0 to 100, where the name table has it.
   pub confidence: Option<u8>,

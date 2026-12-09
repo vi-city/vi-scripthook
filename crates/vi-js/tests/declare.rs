@@ -100,24 +100,54 @@ fn the_types_are_those_the_signatures_name() {
   let all = declare::types(vi_natives::NATIVES);
   assert!(all.contains("type Vector3 = { x: number; y: number; z: number };\n"));
   assert!(all.contains("type KeyedRecordState = { first: number; second: number; flags: number };\n"));
-  assert!(all.contains(
-    "/** `ped`: 32 hex digits, as a command gave it. `null` is one that is all zero. */\ntype Ped = string;\n"
-  ));
-  assert!(all.contains("/** `blip`: 16 hex digits, as a command gave it. */\ntype Blip = string;\n"));
+  assert!(
+    all.contains("/** `blip`: 16 hex digits, as a command gave it. */\ntype Blip = string & GameType<\"blip\">;\n")
+  );
   // JavaScript has an `Object` of its own.
-  assert!(all.contains("type GameObject = string;\n"));
+  assert!(all.contains("type GameObject = Entity & GameType<\"object\">;\n"));
   assert!(!all.contains("type Object "));
 
   let one = declare::types([native("GET_LOCAL_PLAYER_PED")]);
-  assert!(one.contains("type Ped = string;\n"));
   assert!(!one.contains("type Blip "));
+  assert!(!one.contains("type Vehicle "));
 }
 
 #[test]
-fn every_command_has_a_name_of_its_own_and_a_signature_unless_it_takes_a_raw_pointer() {
+fn a_type_is_a_string_the_editor_tells_from_the_others_and_takes_for_the_type_it_extends() {
+  // A ped is declared with the entity it is one of, though the command names the ped only.
+  let types = declare::types([native("GET_LOCAL_PLAYER_PED")]);
+  assert!(
+    types
+      .contains("type GameType<Name extends string> = { readonly [__gameType]: { readonly [Key in Name]: true } };\n")
+  );
+  assert!(types.contains(concat!(
+    "/** `entity`: 32 hex digits, as a command gave it. `null` is one that is all zero. */\n",
+    "type Entity = string & GameType<\"entity\">;\n"
+  )));
+  assert!(types.contains(concat!(
+    "/** `ped`: 32 hex digits, as a command gave it. `null` is one that is all zero. Taken wherever `Entity` is. */\n",
+    "type Ped = Entity & GameType<\"ped\">;\n"
+  )));
+  assert_eq!(
+    vi_natives::SUBTYPES,
+    [("object", "entity"), ("ped", "entity"), ("vehicle", "entity")]
+  );
+}
+
+#[test]
+fn a_command_has_its_aliases_as_other_names() {
+  assert_eq!(declare::aliases(native("GET_LOCAL_PLAYER_PED")), ["playerPedId"]);
+  assert_eq!(declare::aliases(native("GET_ENTITY_COORDS")), [""; 0]);
+}
+
+#[test]
+fn every_command_has_names_of_its_own_and_a_signature_unless_it_takes_a_raw_pointer() {
   let mut names = HashSet::new();
   for native in vi_natives::NATIVES {
     assert!(names.insert(declare::name(native)), "{} twice", declare::name(native));
+    for alias in declare::aliases(native) {
+      assert!(names.insert(alias.clone()), "{alias} twice");
+    }
     let raw = native
       .params
       .iter()

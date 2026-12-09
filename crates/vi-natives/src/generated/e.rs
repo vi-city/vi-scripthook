@@ -79,8 +79,9 @@ pub unsafe fn enable_dispatch_law_2(ped: crate::types::Ped, enabled: bool) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn enable_entity_component_state_257(entity: crate::types::Entity) {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn enable_entity_component_state_257(entity: impl Into<crate::types::Entity>) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x765B9BD2CFF1E0E3, &mut __args, &mut []) };
 }
@@ -451,15 +452,16 @@ pub unsafe fn explode_vehicle(
   vehicle: crate::types::Vehicle,
   reserved: u64,
   use_occupant: bool,
-  source_entity: crate::types::Entity,
+  source_entity: impl Into<crate::types::Entity>,
 ) {
+  let __p3: crate::types::Entity = source_entity.into();
   let mut __args = [
     vehicle.0[0],
     vehicle.0[1],
     reserved,
     u64::from(use_occupant),
-    source_entity.0[0],
-    source_entity.0[1],
+    __p3.0[0],
+    __p3.0[1],
   ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x13A896288A231261, &mut __args, &mut []) };

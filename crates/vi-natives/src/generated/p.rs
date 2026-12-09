@@ -218,8 +218,9 @@ pub unsafe fn pin_interior_in_memory(interior: crate::types::Interior) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn pin_map_entity(entity: crate::types::Entity) -> i32 {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn pin_map_entity(entity: impl Into<crate::types::Entity>) -> i32 {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBD3E412C555348BB, &mut __args, &mut __ret) };
@@ -233,8 +234,9 @@ pub unsafe fn pin_map_entity(entity: crate::types::Entity) -> i32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn place_entity_on_ground_properly(entity: crate::types::Entity, placement_option: bool) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(placement_option)];
+pub unsafe fn place_entity_on_ground_properly(entity: impl Into<crate::types::Entity>, placement_option: bool) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(placement_option)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x6188D2D66A786EC4, &mut __args, &mut __ret) };
@@ -281,8 +283,12 @@ pub unsafe fn play_ambient_speech_from_position_native(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn play_entity_scripted_anim(entity: crate::types::Entity, animation_data: *const ::core::ffi::c_void) {
-  let mut __args = [entity.0[0], entity.0[1], animation_data as u64];
+pub unsafe fn play_entity_scripted_anim(
+  entity: impl Into<crate::types::Entity>,
+  animation_data: *const ::core::ffi::c_void,
+) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], animation_data as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB818030E885E113A, &mut __args, &mut []) };
 }
@@ -399,6 +405,18 @@ pub unsafe fn play_scripted_sound_with_params(
   unsafe { crate::invoke(0x8EC3AB43B3C128B2, &mut __args, &mut []) };
 }
 
+/// `PLAYER_PED_ID`: another name for [`get_local_player_ped`](crate::commands::get_local_player_ped), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `get_local_player_ped`: use that")]
+#[inline]
+pub unsafe fn player_ped_id() -> crate::types::Ped {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::get_local_player_ped() }
+}
+
 /// `POINT_CAM_AT_COORD` (`0xE3C5BF3D6B74C6CB`), name confidence 99 of 100. No return value.
 ///
 /// # Safety
@@ -421,15 +439,16 @@ pub unsafe fn point_cam_at_coord(camera: crate::types::Camera, position: crate::
 #[inline]
 pub unsafe fn point_cam_at_entity(
   camera: crate::types::Camera,
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   offset: crate::Vector3,
   offset_in_entity_space: bool,
 ) {
+  let __p1: crate::types::Entity = entity.into();
   let __p2 = offset.to_cells();
   let mut __args = [
     camera.0[0],
-    entity.0[0],
-    entity.0[1],
+    __p1.0[0],
+    __p1.0[1],
     __p2[0],
     __p2[1],
     u64::from(offset_in_entity_space),
@@ -515,13 +534,14 @@ pub unsafe fn prepare_character_switch_at_coords(position: crate::Vector3) {
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn prevent_collection_of_portable_pickup(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   prevent_collection: bool,
   use_secondary_flag: bool,
 ) {
+  let __p0: crate::types::Entity = entity.into();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     u64::from(prevent_collection),
     u64::from(use_secondary_flag),
   ];

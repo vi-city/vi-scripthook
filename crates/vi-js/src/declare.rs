@@ -16,6 +16,12 @@ type Vector3 = { x: number; y: number; z: number };
 /** Four numbers: a quaternion is one. */
 type Vector4 = { x: number; y: number; z: number; w: number };
 type KeyedRecordState = { first: number; second: number; flags: number };
+declare const __gameType: unique symbol;
+/**
+ * What tells a value of one of the game's types from a plain string, and from a value of another type. It is there
+ * for the editor only: when a script runs, the value is the string a command gave.
+ */
+type GameType<Name extends string> = { readonly [__gameType]: { readonly [Key in Name]: true } };
 ";
 
 /// Names a parameter cannot have in TypeScript.
@@ -34,13 +40,24 @@ const RESERVED: [&str; 12] = [
   "with",
 ];
 
-/// The types the signatures of `natives` name: built-in types, and a name for every type of the prototypes that a
-/// script only carries from one command to another.
+/// The type a type of the prototypes extends: a ped is an entity.
+fn extended(ty: &str) -> Option<&'static str> {
+  let found = vi_natives::SUBTYPES.iter().find(|(narrower, _)| *narrower == ty);
+  found.map(|(_, wider)| *wider)
+}
+
+/// The types the signatures of `natives` name: built-in types, and a type for every type of the prototypes that a
+/// script only carries from one command to another. Each is a string the editor tells from the others, and takes
+/// for the type it extends: a `Ped` is passed where an `Entity` is taken, a `Vehicle` is not passed for a `Ped`.
 pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   let mut carried = BTreeMap::new();
   let mut note = |value: Value| {
-    if let Value::Opaque { name, cells } = value {
+    let Value::Opaque { name, cells } = value else { return };
+    // A type is declared with the types it extends, which its own declaration names.
+    let mut ty = Some(name);
+    while let Some(name) = ty {
       carried.insert(type_name(name), (name, cells));
+      ty = extended(name);
     }
   };
   for native in natives {
@@ -60,8 +77,13 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
     } else {
       ""
     };
+    let (also, base) = match extended(name) {
+      Some(wider) => (format!(" Taken wherever `{}` is.", type_name(wider)), type_name(wider)),
+      None => (String::new(), "string".to_owned()),
+    };
     text.push_str(&format!(
-      "/** `{name}`: {digits} hex digits, as a command gave it.{none} */\ntype {alias} = string;\n"
+      "/** `{name}`: {digits} hex digits, as a command gave it.{none}{also} */\n\
+       type {alias} = {base} & GameType<\"{name}\">;\n"
     ));
   }
   text
@@ -70,6 +92,11 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
 /// `GET_ENTITY_COORDS` is `natives.getEntityCoords`.
 pub fn name(native: &NativeInfo) -> String {
   bridge::camel_case(native.name)
+}
+
+/// The other names the command has on `natives`: `PLAYER_PED_ID` is `natives.playerPedId`.
+pub fn aliases(native: &NativeInfo) -> Vec<String> {
+  native.aliases.iter().map(|alias| bridge::camel_case(alias)).collect()
 }
 
 /// A parameter by the name the prototypes give it, moved off a word TypeScript keeps for itself.

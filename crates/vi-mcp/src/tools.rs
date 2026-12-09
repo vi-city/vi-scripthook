@@ -131,8 +131,9 @@ impl Server {
 #[tool_router]
 impl Server {
   #[tool(
-    description = "Find native commands of the game by words of their names. Gives each one's name, hash, how sure \
-                   the name is, how a script calls it, and what it does. Needs no game.",
+    description = "Find native commands of the game by words of their names, or of the names GTA V has for them \
+                   (`PLAYER_PED_ID`). Gives each one's name, its other names, hash, how sure the name is, how a \
+                   script calls it, and what it does. Needs no game.",
     annotations(read_only_hint = true)
   )]
   async fn search_natives(&self, Parameters(asked): Parameters<SearchNatives>) -> Result<String, String> {

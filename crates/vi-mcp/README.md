@@ -49,7 +49,7 @@ Without the game, from the signatures `vi-natives` carries as data:
 
 | Tool              | Takes                              | Gives                                                           |
 | ----------------- | ---------------------------------- | --------------------------------------------------------------- |
-| `search_natives`  | `query`, `limit?`                  | The commands whose name contains every word of the query: name, hash, how sure the name is, the call in a script, and what the command does. |
+| `search_natives`  | `query`, `limit?`                  | The commands whose name, or one of whose aliases (the name a GTA V native has), contains every word of the query: name, aliases, hash, how sure the name is, the call in a script, and what the command does. |
 | `describe_native` | `name` or `hash`                   | One command in full: the call in a script, what it does, each parameter as its prototype has it, what it returns. |
 
 With the game, over the link:

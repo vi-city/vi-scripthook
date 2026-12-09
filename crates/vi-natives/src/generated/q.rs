@@ -214,8 +214,9 @@ pub unsafe fn queue_descriptor_pair_task_command_ad(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn queue_entity_component_index_for_all_entries(entry_index: i32, entity: crate::types::Entity) {
-  let mut __args = [i64::from(entry_index) as u64, entity.0[0], entity.0[1]];
+pub unsafe fn queue_entity_component_index_for_all_entries(entry_index: i32, entity: impl Into<crate::types::Entity>) {
+  let __p1: crate::types::Entity = entity.into();
+  let mut __args = [i64::from(entry_index) as u64, __p1.0[0], __p1.0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9260B80BE1CB2C3A, &mut __args, &mut []) };
 }
@@ -228,17 +229,18 @@ pub unsafe fn queue_entity_component_index_for_all_entries(entry_index: i32, ent
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn queue_entity_coords_and_heading(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   position: crate::Vector3,
   heading: f32,
   placement_option_a: bool,
   placement_option_b: bool,
   placement_range: f32,
 ) {
+  let __p0: crate::types::Entity = entity.into();
   let __p1 = position.to_cells();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     __p1[0],
     __p1[1],
     u64::from(heading.to_bits()),
@@ -257,8 +259,9 @@ pub unsafe fn queue_entity_coords_and_heading(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn queue_entity_flag_update(entity: crate::types::Entity, enabled: bool) {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(enabled)];
+pub unsafe fn queue_entity_flag_update(entity: impl Into<crate::types::Entity>, enabled: bool) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(enabled)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFBAFD3343AD46B39, &mut __args, &mut []) };
 }
@@ -271,7 +274,7 @@ pub unsafe fn queue_entity_flag_update(entity: crate::types::Entity, enabled: bo
 #[inline]
 pub unsafe fn queue_entity_keyed_spatial_command(
   owner: crate::types::HandlePair,
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   entry_key: u32,
   x: f32,
   y: f32,
@@ -279,11 +282,12 @@ pub unsafe fn queue_entity_keyed_spatial_command(
   fourth_value: f32,
   flags: u32,
 ) {
+  let __p1: crate::types::Entity = entity.into();
   let mut __args = [
     owner.0[0],
     owner.0[1],
-    entity.0[0],
-    entity.0[1],
+    __p1.0[0],
+    __p1.0[1],
     u64::from(entry_key),
     u64::from(x.to_bits()),
     u64::from(y.to_bits()),
@@ -302,7 +306,7 @@ pub unsafe fn queue_entity_keyed_spatial_command(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn queue_entity_ped_context_request(
-  source: crate::types::Entity,
+  source: impl Into<crate::types::Entity>,
   entry_key: u32,
   ped: crate::types::Ped,
   mode: u32,
@@ -311,9 +315,10 @@ pub unsafe fn queue_entity_ped_context_request(
   interval: f32,
   final_option: bool,
 ) {
+  let __p0: crate::types::Entity = source.into();
   let mut __args = [
-    source.0[0],
-    source.0[1],
+    __p0.0[0],
+    __p0.0[1],
     u64::from(entry_key),
     ped.0[0],
     ped.0[1],
@@ -335,7 +340,7 @@ pub unsafe fn queue_entity_ped_context_request(
 #[inline]
 pub unsafe fn queue_entity_position_task_command_44(
   owner: crate::types::HandlePair,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   position: crate::Vector3,
   first_value: f32,
   mode: u32,
@@ -346,12 +351,13 @@ pub unsafe fn queue_entity_position_task_command_44(
   reserved_third: u64,
   second_option: bool,
 ) {
+  let __p1: crate::types::Entity = target.into();
   let __p2 = position.to_cells();
   let mut __args = [
     owner.0[0],
     owner.0[1],
-    target.0[0],
-    target.0[1],
+    __p1.0[0],
+    __p1.0[1],
     __p2[0],
     __p2[1],
     u64::from(first_value.to_bits()),
@@ -374,7 +380,7 @@ pub unsafe fn queue_entity_position_task_command_44(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn queue_entity_record_batch_type_43(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   first_values: crate::types::ManagedArray,
   reserved: u64,
   second_values: crate::types::ManagedArray,
@@ -383,9 +389,10 @@ pub unsafe fn queue_entity_record_batch_type_43(
   first_option: bool,
   second_option: bool,
 ) {
+  let __p0: crate::types::Entity = entity.into();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     first_values.0[0],
     reserved,
     second_values.0[0],
@@ -405,16 +412,18 @@ pub unsafe fn queue_entity_record_batch_type_43(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn queue_entity_related_task_145(
-  entity: crate::types::Entity,
-  related_entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
+  related_entity: impl Into<crate::types::Entity>,
   selector: u32,
   value: f32,
 ) {
+  let __p0: crate::types::Entity = entity.into();
+  let __p1: crate::types::Entity = related_entity.into();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
-    related_entity.0[0],
-    related_entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
+    __p1.0[0],
+    __p1.0[1],
     u64::from(selector),
     u64::from(value.to_bits()),
   ];
@@ -430,7 +439,7 @@ pub unsafe fn queue_entity_related_task_145(
 #[inline]
 pub unsafe fn queue_entity_spatial_task_88(
   owner: crate::types::HandlePair,
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   position: crate::Vector3,
   first_value: f32,
   second_value: f32,
@@ -438,12 +447,13 @@ pub unsafe fn queue_entity_spatial_task_88(
   flags: u32,
   option: u32,
 ) {
+  let __p1: crate::types::Entity = entity.into();
   let __p2 = position.to_cells();
   let mut __args = [
     owner.0[0],
     owner.0[1],
-    entity.0[0],
-    entity.0[1],
+    __p1.0[0],
+    __p1.0[1],
     __p2[0],
     __p2[1],
     u64::from(first_value.to_bits()),
@@ -463,16 +473,17 @@ pub unsafe fn queue_entity_spatial_task_88(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn queue_entity_target_keyed_command(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   target: crate::types::HandlePair,
   first_value: f32,
   first_key: u32,
   second_key: u32,
   second_value: f32,
 ) {
+  let __p0: crate::types::Entity = entity.into();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     target.0[0],
     target.0[1],
     u64::from(first_value.to_bits()),
@@ -492,18 +503,19 @@ pub unsafe fn queue_entity_target_keyed_command(
 #[inline]
 pub unsafe fn queue_entity_target_timed_spatial_task(
   owner: crate::types::HandlePair,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   position: crate::Vector3,
   radius: f32,
   timeout: i32,
   flags: u32,
 ) {
+  let __p1: crate::types::Entity = target.into();
   let __p2 = position.to_cells();
   let mut __args = [
     owner.0[0],
     owner.0[1],
-    target.0[0],
-    target.0[1],
+    __p1.0[0],
+    __p1.0[1],
     __p2[0],
     __p2[1],
     u64::from(radius.to_bits()),
@@ -522,7 +534,7 @@ pub unsafe fn queue_entity_target_timed_spatial_task(
 #[inline]
 pub unsafe fn queue_entity_task_76_with_scalars(
   owner: crate::types::HandlePair,
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   enabled: bool,
   mode: u32,
   first_value: f32,
@@ -531,11 +543,12 @@ pub unsafe fn queue_entity_task_76_with_scalars(
   fourth_value: f32,
   flags: u32,
 ) {
+  let __p1: crate::types::Entity = entity.into();
   let mut __args = [
     owner.0[0],
     owner.0[1],
-    entity.0[0],
-    entity.0[1],
+    __p1.0[0],
+    __p1.0[1],
     u64::from(enabled),
     u64::from(mode),
     u64::from(first_value.to_bits()),
@@ -554,8 +567,13 @@ pub unsafe fn queue_entity_task_76_with_scalars(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn queue_entity_transition_flags(entity: crate::types::Entity, first_flag: bool, second_flag: bool) {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(first_flag), u64::from(second_flag)];
+pub unsafe fn queue_entity_transition_flags(
+  entity: impl Into<crate::types::Entity>,
+  first_flag: bool,
+  second_flag: bool,
+) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(first_flag), u64::from(second_flag)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xDB223C24C0253DD2, &mut __args, &mut []) };
 }
@@ -566,8 +584,9 @@ pub unsafe fn queue_entity_transition_flags(entity: crate::types::Entity, first_
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn queue_entity_typed_update(update_type: u32, entity: crate::types::Entity) {
-  let mut __args = [u64::from(update_type), entity.0[0], entity.0[1]];
+pub unsafe fn queue_entity_typed_update(update_type: u32, entity: impl Into<crate::types::Entity>) {
+  let __p1: crate::types::Entity = entity.into();
+  let mut __args = [u64::from(update_type), __p1.0[0], __p1.0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x46D70CF796A253D2, &mut __args, &mut []) };
 }
@@ -624,7 +643,7 @@ pub unsafe fn queue_extended_target_ped_spatial_task(
 #[inline]
 pub unsafe fn queue_extended_vehicle_spatial_task(
   owner: crate::types::HandlePair,
-  first_target: crate::types::Entity,
+  first_target: impl Into<crate::types::Entity>,
   vehicle: crate::types::Vehicle,
   mode: u32,
   flags: u32,
@@ -632,11 +651,12 @@ pub unsafe fn queue_extended_vehicle_spatial_task(
   first_value: f32,
   second_value: f32,
 ) {
+  let __p1: crate::types::Entity = first_target.into();
   let mut __args = [
     owner.0[0],
     owner.0[1],
-    first_target.0[0],
-    first_target.0[1],
+    __p1.0[0],
+    __p1.0[1],
     vehicle.0[0],
     vehicle.0[1],
     u64::from(mode),
@@ -1678,20 +1698,21 @@ pub unsafe fn queue_ped_descriptor_task_command_ad(
 pub unsafe fn queue_ped_entity_task_with_owner_options(
   owner: crate::types::HandlePair,
   ped: crate::types::Ped,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   first_mode: u32,
   enabled: bool,
   first_value: f32,
   second_value: f32,
   flags: u32,
 ) {
+  let __p2: crate::types::Entity = target.into();
   let mut __args = [
     owner.0[0],
     owner.0[1],
     ped.0[0],
     ped.0[1],
-    target.0[0],
-    target.0[1],
+    __p2.0[0],
+    __p2.0[1],
     u64::from(first_mode),
     u64::from(enabled),
     u64::from(first_value.to_bits()),
@@ -2145,19 +2166,20 @@ pub unsafe fn queue_ped_vehicle_spatial_task(
 pub unsafe fn queue_ped_vehicle_spatial_task_for_entity(
   ped: crate::types::Ped,
   vehicle: crate::types::Vehicle,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   mode: u32,
   first_value: f32,
   flags: u32,
   second_value: f32,
 ) {
+  let __p2: crate::types::Entity = target.into();
   let mut __args = [
     ped.0[0],
     ped.0[1],
     vehicle.0[0],
     vehicle.0[1],
-    target.0[0],
-    target.0[1],
+    __p2.0[0],
+    __p2.0[1],
     u64::from(mode),
     u64::from(first_value.to_bits()),
     u64::from(flags),
@@ -2176,7 +2198,7 @@ pub unsafe fn queue_ped_vehicle_spatial_task_for_entity(
 pub unsafe fn queue_ped_vehicle_target_task(
   ped: crate::types::Ped,
   vehicle: crate::types::Vehicle,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   mode: u32,
   first_value: f32,
   flags: u32,
@@ -2184,13 +2206,14 @@ pub unsafe fn queue_ped_vehicle_target_task(
   third_value: f32,
   enabled: bool,
 ) {
+  let __p2: crate::types::Entity = target.into();
   let mut __args = [
     ped.0[0],
     ped.0[1],
     vehicle.0[0],
     vehicle.0[1],
-    target.0[0],
-    target.0[1],
+    __p2.0[0],
+    __p2.0[1],
     u64::from(mode),
     u64::from(first_value.to_bits()),
     u64::from(flags),
@@ -2311,7 +2334,7 @@ pub unsafe fn queue_ped_vehicle_task_213(
 pub unsafe fn queue_ped_vehicle_task_with_position_options(
   ped: crate::types::Ped,
   vehicle: crate::types::Vehicle,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   options: crate::types::HandlePair,
   speed: f32,
   mode: u32,
@@ -2320,14 +2343,15 @@ pub unsafe fn queue_ped_vehicle_task_with_position_options(
   second_option: bool,
   position: crate::Vector3,
 ) {
+  let __p2: crate::types::Entity = target.into();
   let __p9 = position.to_cells();
   let mut __args = [
     ped.0[0],
     ped.0[1],
     vehicle.0[0],
     vehicle.0[1],
-    target.0[0],
-    target.0[1],
+    __p2.0[0],
+    __p2.0[1],
     options.0[0],
     options.0[1],
     u64::from(speed.to_bits()),
@@ -2351,7 +2375,7 @@ pub unsafe fn queue_ped_vehicle_task_with_position_options(
 pub unsafe fn queue_ped_vehicle_task_with_three_scalars(
   ped: crate::types::Ped,
   vehicle: crate::types::Vehicle,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   mode: u32,
   first_value: f32,
   flags: u32,
@@ -2359,13 +2383,14 @@ pub unsafe fn queue_ped_vehicle_task_with_three_scalars(
   third_value: f32,
   enabled: bool,
 ) {
+  let __p2: crate::types::Entity = target.into();
   let mut __args = [
     ped.0[0],
     ped.0[1],
     vehicle.0[0],
     vehicle.0[1],
-    target.0[0],
-    target.0[1],
+    __p2.0[0],
+    __p2.0[1],
     u64::from(mode),
     u64::from(first_value.to_bits()),
     u64::from(flags),
@@ -3408,7 +3433,7 @@ pub unsafe fn queue_two_position_spatial_request_with_entity(
   fourth_value: f32,
   fifth_value: f32,
   second_option: bool,
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   sixth_value: f32,
   seventh_value: f32,
   eighth_value: f32,
@@ -3416,6 +3441,7 @@ pub unsafe fn queue_two_position_spatial_request_with_entity(
 ) -> u32 {
   let __p0 = first_position.to_cells();
   let __p1 = second_position.to_cells();
+  let __p9: crate::types::Entity = entity.into();
   let mut __args = [
     __p0[0],
     __p0[1],
@@ -3428,8 +3454,8 @@ pub unsafe fn queue_two_position_spatial_request_with_entity(
     u64::from(fourth_value.to_bits()),
     u64::from(fifth_value.to_bits()),
     u64::from(second_option),
-    entity.0[0],
-    entity.0[1],
+    __p9.0[0],
+    __p9.0[1],
     u64::from(sixth_value.to_bits()),
     u64::from(seventh_value.to_bits()),
     u64::from(eighth_value.to_bits()),
@@ -3900,17 +3926,18 @@ pub unsafe fn queue_vehicle_spatial_task_with_mode_and_radius(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn queue_vehicle_spatial_task_with_radius(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   vehicle: crate::types::Vehicle,
   position: crate::Vector3,
   radius: f32,
   flags: u32,
   scale: f32,
 ) {
+  let __p0: crate::types::Entity = entity.into();
   let __p2 = position.to_cells();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     vehicle.0[0],
     vehicle.0[1],
     __p2[0],

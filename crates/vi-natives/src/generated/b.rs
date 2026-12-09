@@ -39,8 +39,9 @@ pub unsafe fn begin_take_high_quality_photo() -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn bind_entity_to_registry_record(entity: crate::types::Entity, registry_key: u32) {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(registry_key)];
+pub unsafe fn bind_entity_to_registry_record(entity: impl Into<crate::types::Entity>, registry_key: u32) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(registry_key)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC8F5969A8EA2F52B, &mut __args, &mut []) };
 }
@@ -83,8 +84,9 @@ pub unsafe fn bind_outfit_collection_to_group_entry(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn bind_scoped_entity_handle_kind_4bd3e199(key: u32, entity: crate::types::Entity) -> bool {
-  let mut __args = [u64::from(key), entity.0[0], entity.0[1]];
+pub unsafe fn bind_scoped_entity_handle_kind_4bd3e199(key: u32, entity: impl Into<crate::types::Entity>) -> bool {
+  let __p1: crate::types::Entity = entity.into();
+  let mut __args = [u64::from(key), __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB9CEA79AAB8FE916, &mut __args, &mut __ret) };
@@ -113,8 +115,9 @@ pub unsafe fn bind_scoped_scenario_point(key: u32, point: crate::types::Scenario
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn bind_script_named_handle(name_key: u32, entity: crate::types::Entity) -> bool {
-  let mut __args = [u64::from(name_key), entity.0[0], entity.0[1]];
+pub unsafe fn bind_script_named_handle(name_key: u32, entity: impl Into<crate::types::Entity>) -> bool {
+  let __p1: crate::types::Entity = entity.into();
+  let mut __args = [u64::from(name_key), __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9C8B8128C3FA0054, &mut __args, &mut __ret) };

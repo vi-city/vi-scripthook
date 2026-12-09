@@ -39,9 +39,10 @@ pub fn row(wrapper: &Wrapper) -> String {
     Ret::Plain(plain) => format!("Some({})", value(plain)),
   };
   format!(
-    "  crate::NativeInfo {{ name: \"{}\", hash: 0x{:016X}, confidence: {:?}, comment: {:?}, params: &[{}], ret: {ret} \
-     }},\n",
+    "  crate::NativeInfo {{ name: \"{}\", aliases: &{:?}, hash: 0x{:016X}, confidence: {:?}, comment: {:?}, params: \
+     &[{}], ret: {ret} }},\n",
     wrapper.command,
+    wrapper.aliases,
     wrapper.hash,
     wrapper.confidence,
     wrapper.comment,

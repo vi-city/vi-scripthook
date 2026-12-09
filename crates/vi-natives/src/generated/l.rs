@@ -55,8 +55,8 @@ pub unsafe fn load_camera_data_dict(dictionary_key: u32) {
   unsafe { crate::invoke(0x389BC6BE95B2DDB0, &mut __args, &mut []) };
 }
 
-/// `LOCK_PROPERTY_REGISTRATION` (`0x973E4D2E393FF19E`), name confidence 98 of 100. Locks further additions to the
-/// property registration table.
+/// `LOCK_PROPERTY_REGISTRATION` (`0x973E4D2E393FF19E`), name confidence 98 of 100. Also `DECOR_REGISTER_LOCK`. Locks
+/// further additions to the property registration table.
 ///
 /// # Safety
 ///

@@ -35,8 +35,9 @@ pub unsafe fn identity_unsigned_dword_alternate(value: u32) -> u32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn increment_entity_counter(entity: crate::types::Entity) {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn increment_entity_counter(entity: impl Into<crate::types::Entity>) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC5B54E29C0F739E9, &mut __args, &mut []) };
 }
@@ -59,8 +60,9 @@ pub unsafe fn increment_keyed_runtime_record_counter(entry_id: u32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn initialize_entity_bone_physics_state(entity: crate::types::Entity, bone_index: i32) {
-  let mut __args = [entity.0[0], entity.0[1], i64::from(bone_index) as u64];
+pub unsafe fn initialize_entity_bone_physics_state(entity: impl Into<crate::types::Entity>, bone_index: i32) {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], i64::from(bone_index) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x1A909A105245CF7D, &mut __args, &mut []) };
 }
@@ -2569,8 +2571,9 @@ pub unsafe fn is_either_runtime_state_object_active() -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_a_ped(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_a_ped(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD225B15A307E896E, &mut __args, &mut __ret) };
@@ -2584,8 +2587,9 @@ pub unsafe fn is_entity_a_ped(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_a_vehicle(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_a_vehicle(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xA03313B33C26950B, &mut __args, &mut __ret) };
@@ -2599,8 +2603,9 @@ pub unsafe fn is_entity_a_vehicle(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_an_object(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_an_object(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5C8A0210F5D85AB9, &mut __args, &mut __ret) };
@@ -2614,8 +2619,9 @@ pub unsafe fn is_entity_an_object(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_an_object_2(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_an_object_2(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x59E344EF18B41429, &mut __args, &mut __ret) };
@@ -2630,18 +2636,19 @@ pub unsafe fn is_entity_an_object_2(entity: crate::types::Entity) -> bool {
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn is_entity_at_coord(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   position: crate::Vector3,
   tolerance: crate::Vector3,
   option_a: bool,
   option_b: bool,
   mode: i32,
 ) -> bool {
+  let __p0: crate::types::Entity = entity.into();
   let __p1 = position.to_cells();
   let __p2 = tolerance.to_cells();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     __p1[0],
     __p1[1],
     __p2[0],
@@ -2664,19 +2671,21 @@ pub unsafe fn is_entity_at_coord(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn is_entity_at_entity(
-  entity: crate::types::Entity,
-  target: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
+  target: impl Into<crate::types::Entity>,
   tolerance: crate::Vector3,
   option_a: bool,
   option_b: bool,
   mode: i32,
 ) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let __p1: crate::types::Entity = target.into();
   let __p2 = tolerance.to_cells();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
-    target.0[0],
-    target.0[1],
+    __p0.0[0],
+    __p0.0[1],
+    __p1.0[0],
+    __p1.0[1],
     __p2[0],
     __p2[1],
     u64::from(option_a),
@@ -2696,8 +2705,9 @@ pub unsafe fn is_entity_at_entity(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_attached_to_any_object(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_attached_to_any_object(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x870FE54CCF93E09E, &mut __args, &mut __ret) };
@@ -2711,8 +2721,9 @@ pub unsafe fn is_entity_attached_to_any_object(entity: crate::types::Entity) -> 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_attached_to_any_ped(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_attached_to_any_ped(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x12D3576537BEEAC2, &mut __args, &mut __ret) };
@@ -2726,12 +2737,29 @@ pub unsafe fn is_entity_attached_to_any_ped(entity: crate::types::Entity) -> boo
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_attached_to_any_vehicle(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_attached_to_any_vehicle(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD18C98B6ED2091F2, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `IS_ENTITY_ATTACHED_TO_ENTITY`: another name for [`are_entities_attached`](crate::commands::are_entities_attached),
+/// the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `are_entities_attached`: use that")]
+#[inline]
+pub unsafe fn is_entity_attached_to_entity(
+  first_entity: impl Into<crate::types::Entity>,
+  second_entity: impl Into<crate::types::Entity>,
+) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::are_entities_attached(first_entity, second_entity) }
 }
 
 /// `IS_ENTITY_ATTACHED_TO_HANDLER_FRAME` (`0x1248DF544D54C642`), name confidence 96 of 100. Returns whether the entity
@@ -2743,9 +2771,10 @@ pub unsafe fn is_entity_attached_to_any_vehicle(entity: crate::types::Entity) ->
 #[inline]
 pub unsafe fn is_entity_attached_to_handler_frame(
   vehicle: crate::types::Vehicle,
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
 ) -> bool {
-  let mut __args = [vehicle.0[0], vehicle.0[1], entity.0[0], entity.0[1]];
+  let __p1: crate::types::Entity = entity.into();
+  let mut __args = [vehicle.0[0], vehicle.0[1], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x1248DF544D54C642, &mut __args, &mut __ret) };
@@ -2759,8 +2788,9 @@ pub unsafe fn is_entity_attached_to_handler_frame(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_being_damaged_by_fire(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_being_damaged_by_fire(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x2308366D5BBABA6D, &mut __args, &mut __ret) };
@@ -2774,8 +2804,12 @@ pub unsafe fn is_entity_being_damaged_by_fire(entity: crate::types::Entity) -> b
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_bone_physics_entry_unassigned(entity: crate::types::Entity, bone_index: i32) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], i64::from(bone_index) as u64];
+pub unsafe fn is_entity_bone_physics_entry_unassigned(
+  entity: impl Into<crate::types::Entity>,
+  bone_index: i32,
+) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], i64::from(bone_index) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD336C4798690C1D2, &mut __args, &mut __ret) };
@@ -2789,8 +2823,12 @@ pub unsafe fn is_entity_bone_physics_entry_unassigned(entity: crate::types::Enti
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_bone_physics_entry_unassigned_2(entity: crate::types::Entity, bone_index: i32) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], i64::from(bone_index) as u64];
+pub unsafe fn is_entity_bone_physics_entry_unassigned_2(
+  entity: impl Into<crate::types::Entity>,
+  bone_index: i32,
+) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], i64::from(bone_index) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x6289CDECA0F87635, &mut __args, &mut __ret) };
@@ -2804,8 +2842,9 @@ pub unsafe fn is_entity_bone_physics_entry_unassigned_2(entity: crate::types::En
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_bone_physics_flag_clear(entity: crate::types::Entity, bone_index: i32) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], i64::from(bone_index) as u64];
+pub unsafe fn is_entity_bone_physics_flag_clear(entity: impl Into<crate::types::Entity>, bone_index: i32) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], i64::from(bone_index) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC7AE675388554FF1, &mut __args, &mut __ret) };
@@ -2819,8 +2858,12 @@ pub unsafe fn is_entity_bone_physics_flag_clear(entity: crate::types::Entity, bo
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_bone_position_ratio_available(entity: crate::types::Entity, bone_index: i32) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], i64::from(bone_index) as u64];
+pub unsafe fn is_entity_bone_position_ratio_available(
+  entity: impl Into<crate::types::Entity>,
+  bone_index: i32,
+) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], i64::from(bone_index) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x36281907A619C964, &mut __args, &mut __ret) };
@@ -2834,8 +2877,9 @@ pub unsafe fn is_entity_bone_position_ratio_available(entity: crate::types::Enti
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_channel_record_active(entity: crate::types::Entity, channel: u32) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(channel)];
+pub unsafe fn is_entity_channel_record_active(entity: impl Into<crate::types::Entity>, channel: u32) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(channel)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x58F42912BE725C5A, &mut __args, &mut __ret) };
@@ -2849,8 +2893,9 @@ pub unsafe fn is_entity_channel_record_active(entity: crate::types::Entity, chan
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_component_dword_258_nonzero(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_component_dword_258_nonzero(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4E8B8FB65B80AA74, &mut __args, &mut __ret) };
@@ -2864,8 +2909,12 @@ pub unsafe fn is_entity_component_dword_258_nonzero(entity: crate::types::Entity
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_component_flag_10_bit_22_or_23_set(entity: crate::types::Entity, include_bit23: bool) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(include_bit23)];
+pub unsafe fn is_entity_component_flag_10_bit_22_or_23_set(
+  entity: impl Into<crate::types::Entity>,
+  include_bit23: bool,
+) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(include_bit23)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x7F09F2655807E344, &mut __args, &mut __ret) };
@@ -2879,8 +2928,9 @@ pub unsafe fn is_entity_component_flag_10_bit_22_or_23_set(entity: crate::types:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_component_flag_2c_or_b8_bit_31_set(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_component_flag_2c_or_b8_bit_31_set(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x70F28D9770A7C5A7, &mut __args, &mut __ret) };
@@ -2894,8 +2944,9 @@ pub unsafe fn is_entity_component_flag_2c_or_b8_bit_31_set(entity: crate::types:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_component_indexed_flag_set(entity: crate::types::Entity, flag_index: u32) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(flag_index)];
+pub unsafe fn is_entity_component_indexed_flag_set(entity: impl Into<crate::types::Entity>, flag_index: u32) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(flag_index)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBA0B3E22173F9FD0, &mut __args, &mut __ret) };
@@ -2909,8 +2960,9 @@ pub unsafe fn is_entity_component_indexed_flag_set(entity: crate::types::Entity,
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_component_state_flag_set(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_component_state_flag_set(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB7CABC5805CB43F8, &mut __args, &mut __ret) };
@@ -2924,12 +2976,26 @@ pub unsafe fn is_entity_component_state_flag_set(entity: crate::types::Entity) -
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_consumed_by_fire(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_consumed_by_fire(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3F29A69C323DACAA, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `IS_ENTITY_DEAD`: another name for [`is_entity_missing_or_dead`](crate::commands::is_entity_missing_or_dead), the
+/// same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `is_entity_missing_or_dead`: use that")]
+#[inline]
+pub unsafe fn is_entity_dead(entity: impl Into<crate::types::Entity>) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::is_entity_missing_or_dead(entity) }
 }
 
 /// `IS_ENTITY_FLAG_36_BIT_1_SET` (`0xA848BFF0F7C2B682`), name confidence 91 of 100. True when the resolved entity has
@@ -2939,8 +3005,9 @@ pub unsafe fn is_entity_consumed_by_fire(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_flag_36_bit_1_set(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_flag_36_bit_1_set(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xA848BFF0F7C2B682, &mut __args, &mut __ret) };
@@ -2954,8 +3021,9 @@ pub unsafe fn is_entity_flag_36_bit_1_set(entity: crate::types::Entity) -> bool 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_fully_looted(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_fully_looted(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFD17A8A9721BE166, &mut __args, &mut __ret) };
@@ -2969,8 +3037,9 @@ pub unsafe fn is_entity_fully_looted(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_in_air(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_in_air(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB68DFF497791C813, &mut __args, &mut __ret) };
@@ -2985,18 +3054,19 @@ pub unsafe fn is_entity_in_air(entity: crate::types::Entity) -> bool {
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn is_entity_in_area(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   minimum: crate::Vector3,
   maximum: crate::Vector3,
   option_a: bool,
   option_b: bool,
   mode: i32,
 ) -> bool {
+  let __p0: crate::types::Entity = entity.into();
   let __p1 = minimum.to_cells();
   let __p2 = maximum.to_cells();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     __p1[0],
     __p1[1],
     __p2[0],
@@ -3019,10 +3089,12 @@ pub unsafe fn is_entity_in_area(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn is_entity_in_entity_component_list(
-  entity: crate::types::Entity,
-  candidate: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
+  candidate: impl Into<crate::types::Entity>,
 ) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], candidate.0[0], candidate.0[1]];
+  let __p0: crate::types::Entity = entity.into();
+  let __p1: crate::types::Entity = candidate.into();
+  let mut __args = [__p0.0[0], __p0.0[1], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD02B687D871EB9E6, &mut __args, &mut __ret) };
@@ -3036,8 +3108,9 @@ pub unsafe fn is_entity_in_entity_component_list(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_in_player_component_list_172(player: i32, entity: crate::types::Entity) -> bool {
-  let mut __args = [i64::from(player) as u64, entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_in_player_component_list_172(player: i32, entity: impl Into<crate::types::Entity>) -> bool {
+  let __p1: crate::types::Entity = entity.into();
+  let mut __args = [i64::from(player) as u64, __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x17E941E849DD4541, &mut __args, &mut __ret) };
@@ -3068,9 +3141,10 @@ pub unsafe fn is_entity_in_player_component_list_188(player: i32, vehicle: crate
 #[inline]
 pub unsafe fn is_entity_in_script_area_secondary_lists(
   area_volume: crate::types::VolumeId,
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
 ) -> bool {
-  let mut __args = [area_volume.0[0], entity.0[0], entity.0[1]];
+  let __p1: crate::types::Entity = entity.into();
+  let mut __args = [area_volume.0[0], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xCFC87BA6400A3F2D, &mut __args, &mut __ret) };
@@ -3084,8 +3158,9 @@ pub unsafe fn is_entity_in_script_area_secondary_lists(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_in_water(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_in_water(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x53BB98DC221A3EDA, &mut __args, &mut __ret) };
@@ -3099,8 +3174,9 @@ pub unsafe fn is_entity_in_water(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_indexed_text_entry_valid(entity: crate::types::Entity, entry_index: u32) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(entry_index)];
+pub unsafe fn is_entity_indexed_text_entry_valid(entity: impl Into<crate::types::Entity>, entry_index: u32) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(entry_index)];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x93B20676CEE6B075, &mut __args, &mut __ret) };
@@ -3115,11 +3191,12 @@ pub unsafe fn is_entity_indexed_text_entry_valid(entity: crate::types::Entity, e
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn is_entity_inside_volume_shape(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   volume_id: crate::types::VolumeId,
   ped_filter: i32,
 ) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], volume_id.0[0], i64::from(ped_filter) as u64];
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], volume_id.0[0], i64::from(ped_filter) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x07A22330A969A4B0, &mut __args, &mut __ret) };
@@ -3133,8 +3210,9 @@ pub unsafe fn is_entity_inside_volume_shape(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_linked_component_flag_1043_bit_5_set(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_linked_component_flag_1043_bit_5_set(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x473BB18D1D7C82E9, &mut __args, &mut __ret) };
@@ -3148,8 +3226,9 @@ pub unsafe fn is_entity_linked_component_flag_1043_bit_5_set(entity: crate::type
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_linked_object_component_flag_29_bit_3_set(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_linked_object_component_flag_29_bit_3_set(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE18BBEDBDDCB13CC, &mut __args, &mut __ret) };
@@ -3163,8 +3242,9 @@ pub unsafe fn is_entity_linked_object_component_flag_29_bit_3_set(entity: crate:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_linked_record_count_below_limit(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_linked_record_count_below_limit(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x350ECDB6FA14F4AE, &mut __args, &mut __ret) };
@@ -3178,23 +3258,25 @@ pub unsafe fn is_entity_linked_record_count_below_limit(entity: crate::types::En
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_linked_to_current_context(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_linked_to_current_context(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x633C38B091D470EE, &mut __args, &mut __ret) };
   __ret[0] != 0
 }
 
-/// `IS_ENTITY_MISSING_OR_DEAD` (`0x18AFB44582A4E077`), name confidence 99 of 100. True when the entity handle cannot be
-/// resolved or the entity is dead.
+/// `IS_ENTITY_MISSING_OR_DEAD` (`0x18AFB44582A4E077`), name confidence 99 of 100. Also `IS_ENTITY_DEAD`. True when the
+/// entity handle cannot be resolved or the entity is dead.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_missing_or_dead(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_missing_or_dead(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x18AFB44582A4E077, &mut __args, &mut __ret) };
@@ -3208,8 +3290,9 @@ pub unsafe fn is_entity_missing_or_dead(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_occluded(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_occluded(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x7B9BA9DBEBFE7717, &mut __args, &mut __ret) };
@@ -3223,8 +3306,9 @@ pub unsafe fn is_entity_occluded(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_on_fire(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_on_fire(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x31DA83C1E4283C8E, &mut __args, &mut __ret) };
@@ -3238,8 +3322,9 @@ pub unsafe fn is_entity_on_fire(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_on_screen(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_on_screen(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x272487E09EC3EA2A, &mut __args, &mut __ret) };
@@ -3253,8 +3338,9 @@ pub unsafe fn is_entity_on_screen(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_on_train_track(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_on_train_track(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4B42F2AA7A8534F5, &mut __args, &mut __ret) };
@@ -3269,14 +3355,15 @@ pub unsafe fn is_entity_on_train_track(entity: crate::types::Entity) -> bool {
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn is_entity_playing_anim(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   dictionary_hash: u32,
   animation_hash: u32,
   task_flags: i32,
 ) -> bool {
+  let __p0: crate::types::Entity = entity.into();
   let mut __args = [
-    entity.0[0],
-    entity.0[1],
+    __p0.0[0],
+    __p0.0[1],
     u64::from(dictionary_hash),
     u64::from(animation_hash),
     i64::from(task_flags) as u64,
@@ -3295,11 +3382,12 @@ pub unsafe fn is_entity_playing_anim(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn is_entity_playing_anim_scene(
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
   task_mask: u32,
   scene: crate::types::AnimSceneReference,
 ) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(task_mask), scene.0[0], scene.0[1]];
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(task_mask), scene.0[0], scene.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x44F20B4EC549384F, &mut __args, &mut __ret) };
@@ -3315,9 +3403,10 @@ pub unsafe fn is_entity_playing_anim_scene(
 #[inline]
 pub unsafe fn is_entity_registered_in_script_area(
   volume: crate::types::VolumeId,
-  entity: crate::types::Entity,
+  entity: impl Into<crate::types::Entity>,
 ) -> bool {
-  let mut __args = [volume.0[0], entity.0[0], entity.0[1]];
+  let __p1: crate::types::Entity = entity.into();
+  let mut __args = [volume.0[0], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x692C9A9B3B0DACE6, &mut __args, &mut __ret) };
@@ -3331,8 +3420,9 @@ pub unsafe fn is_entity_registered_in_script_area(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_state_e8_code_3(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_state_e8_code_3(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB24B442EEC7E6F09, &mut __args, &mut __ret) };
@@ -3345,8 +3435,9 @@ pub unsafe fn is_entity_state_e8_code_3(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_static(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_static(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5F09479E79B97520, &mut __args, &mut __ret) };
@@ -3360,8 +3451,13 @@ pub unsafe fn is_entity_static(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_touching_entity(entity: crate::types::Entity, other_entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], other_entity.0[0], other_entity.0[1]];
+pub unsafe fn is_entity_touching_entity(
+  entity: impl Into<crate::types::Entity>,
+  other_entity: impl Into<crate::types::Entity>,
+) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let __p1: crate::types::Entity = other_entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB3C37BDC65DCFB59, &mut __args, &mut __ret) };
@@ -3375,8 +3471,9 @@ pub unsafe fn is_entity_touching_entity(entity: crate::types::Entity, other_enti
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_touching_model(entity: crate::types::Entity, model_hash: u64) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], model_hash];
+pub unsafe fn is_entity_touching_model(entity: impl Into<crate::types::Entity>, model_hash: u64) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], model_hash];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x21468974D51C1437, &mut __args, &mut __ret) };
@@ -3390,8 +3487,9 @@ pub unsafe fn is_entity_touching_model(entity: crate::types::Entity, model_hash:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_upright(entity: crate::types::Entity, max_angle_radians: f32) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(max_angle_radians.to_bits())];
+pub unsafe fn is_entity_upright(entity: impl Into<crate::types::Entity>, max_angle_radians: f32) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(max_angle_radians.to_bits())];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x2B04D9A709095027, &mut __args, &mut __ret) };
@@ -3404,8 +3502,9 @@ pub unsafe fn is_entity_upright(entity: crate::types::Entity, max_angle_radians:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_upsidedown(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_upsidedown(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBE5526B5EF621C25, &mut __args, &mut __ret) };
@@ -3419,8 +3518,9 @@ pub unsafe fn is_entity_upsidedown(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_visible(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_visible(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x805BFB3500369134, &mut __args, &mut __ret) };
@@ -3434,8 +3534,9 @@ pub unsafe fn is_entity_visible(entity: crate::types::Entity) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_visible_above_percent(entity: crate::types::Entity, threshold_percent: f32) -> bool {
-  let mut __args = [entity.0[0], entity.0[1], u64::from(threshold_percent.to_bits())];
+pub unsafe fn is_entity_visible_above_percent(entity: impl Into<crate::types::Entity>, threshold_percent: f32) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1], u64::from(threshold_percent.to_bits())];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xDD4B49BEFF1901C9, &mut __args, &mut __ret) };
@@ -3449,8 +3550,9 @@ pub unsafe fn is_entity_visible_above_percent(entity: crate::types::Entity, thre
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_visible_to_script(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_visible_to_script(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x1880CDE50DEC38DB, &mut __args, &mut __ret) };
@@ -3464,8 +3566,9 @@ pub unsafe fn is_entity_visible_to_script(entity: crate::types::Entity) -> bool 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_waiting_for_world_collision(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_entity_waiting_for_world_collision(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x23CEEE22A1E33D17, &mut __args, &mut __ret) };
@@ -3479,8 +3582,12 @@ pub unsafe fn is_entity_waiting_for_world_collision(entity: crate::types::Entity
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_entity_within_ped_perception_range(ped: crate::types::Ped, target: crate::types::Entity) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], target.0[0], target.0[1]];
+pub unsafe fn is_entity_within_ped_perception_range(
+  ped: crate::types::Ped,
+  target: impl Into<crate::types::Entity>,
+) -> bool {
+  let __p1: crate::types::Entity = target.into();
+  let mut __args = [ped.0[0], ped.0[1], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x421D6E6469061F64, &mut __args, &mut __ret) };
@@ -3986,7 +4093,8 @@ pub unsafe fn is_interior_entity_set_valid(interior_id: crate::types::Interior, 
   __ret[0] != 0
 }
 
-/// `IS_INTERIOR_ID_SET` (`0xA6086093FE83E4CE`), name confidence 99 of 100. True when the interior ID is positive.
+/// `IS_INTERIOR_ID_SET` (`0xA6086093FE83E4CE`), name confidence 99 of 100. Also `IS_VALID_INTERIOR`. True when the
+/// interior ID is positive.
 ///
 /// # Safety
 ///
@@ -4564,8 +4672,21 @@ pub unsafe fn is_model_an_object(model_key: u64) -> bool {
   __ret[0] != 0
 }
 
-/// `IS_MODEL_REGISTERED` (`0x8E930071290C4928`), name confidence 97 of 100. True when modelKey resolves through one of
-/// the model registry lookups.
+/// `IS_MODEL_IN_CDIMAGE`: another name for [`is_model_registered`](crate::commands::is_model_registered), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `is_model_registered`: use that")]
+#[inline]
+pub unsafe fn is_model_in_cdimage(model_key: u64) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::is_model_registered(model_key) }
+}
+
+/// `IS_MODEL_REGISTERED` (`0x8E930071290C4928`), name confidence 97 of 100. Also `IS_MODEL_IN_CDIMAGE`. True when
+/// modelKey resolves through one of the model registry lookups.
 ///
 /// # Safety
 ///
@@ -5092,8 +5213,9 @@ pub unsafe fn is_ped_component_dword_5c_flag_set(ped: crate::types::Ped, flag_in
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_ped_component_dword_ec_zero(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_ped_component_dword_ec_zero(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xCE42637BF7010096, &mut __args, &mut __ret) };
@@ -5345,8 +5467,12 @@ pub unsafe fn is_ped_component_position_within_radius(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_ped_component_referencing_entity(ped: crate::types::Ped, target: crate::types::Entity) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], target.0[0], target.0[1]];
+pub unsafe fn is_ped_component_referencing_entity(
+  ped: crate::types::Ped,
+  target: impl Into<crate::types::Entity>,
+) -> bool {
+  let __p1: crate::types::Entity = target.into();
+  let mut __args = [ped.0[0], ped.0[1], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xEB9DFBFC193F747E, &mut __args, &mut __ret) };
@@ -5598,14 +5724,15 @@ pub unsafe fn is_ped_entering_specific_vehicle(ped: crate::types::Ped, vehicle: 
 #[inline]
 pub unsafe fn is_ped_entering_transport(
   ped: crate::types::Ped,
-  transport: crate::types::Entity,
+  transport: impl Into<crate::types::Entity>,
   use_alternate_entry_state: bool,
 ) -> bool {
+  let __p1: crate::types::Entity = transport.into();
   let mut __args = [
     ped.0[0],
     ped.0[1],
-    transport.0[0],
-    transport.0[1],
+    __p1.0[0],
+    __p1.0[1],
     u64::from(use_alternate_entry_state),
   ];
   let mut __ret = [0u64; 1];
@@ -5621,8 +5748,12 @@ pub unsafe fn is_ped_entering_transport(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_ped_entity_association_state_1(ped: crate::types::Ped, entity: crate::types::Entity) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], entity.0[0], entity.0[1]];
+pub unsafe fn is_ped_entity_association_state_1(
+  ped: crate::types::Ped,
+  entity: impl Into<crate::types::Entity>,
+) -> bool {
+  let __p1: crate::types::Entity = entity.into();
+  let mut __args = [ped.0[0], ped.0[1], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE69C8C59E50E965F, &mut __args, &mut __ret) };
@@ -5695,8 +5826,9 @@ pub unsafe fn is_ped_exiting_scenario(ped: crate::types::Ped, check_exit_phase: 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_ped_exiting_transport(ped: crate::types::Ped, transport: crate::types::Entity) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], transport.0[0], transport.0[1]];
+pub unsafe fn is_ped_exiting_transport(ped: crate::types::Ped, transport: impl Into<crate::types::Entity>) -> bool {
+  let __p1: crate::types::Entity = transport.into();
+  let mut __args = [ped.0[0], ped.0[1], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9FEA8FB799F9C643, &mut __args, &mut __ret) };
@@ -6386,8 +6518,9 @@ pub unsafe fn is_ped_leading_any_group(ped: crate::types::Ped, use_alternate_che
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_ped_linked_component_key_dbb420eb(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_ped_linked_component_key_dbb420eb(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x386EFFA38B75F0DE, &mut __args, &mut __ret) };
@@ -6416,8 +6549,9 @@ pub unsafe fn is_ped_linked_record_flag_34_bit_5_set(ped: crate::types::Ped) -> 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_ped_linked_to_kind_4_target(ped: crate::types::Ped, target: crate::types::Entity) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], target.0[0], target.0[1]];
+pub unsafe fn is_ped_linked_to_kind_4_target(ped: crate::types::Ped, target: impl Into<crate::types::Entity>) -> bool {
+  let __p1: crate::types::Entity = target.into();
+  let mut __args = [ped.0[0], ped.0[1], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5697258FFD8CB9AF, &mut __args, &mut __ret) };
@@ -6521,8 +6655,9 @@ pub unsafe fn is_ped_on_specific_vehicle(ped: crate::types::Ped, vehicle: crate:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_ped_on_transport_entity(ped: crate::types::Ped, transport: crate::types::Entity) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], transport.0[0], transport.0[1]];
+pub unsafe fn is_ped_on_transport_entity(ped: crate::types::Ped, transport: impl Into<crate::types::Entity>) -> bool {
+  let __p1: crate::types::Entity = transport.into();
+  let mut __args = [ped.0[0], ped.0[1], __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x1231FF17EA610A49, &mut __args, &mut __ret) };
@@ -7370,8 +7505,9 @@ pub unsafe fn is_player_free_aiming(player: i32) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_player_free_aiming_at_entity(player_index: i32, target: crate::types::Entity) -> bool {
-  let mut __args = [i64::from(player_index) as u64, target.0[0], target.0[1]];
+pub unsafe fn is_player_free_aiming_at_entity(player_index: i32, target: impl Into<crate::types::Entity>) -> bool {
+  let __p1: crate::types::Entity = target.into();
+  let mut __args = [i64::from(player_index) as u64, __p1.0[0], __p1.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x978EC2DA73983EE3, &mut __args, &mut __ret) };
@@ -7491,13 +7627,14 @@ pub unsafe fn is_player_targetting_anything(player: i32) -> bool {
 #[inline]
 pub unsafe fn is_player_targetting_entity(
   player: i32,
-  target: crate::types::Entity,
+  target: impl Into<crate::types::Entity>,
   use_alternate_check: bool,
 ) -> bool {
+  let __p1: crate::types::Entity = target.into();
   let mut __args = [
     i64::from(player) as u64,
-    target.0[0],
-    target.0[1],
+    __p1.0[0],
+    __p1.0[1],
     u64::from(use_alternate_check),
   ];
   let mut __ret = [0u64; 1];
@@ -7665,10 +7802,11 @@ pub unsafe fn is_position_occupied(
   option_c: bool,
   option_d: bool,
   option_e: bool,
-  ignored_entity: crate::types::Entity,
+  ignored_entity: impl Into<crate::types::Entity>,
   option_f: bool,
 ) -> bool {
   let __p0 = position.to_cells();
+  let __p7: crate::types::Entity = ignored_entity.into();
   let mut __args = [
     __p0[0],
     __p0[1],
@@ -7678,8 +7816,8 @@ pub unsafe fn is_position_occupied(
     u64::from(option_c),
     u64::from(option_d),
     u64::from(option_e),
-    ignored_entity.0[0],
-    ignored_entity.0[1],
+    __p7.0[0],
+    __p7.0[1],
     u64::from(option_f),
   ];
   let mut __ret = [0u64; 1];
@@ -7761,8 +7899,8 @@ pub unsafe fn is_projectile_type_within_distance(
   __ret[0] != 0
 }
 
-/// `IS_PROPERTY_REGISTERED_AS_TYPE` (`0x3F960D8D8DCAAD87`), name confidence 99 of 100. True when the property key is
-/// registered with the requested type code.
+/// `IS_PROPERTY_REGISTERED_AS_TYPE` (`0x3F960D8D8DCAAD87`), name confidence 99 of 100. Also
+/// `DECOR_IS_REGISTERED_AS_TYPE`. True when the property key is registered with the requested type code.
 ///
 /// # Safety
 ///
@@ -8748,8 +8886,9 @@ pub unsafe fn is_tow_truck_attachment_component_active(vehicle: crate::types::Ve
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_tracked_entity_visible(entity: crate::types::Entity) -> bool {
-  let mut __args = [entity.0[0], entity.0[1]];
+pub unsafe fn is_tracked_entity_visible(entity: impl Into<crate::types::Entity>) -> bool {
+  let __p0: crate::types::Entity = entity.into();
+  let mut __args = [__p0.0[0], __p0.0[1]];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD043456D3733248E, &mut __args, &mut __ret) };
@@ -8793,8 +8932,9 @@ pub unsafe fn is_tracked_point_visible(point_id: crate::types::TrackedPointId) -
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn is_transport_seat_occupied(transport: crate::types::Entity, seat_index: i32) -> bool {
-  let mut __args = [transport.0[0], transport.0[1], i64::from(seat_index) as u64];
+pub unsafe fn is_transport_seat_occupied(transport: impl Into<crate::types::Entity>, seat_index: i32) -> bool {
+  let __p0: crate::types::Entity = transport.into();
+  let mut __args = [__p0.0[0], __p0.0[1], i64::from(seat_index) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xC2F89CE1D1D1F9FD, &mut __args, &mut __ret) };
@@ -8842,6 +8982,18 @@ pub unsafe fn is_using_keyboard_and_mouse(input_group: u32) -> bool {
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD81D48E75A8E2B98, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `IS_VALID_INTERIOR`: another name for [`is_interior_id_set`](crate::commands::is_interior_id_set), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `is_interior_id_set`: use that")]
+#[inline]
+pub unsafe fn is_valid_interior(interior: crate::types::Interior) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::is_interior_id_set(interior) }
 }
 
 /// `IS_VEHICLE_A_CONVERTIBLE` (`0x4393C2F18484220C`), name confidence 93 of 100. Returns whether the vehicle qualifies
@@ -9866,8 +10018,9 @@ pub unsafe fn is_waypoint_active() -> bool {
   __ret[0] != 0
 }
 
-/// `IS_WAYPOINT_PLAYBACK_ACTIVE_FOR_PED` (`0xC23A649B1FC4C0D2`), name confidence 98 of 100. True when the ped's
-/// waypoint playback matches the supplied recording selector.
+/// `IS_WAYPOINT_PLAYBACK_ACTIVE_FOR_PED` (`0xC23A649B1FC4C0D2`), name confidence 98 of 100. Also
+/// `IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_PED`. True when the ped's waypoint playback matches the supplied recording
+/// selector.
 ///
 /// # Safety
 ///
@@ -9881,8 +10034,9 @@ pub unsafe fn is_waypoint_playback_active_for_ped(ped: crate::types::Ped, record
   __ret[0] != 0
 }
 
-/// `IS_WAYPOINT_PLAYBACK_ACTIVE_FOR_VEHICLE` (`0x15D679730AECB6BC`), name confidence 99 of 100. True when waypoint
-/// playback is active and matches the requested recording. A zero key checks any active recording.
+/// `IS_WAYPOINT_PLAYBACK_ACTIVE_FOR_VEHICLE` (`0x15D679730AECB6BC`), name confidence 99 of 100. Also
+/// `IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_VEHICLE`. True when waypoint playback is active and matches the requested
+/// recording. A zero key checks any active recording.
 ///
 /// # Safety
 ///
@@ -9896,8 +10050,35 @@ pub unsafe fn is_waypoint_playback_active_for_vehicle(vehicle: crate::types::Veh
   __ret[0] != 0
 }
 
-/// `IS_WAYPOINT_RECORDING_LOADED` (`0x5FF9C3A234B17417`), name confidence 99 of 100. True when the recording is
-/// available for waypoint queries.
+/// `IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_PED`: another name for
+/// [`is_waypoint_playback_active_for_ped`](crate::commands::is_waypoint_playback_active_for_ped), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `is_waypoint_playback_active_for_ped`: use that")]
+#[inline]
+pub unsafe fn is_waypoint_playback_going_on_for_ped(ped: crate::types::Ped, recording_key: u32) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::is_waypoint_playback_active_for_ped(ped, recording_key) }
+}
+
+/// `IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_VEHICLE`: another name for
+/// [`is_waypoint_playback_active_for_vehicle`](crate::commands::is_waypoint_playback_active_for_vehicle), the same
+/// command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `is_waypoint_playback_active_for_vehicle`: use that")]
+#[inline]
+pub unsafe fn is_waypoint_playback_going_on_for_vehicle(vehicle: crate::types::Vehicle, recording_key: u32) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::commands::is_waypoint_playback_active_for_vehicle(vehicle, recording_key) }
+}
+
+/// `IS_WAYPOINT_RECORDING_LOADED` (`0x5FF9C3A234B17417`), name confidence 99 of 100. Also
+/// `GET_IS_WAYPOINT_RECORDING_LOADED`. True when the recording is available for waypoint queries.
 ///
 /// # Safety
 ///
