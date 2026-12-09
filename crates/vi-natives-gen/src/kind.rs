@@ -36,6 +36,7 @@ pub enum Plain {
   InteractionTargetState,
   KeyedRecordData,
   KeyCodeInfo,
+  ScopedRecordQueryResult,
   ScriptContextSlotFlags,
   UiQueueMessage,
   SharedState24,
@@ -62,6 +63,7 @@ impl Plain {
       Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState => 2,
       Plain::ScopedPlacement | Plain::VolumeComponent30Data | Plain::KeyCodeInfo => 6,
       Plain::ScriptContextSlotFlags => 8,
+      Plain::ScopedRecordQueryResult => 2,
       Plain::PedInteractionTask => 5,
       Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => 8,
       Plain::ItemInteractionStartParameters => 9,
@@ -99,6 +101,7 @@ pub enum InputRecord {
   RenderRecordParameters,
   PhysicalAttachmentParameters,
   ObjectComponentSpatialDescriptor,
+  ScopedRecordQueryParameters,
   SpecialAbilityParameters,
   TransportEntryParameters,
   ScopedRecordOptions,
@@ -118,6 +121,7 @@ impl InputRecord {
       Self::RenderRecordParameters => 128,
       Self::PhysicalAttachmentParameters => 96,
       Self::ObjectComponentSpatialDescriptor => 104,
+      Self::ScopedRecordQueryParameters => 224,
       Self::SpecialAbilityParameters => 12,
       Self::TransportEntryParameters => 160,
       Self::ScopedRecordOptions => 33,
@@ -250,6 +254,7 @@ fn shape(layout: Layout) -> Shape {
     "interactionTargetState" => Shape::Plain(Plain::InteractionTargetState),
     "keyedRecordData" => Shape::Plain(Plain::KeyedRecordData),
     "keyCodeInfo" => Shape::Plain(Plain::KeyCodeInfo),
+    "scopedRecordQueryResult" => Shape::Plain(Plain::ScopedRecordQueryResult),
     "scriptContextSlotFlags" => Shape::Plain(Plain::ScriptContextSlotFlags),
     "uiQueueMessage" => Shape::Plain(Plain::UiQueueMessage),
     "sharedState24" => Shape::Plain(Plain::SharedState24),
@@ -274,6 +279,7 @@ fn shape(layout: Layout) -> Shape {
     "renderRecordParameters" => Shape::InputRecord(InputRecord::RenderRecordParameters),
     "physicalAttachmentParameters" => Shape::InputRecord(InputRecord::PhysicalAttachmentParameters),
     "objectComponentSpatialDescriptor" => Shape::InputRecord(InputRecord::ObjectComponentSpatialDescriptor),
+    "scopedRecordQueryParameters" => Shape::InputRecord(InputRecord::ScopedRecordQueryParameters),
     "specialAbilityParameters" => Shape::InputRecord(InputRecord::SpecialAbilityParameters),
     "transportEntryParameters" => Shape::InputRecord(InputRecord::TransportEntryParameters),
     "specialAbilitySlot" => Shape::InputCell(Param::SpecialAbilitySlot),
@@ -327,7 +333,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::Int { bits: 64, .. } | Plain::Hash { wide: true } => Some(&[8]),
     Plain::Int { .. } | Plain::Float | Plain::Hash { wide: false } => Some(&[4]),
     Plain::Vector3 => Some(&[16]),
-    Plain::KeyedRecordState => Some(&[12]),
+    Plain::KeyedRecordState | Plain::ScopedRecordQueryResult => Some(&[12]),
     Plain::ScopedPlacement | Plain::KeyCodeInfo => Some(&[48]),
     Plain::VolumeComponent30Data => Some(&[46]),
     Plain::PedInteractionTask => Some(&[40]),
@@ -418,6 +424,7 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
         | Plain::InteractionTargetState
         | Plain::KeyedRecordData
         | Plain::KeyCodeInfo
+        | Plain::ScopedRecordQueryResult
         | Plain::UiQueueMessage
         | Plain::SharedState24
         | Plain::WorldSample

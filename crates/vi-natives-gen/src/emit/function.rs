@@ -60,6 +60,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::InteractionTargetState => "crate::InteractionTargetState".to_owned(),
     Plain::KeyedRecordData => "crate::KeyedRecordData".to_owned(),
     Plain::KeyCodeInfo => "crate::KeyCodeInfo".to_owned(),
+    Plain::ScopedRecordQueryResult => "crate::ScopedRecordQueryResult".to_owned(),
     Plain::ScriptContextSlotFlags => "crate::ScriptContextSlotFlags".to_owned(),
     Plain::UiQueueMessage => "crate::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "crate::SharedState24".to_owned(),
@@ -98,6 +99,7 @@ fn param_type(passed: &Passed) -> String {
         | InputRecord::RenderRecordParameters
         | InputRecord::PhysicalAttachmentParameters
         | InputRecord::ObjectComponentSpatialDescriptor
+        | InputRecord::ScopedRecordQueryParameters
         | InputRecord::ScopedRecordOptions
         | InputRecord::SpecialAbilityParameters => {
           return format!("&crate::{record:?}");
@@ -140,6 +142,7 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::KeyedRecordData
     | Plain::ScriptContextSlotFlags
     | Plain::KeyCodeInfo
+    | Plain::ScopedRecordQueryResult
     | Plain::UiQueueMessage
     | Plain::SharedState24
     | Plain::SpatialContextPositions
@@ -297,6 +300,7 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::KeyedRecordData
     | Plain::ScriptContextSlotFlags
     | Plain::KeyCodeInfo
+    | Plain::ScopedRecordQueryResult
     | Plain::UiQueueMessage
     | Plain::SharedState24
     | Plain::SpatialContextPositions

@@ -4,14 +4,14 @@ use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
   DescriptorQueueRequest, EntityOrPositionSpatialRequest, IkPointAtParameters, InteractionActionSettings,
   LinkedEntriesDescriptor, MeleeTaskParameters, ObjectComponentSpatialDescriptor, PhysicalAttachmentParameters,
-  PreparedInputRecord, RenderRecordParameters, ScopedRecordOptions, SpatialCollectionRequest, SpecialAbilityParameters,
-  TaskSlotTarget, TrackedLookupRecord, TransportEntryParameters, UiStateEventData, VehicleManagementEventData,
-  VolumeLockRequest, signature::InputRecord,
+  PreparedInputRecord, RenderRecordParameters, ScopedRecordOptions, ScopedRecordQueryParameters,
+  SpatialCollectionRequest, SpecialAbilityParameters, TaskSlotTarget, TrackedLookupRecord, TransportEntryParameters,
+  UiStateEventData, VehicleManagementEventData, VolumeLockRequest, signature::InputRecord,
 };
 
 use super::{
   descriptors, dword_tuple, packed_records::word_field, physical_attachment, render_record, scoped_options,
-  spatial_requests, task_requests, transport, wide, words, wrong,
+  scoped_query, spatial_requests, task_requests, transport, wide, words, wrong,
 };
 
 pub(crate) enum ParsedInputRecord {
@@ -30,6 +30,7 @@ pub(crate) enum ParsedInputRecord {
   Render(RenderRecordParameters),
   PhysicalAttachment(PhysicalAttachmentParameters),
   ObjectComponentSpatial(ObjectComponentSpatialDescriptor),
+  ScopedQuery(ScopedRecordQueryParameters),
   SpecialAbility(SpecialAbilityParameters),
   Transport(TransportEntryParameters<CString>),
   ScopedOptions(ScopedRecordOptions),
@@ -95,6 +96,7 @@ impl ParsedInputRecord {
       InputRecord::SpecialAbilityParameters => Self::SpecialAbility(task_requests::special_ability(record)?),
       InputRecord::TransportEntryParameters => Self::Transport(transport::parse(record)?),
       InputRecord::ScopedRecordOptions => Self::ScopedOptions(scoped_options::parse(record)?),
+      InputRecord::ScopedRecordQueryParameters => Self::ScopedQuery(scoped_query::parse(record)?),
     })
   }
 
@@ -118,6 +120,7 @@ impl ParsedInputRecord {
       Self::SpecialAbility(record) => record.prepare(),
       Self::Transport(record) => record.prepare(),
       Self::ScopedOptions(record) => record.prepare(),
+      Self::ScopedQuery(record) => record.prepare(),
     }
   }
 }

@@ -10425,8 +10425,9 @@ pub unsafe fn try_query_ped_weapon_guid_entry_flags(
   __ret[0] != 0
 }
 
-/// `TRY_QUERY_SCOPED_RECORD_TAGGED_VALUE` (`0xF5DC24FD0C884394`), name confidence 97 of 100. Returns whether the scoped
-/// operation produced a nonzero result tag.
+/// `TRY_QUERY_SCOPED_RECORD_TAGGED_VALUE` (`0xF5DC24FD0C884394`), name confidence 97 of 100. Returns true when the
+/// scoped query produced a nonzero tag. The output contains the value and tag, both zero when the record cannot be
+/// resolved.
 ///
 /// # Safety
 ///
@@ -10434,13 +10435,17 @@ pub unsafe fn try_query_ped_weapon_guid_entry_flags(
 #[inline]
 pub unsafe fn try_query_scoped_record_tagged_value(
   record: crate::types::HandlePair,
-  parameters: *const ::core::ffi::c_void,
-  result: &mut crate::types::ScopedRecordTaggedValue,
+  parameters: &crate::ScopedRecordQueryParameters,
+  result: &mut crate::ScopedRecordQueryResult,
 ) -> bool {
-  let mut __args = [record.0[0], record.0[1], parameters as u64, {
-    result.0 = [0; 2];
-    result.0.as_mut_ptr() as u64
-  }];
+  let __p1 = parameters.prepare();
+  let __p1_cells = __p1.cells();
+  let mut __args = [
+    record.0[0],
+    record.0[1],
+    __p1_cells.as_ptr() as u64,
+    ::core::ptr::from_mut(result) as u64,
+  ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF5DC24FD0C884394, &mut __args, &mut __ret) };

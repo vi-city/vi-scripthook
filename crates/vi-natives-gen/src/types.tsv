@@ -301,6 +301,8 @@ scopedPlacement	6	48
 scopedRecordOptions	5	33
 scopedRecordSlot	1	4
 scopedRecordSnapshot	10	80
+scopedRecordQueryParameters	28	224
+scopedRecordQueryResult	2	12
 scopedRecordTaggedValue	2	12
 scriptAreaEntryData	32	256
 scriptCallbackId	1	4

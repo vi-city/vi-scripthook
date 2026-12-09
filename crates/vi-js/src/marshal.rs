@@ -26,6 +26,7 @@ mod packed_records;
 mod physical_attachment;
 mod render_record;
 mod scoped_options;
+mod scoped_query;
 mod script_context;
 mod shape_tests;
 mod spatial_requests;
@@ -173,6 +174,7 @@ pub fn push_cells<'js>(
     | Kind::PedInteractionTask
     | Kind::InteractionTargetState
     | Kind::KeyedRecordData
+    | Kind::ScopedRecordQueryResult
     | Kind::KeyCodeInfo
     | Kind::UiQueueMessage
     | Kind::SharedState24
@@ -253,6 +255,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::InteractionTargetState => interaction_target_from_cells(ctx, cells)?,
     Kind::KeyedRecordData => keyed_record_from_cells(ctx, cells)?,
     Kind::KeyCodeInfo => key_code_info_from_cells(ctx, cells)?,
+    Kind::ScopedRecordQueryResult => scoped_query::result_from_cells(ctx, pair())?,
     Kind::ScriptContextSlotFlags => script_context::flags_from_cells(ctx, cells)?,
     Kind::UiQueueMessage => ui_queue_message_from_cells(ctx, cells)?,
     Kind::SharedState24 => shared_state_from_cells(ctx, cells)?,

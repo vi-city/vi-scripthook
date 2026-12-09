@@ -11,22 +11,25 @@ fn float_field(record: &Object<'_>, field: &str) -> rquickjs::Result<f32> {
 }
 
 fn target(record: &Object<'_>) -> rquickjs::Result<ScopedRecordTarget> {
-  let record: Object<'_> = record.get("target")?;
+  parse_target(&record.get::<_, Object>("target")?)
+}
+
+pub(super) fn parse_target(record: &Object<'_>) -> rquickjs::Result<ScopedRecordTarget> {
   let kind: String = record.get("kind")?;
-  let origin = u16::try_from(word_field(&record, "origin")?)
+  let origin = u16::try_from(word_field(record, "origin")?)
     .map_err(|_| wrong(record.ctx(), "origin", "an unsigned 16-bit integer"))?;
   Ok(match kind.as_str() {
     "fraction" => ScopedRecordTarget::Fraction {
-      value: float_field(&record, "value")?,
+      value: float_field(record, "value")?,
       origin,
     },
     "distance" => ScopedRecordTarget::Distance {
-      value: float_field(&record, "value")?,
+      value: float_field(record, "value")?,
       origin,
     },
     "marker" => ScopedRecordTarget::Marker {
-      key: word_field(&record, "key")?,
-      variant: match word_field(&record, "variant")? {
+      key: word_field(record, "key")?,
+      variant: match word_field(record, "variant")? {
         1 => ScopedMarkerVariant::First,
         2 => ScopedMarkerVariant::Second,
         _ => return Err(wrong(record.ctx(), "variant", "marker variant 1 or 2")),

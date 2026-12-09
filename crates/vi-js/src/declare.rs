@@ -20,6 +20,7 @@ type ScopedPlacement = { position: Vector3; heading: number };
 type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };
 type KeyedRecordData = { key: number; position: Vector3; typeHash: number };
 type KeyCodeInfo = { key: number; codes: number[] };
+type ScopedRecordQueryResult = { initialized: boolean; value: number; tag: number };
 type ScriptContextFlagGroup = { flags64: bigint; flags32: number };
 type ScriptContextSlotFlags = {
   flags: number;
@@ -210,7 +211,8 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
     | InputRecord::IkPointAtParameters
     | InputRecord::RenderRecordParameters
     | InputRecord::PhysicalAttachmentParameters
-    | InputRecord::ObjectComponentSpatialDescriptor => &[ENTITY],
+    | InputRecord::ObjectComponentSpatialDescriptor
+    | InputRecord::ScopedRecordQueryParameters => &[ENTITY],
     InputRecord::MeleeTaskParameters => &[ENTITY, Value::Opaque { name: "ped", cells: 2 }],
     InputRecord::TransportEntryParameters => &[
       ENTITY,
@@ -251,10 +253,24 @@ fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>)
       "type TransportEntryParameters = {\n  text: readonly [string | null, string | null, string | null];\n  ped: Ped; vehicle: Vehicle; target: Entity | null;\n  targetBone: number; targetOption: number; targetOffset: Vector3; fallbackPosition: Vector3;\n  speed: number; entryFlags: number; seatIndex: number; timeoutMs: number;\n};\n",
     );
   }
-  if records.contains(&InputRecord::ScopedRecordOptions) {
+  append_scoped_query_types(text, records);
+  if records.contains(&InputRecord::ScopedRecordOptions) || records.contains(&InputRecord::ScopedRecordQueryParameters)
+  {
     text.push_str(
       "type ScopedRecordTarget =\n  | { kind: 'fraction' | 'distance'; value: number; origin: number }\n  | { kind: 'marker'; key: number; variant: 1 | 2; origin: number };\n\
        type ScopedRecordOptions =\n  | { kind: 'clear' }\n  | { kind: 'set'; target: ScopedRecordTarget }\n  | { kind: 'moveTowards'; target: ScopedRecordTarget; rate: number }\n  | { kind: 'offsetRate'; rate: number }\n  | { kind: 'mode4'; float24: number; float28: number };\n",
+    );
+  }
+}
+
+fn append_scoped_query_types(text: &mut String, records: &BTreeSet<InputRecord>) {
+  if records.contains(&InputRecord::ScopedRecordQueryParameters) {
+    text.push_str(
+      "type ScopedQueryScalar = { kind: 'boolean'; value: boolean } | { kind: 'number'; value: number };\n\
+       type ScopedQueryFilterDetail = { vector: Vector3; option4d: boolean | null; option4f: boolean | null; byte50: number; byte54: number };\n\
+       type ScopedQueryFilter = { flags: number; float30: number | null; float38: number | null; detail: ScopedQueryFilterDetail | null; options: ScopedRecordOptions };\n\
+       type ScopedQueryTransform =\n  | { kind: 'position'; position: Vector3; vectorC0: Vector3 }\n  | { kind: 'entity'; entity: Entity; boneKey: number | null; position: Vector3; vectorC0: Vector3; mode: number };\n\
+       type ScopedRecordQueryParameters = { scalar: ScopedQueryScalar | null; target: ScopedRecordTarget | null; filter: ScopedQueryFilter; transform: ScopedQueryTransform | null };\n",
     );
   }
 }
@@ -427,6 +443,7 @@ fn given_type(kind: Value) -> String {
     Value::InteractionTargetState => "InteractionTargetState".to_owned(),
     Value::KeyedRecordData => "KeyedRecordData".to_owned(),
     Value::KeyCodeInfo => "KeyCodeInfo".to_owned(),
+    Value::ScopedRecordQueryResult => "ScopedRecordQueryResult".to_owned(),
     Value::ScriptContextSlotFlags => "ScriptContextSlotFlags".to_owned(),
     Value::UiQueueMessage => "UiQueueMessage".to_owned(),
     Value::SharedState24 => "SharedState24".to_owned(),

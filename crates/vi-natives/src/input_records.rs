@@ -6,7 +6,7 @@ use crate::{
   records::pair,
 };
 
-const RECORD_CELLS: usize = 20;
+const RECORD_CELLS: usize = 28;
 
 pub struct InteractionActionSettings<T> {
   /// Four DWORDs at byte offsets 0, 4, 8 and 12.
