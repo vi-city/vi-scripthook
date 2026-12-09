@@ -65,7 +65,8 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   `.js` file of the scripts folder, or a folder with a `main.js` that imports the files of its folder (`modules`);
   `scripts` loads them, in the order their imports of each other (`script:<name>`) ask for, and calls between scripts
   copy what crosses (`exchange`); the scripts come from one folder or several, the first to have a name keeping it
-  (`folders`); a script named in `.turned-off` is not loaded (`turned_off`). It also runs code on
+  (`folders`); a script named in `.turned-off` is not loaded (`turned_off`); each script keeps text of its own
+  from one run of the game to the next (`storage`: `localStorage`, a table for each script in one redb database). It also runs code on
   request and gives its value back as text (`eval`), says how a command looks to a script, in TypeScript's
   notation (`declare`), measures what each script costs while that is asked for (`meter`), counts the bytes each
   engine holds (`heap`), and hands what a

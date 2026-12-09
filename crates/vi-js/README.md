@@ -43,6 +43,7 @@ while (true) {
 | `clearTimeout(id)`, `clearInterval(id)`, `clearTick(id)` | Stop what the number one of the three above returned. They are one function: any of them stops any of the three. |
 | `AbortController`, `AbortSignal` | As on the web: `new AbortController()` has a `signal` and aborts it with `abort(reason)`; a signal has `aborted`, `reason`, `throwIfAborted()`, `onabort` and `addEventListener("abort", fn)` with `removeEventListener`; `AbortSignal.abort(reason)`, `AbortSignal.timeout(ms)` and `AbortSignal.any(signals)` make one. |
 | `natives`  | The game's commands, each a function: `natives.getEntityCoords(ped, true)`.                 |
+| `localStorage` | Text the script keeps under keys of its own, from one run of the game to the next: `getItem(key)` (`null` when there is none), `setItem(key, value)`, `removeItem(key)`, `clear()`, `length` and `key(index)`. Each script has its own, 1 MB of it at most. |
 | `keys`     | The keyboard and the mouse's buttons: `keys.isDown(name)` (held as the tick begins), `keys.pressed(name)` and `keys.released(name)` (went down, came up since the tick before: a press counts once, however short), `keys.typed()` (the characters typed since the tick before). A key is named as on it: `F6`, `A`, `7`, `Space`, `Enter`, `Shift`, `Ctrl`, `Alt` (`LShift`, `RCtrl`…), the arrows (`Up`…), `Escape`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `CapsLock`, `Num0` to `Num9`, `NumAdd`, `Minus`, `Comma`…; a mouse button `Mouse1` (left), `Mouse2` (right), `Mouse3` (the wheel), `Mouse4`, `Mouse5`. All of it only while the game's window is in front. A name that is neither throws. |
 | `mouse`    | `mouse.wheel()` (notches since the tick before, away from the person above zero), `mouse.moved()` (`{ x, y }`, how far the mouse moved since the tick before, in its own counts), `mouse.position()` (`{ x, y }` in the game's window in pixels, or `null`). |
 | `ui`       | Documents shown in the game's picture, written in RML and RCSS (RmlUi's HTML and CSS): `ui.load(file)` loads one and gives its number (a file of the script's own folder, by a path from it), `ui.setContent(document, id, rml)` and `ui.setClass(document, id, name, on)` change an element by its id, `ui.setStyle(document, id, property, value)` sets one property of its own style (`left`, `120px`), `ui.show(document, visible)`, `ui.close(document)`. `ui.loadFont(file)` brings a font (`.ttf`, `.otf`) the documents then name by its family in `font-family`, beside Segoe UI, which is always there; it is asked for before the documents that use it, and stays for as long as the game runs. A script reads nothing of the machine outside its own folder: a full path, or one that leads out of the folder by `..`, a link or a junction, throws, in the same words whether the file is there or not; a script that is one file has no files, and code run on request names the files of the snippets folder. What a document names in its turn (style sheets, images) is read only under the folders the scripts are taken from and the snippets folder. What is asked is done before the next frame is drawn and not waited for: what fails then is said in the log, not thrown. A script's documents are closed with it; those of code run on request are closed when its run is stopped, and keep the run from being over until then. |
@@ -82,6 +83,24 @@ while (!stop.aborted) {
   await wait(0);
 }
 console.log(`${frames} frames, stopped by ${stop.reason}`);
+```
+
+`localStorage` is a script's own: no script reads what another keeps, and the runs of code on request share one
+that is theirs. A key and a value are text, and what else is given is made text (`setItem("lap", 3)` keeps `"3"`);
+the keys come in the order of their text. A script may keep 1 MB (1 048 576 bytes), its keys and its values
+together, counted as UTF-8: a `setItem` that would make it more throws a `DOMException` named
+`QuotaExceededError`, and what was kept stays. There are only the methods: `localStorage.lap` is not a key, and
+setting it throws. What is kept goes by the script's name, so a script that is renamed starts with nothing.
+
+What a script sets is there to read at once, and is written to the disk later: at the end of a tick, a second at
+least after the last writing, and when the script is stopped or reloaded. A game that crashes loses what was set
+since. The file is `storage.redb`, beside the scripthook's settings: a database (redb) with a table for each
+script; without a scripts folder to be beside, `localStorage` throws.
+
+```js
+const runs = Number(localStorage.getItem("runs") ?? 0) + 1;
+localStorage.setItem("runs", runs);
+console.log(`started ${runs} times`);
 ```
 
 There is nothing else.
@@ -387,6 +406,7 @@ functions of `natives`.
 | `timers`  | `wait`, the timeouts, the intervals and `setTick`, written in JavaScript: the timers are kept on the scripts' side, and told the time each tick. |
 | `rejections` | The promises rejected with nothing to take it, kept on the scripts' side until the jobs have run, and what is left of them logged. |
 | `abort`   | `AbortController` and `AbortSignal`, written in JavaScript: the engine has no `EventTarget`, so a signal has the one event `abort`. |
+| `storage` | `localStorage`: each script's keys and values, read from memory and written to a table of its own in one redb database, the keys that changed together, a second apart at least. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
 | `marshal` | Script values to VM cells and back, by kind.                                                         |
 | `token`   | An `AbortSignal` as an async command's cancellation token: the source made in the game for the call, which the signal's abort cancels. |
@@ -475,8 +495,12 @@ gives and which indices it refuses, and what a signal cancels.
 `tests/rejections.rs` checks which rejected promises are logged: the ones nothing takes, once each, and not the
 ones taken in the same turn.
 
+`tests/storage.rs` checks `localStorage`: what is kept and read back in the next run, that each script has its
+own, the limit, a script loaded again while its engine before it has not saved, and a file that is no database.
+
 ```text
 cargo test -p vi-js --test abort <filter>
+cargo test -p vi-js --test storage <filter>
 cargo test -p vi-js --test rejections <filter>
 cargo test -p vi-js --test tasks <filter>
 cargo test -p vi-js --test scripts <filter>

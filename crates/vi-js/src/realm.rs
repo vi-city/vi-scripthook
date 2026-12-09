@@ -15,6 +15,7 @@ use crate::{
   modules::Modules,
   rejections,
   scripts::Registry,
+  storage::{self, Storage},
   timers, ui,
 };
 
@@ -31,6 +32,7 @@ pub struct Realm {
   /// When the code that is running must stop, for the interrupt handler to read.
   deadline: Arc<Mutex<Option<Instant>>>,
   held: Held,
+  storage: Storage,
   /// The script's documents, closed with it.
   _documents: ui::Documents,
   // Dropped after the context, which holds on to it too.
@@ -64,6 +66,7 @@ impl Realm {
 
     let context = Context::full(&runtime).map_err(|error| error.to_string())?;
     let caller = deadline.clone();
+    let storage = Storage::new(name, snippets, registry.clone());
     let documents = context
       .with(|ctx| {
         console::install(&ctx, name)?;
@@ -72,6 +75,7 @@ impl Realm {
         abort::install(&ctx)?;
         keys::install(&ctx)?;
         let documents = ui::install(&ctx, folder)?;
+        storage::install(&ctx, &storage)?;
         if snippets {
           eval::install(&ctx)?;
         }
@@ -87,6 +91,7 @@ impl Realm {
       context,
       deadline,
       held,
+      storage,
       _documents: documents,
       _runtime: runtime,
     })
@@ -112,6 +117,13 @@ impl Realm {
     });
     *self.deadline.lock() = before;
     Ok(result)
+  }
+
+  /// Saves what the script has changed in its `localStorage`, a second at least after the last time.
+  pub fn keep(&self, now: Instant) {
+    if let Err(error) = self.storage.keep(now) {
+      error!(target: "script", script = %self.name, %error, "what it keeps in localStorage could not be saved");
+    }
   }
 
   /// The bytes the script's engine holds: what it has asked of the heap and not given back.

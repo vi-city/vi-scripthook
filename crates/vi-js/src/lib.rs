@@ -15,6 +15,7 @@ mod modules;
 mod realm;
 mod rejections;
 mod scripts;
+mod storage;
 mod tasks;
 mod timers;
 mod token;
@@ -196,6 +197,7 @@ impl Engine {
     self.registry.meter().begin_tick(now);
     self.registry.tick(now);
     self.tick_runs(now);
+    self.snippets.keep(now);
   }
 
   /// Gives each run of code on request whose timers are due its turn, a run at a time: each has a budget of its own,

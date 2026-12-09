@@ -9,6 +9,7 @@ description = "Runs JavaScript on the scripthook's tick: QuickJS, with the game'
 
 [dependencies]
 parking_lot.workspace = true
+redb.workspace = true
 rquickjs.workspace = true
 serde_json.workspace = true
 smallvec.workspace = true

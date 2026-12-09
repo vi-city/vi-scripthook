@@ -77,6 +77,28 @@ declare class AbortController {
 }
 
 /**
+ * Text the script keeps under keys of its own, from one run of the game to the next. Each script has its own, and
+ * the snippets share one. A script may keep 1 MB, its keys and its values together. What is set is read back at
+ * once, and written to the disk within a second or so, and when the script is stopped.
+ */
+declare const localStorage: {
+  /** How many keys there are. */
+  readonly length: number;
+  /** The key at this place among the keys in the order of their text, or `null`. */
+  key(index: number): string | null;
+  /** What is kept under the key, or `null`. */
+  getItem(key: string): string | null;
+  /**
+   * Keeps the value under the key, as text. Past the script's 1 MB it throws a `DOMException` named
+   * `QuotaExceededError`, and what was kept stays.
+   */
+  setItem(key: string, value: string | number | boolean | bigint): void;
+  removeItem(key: string): void;
+  /** Removes every key of the script. */
+  clear(): void;
+};
+
+/**
  * The keyboard and the mouse's buttons, while the game's window is in front. What is asked is answered for the
  * frame: every script sees the same in it.
  *
