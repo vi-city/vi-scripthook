@@ -4,8 +4,13 @@
 
 use std::{arch::asm, cell::Cell, mem, ptr, sync::OnceLock};
 
-use vi_core::{pe::ImageView, vm};
+use vi_core::{
+  pe::ImageView,
+  places::{PROGRAM_VTABLE, PlaceError},
+  vm::{self, TlsRead},
+};
 use vi_natives::{AnimationData, GpsDestination, signature::ManagedOutput};
+use vi_process::memory;
 
 thread_local! {
   static IN_TICK: Cell<bool> = const { Cell::new(false) };
@@ -14,15 +19,51 @@ thread_local! {
 type FindType = unsafe extern "win64" fn(*const u8, u64) -> *const u8;
 
 struct ScriptTypes {
-  base: usize,
+  /// The tables of functions of a script thread of the game's pool and of a program, by address.
+  thread_vtable: usize,
+  program_vtable: usize,
   find_type: FindType,
 }
 
 static SCRIPT_TYPES: OnceLock<ScriptTypes> = OnceLock::new();
 
+/// The image's base, and the RVA of the dispatcher's read of the TLS array.
+static TLS_READ: OnceLock<(usize, u32)> = OnceLock::new();
+
+/// How far the array of TLS blocks the game's code reads is from the TEB's own: nothing as the executable file
+/// reads it, and what the loader's function adds where a loader has put one in the read's place. `None` where
+/// the read is neither. It is looked at when the scope is first entered, in a tick: a loader changes the read
+/// after it has mapped the image, which need not be before the scripthook starts.
+static TLS_ARRAY_OFFSET: OnceLock<Option<usize>> = OnceLock::new();
+
+fn tls_array_offset() -> Option<usize> {
+  let &(base, rva) = TLS_READ.get()?;
+  let mut read = [0; TlsRead::LEN];
+  if !memory::read(base + rva as usize, &mut read) {
+    return None;
+  }
+  match TlsRead::at(&read, rva)? {
+    TlsRead::Teb => Some(0),
+    TlsRead::Call { target } => {
+      let function = base.checked_add_signed(isize::try_from(target).ok()?)?;
+      let mut code = [0; vm::TLS_FUNCTION_LEN];
+      memory::read(function, &mut code)
+        .then(|| vm::tls_array_offset(&code))
+        .flatten()
+    }
+  }
+}
+
 pub(crate) fn register(base: usize, image: &ImageView<'_>) {
-  if !vm::supports_native_stack_roots(image) {
-    tracing::warn!("managed native outputs are unavailable on this image");
+  let read = match vm::native_stack_roots(image) {
+    Ok(read) => read,
+    Err(error) => {
+      tracing::warn!(%error, "managed native outputs are unavailable on this image");
+      return;
+    }
+  };
+  if TLS_READ.set((base, read)).is_err() {
+    tracing::warn!("the managed native output scope is already registered");
     return;
   }
   ScriptTypes::register(base, image);
@@ -131,14 +172,24 @@ impl NativeDepth {
     const VM_ID: usize = 0x3988;
     const READ_DEPTH: usize = 0x1460;
     const NATIVE_DEPTH: usize = 0x1270;
-    let tls_slots: *const *mut u8;
+    let offset = (*TLS_ARRAY_OFFSET.get_or_init(|| {
+      let offset = tls_array_offset();
+      match offset {
+        Some(offset) => tracing::info!(offset, "the game's TLS array is at this offset of the thread's own"),
+        None => tracing::warn!("managed native outputs are unavailable: the game's TLS array is not found"),
+      }
+      offset
+    }))?;
+    let teb_slots: *const *mut u8;
     // SAFETY: this is the TEB access used by those routines on Windows x64.
     unsafe {
-      asm!("mov {slots}, gs:[0x58]", slots = out(reg) tls_slots, options(nostack, readonly, preserves_flags));
+      asm!("mov {slots}, gs:[0x58]", slots = out(reg) teb_slots, options(nostack, readonly, preserves_flags));
     }
-    if tls_slots.is_null() {
+    if teb_slots.is_null() {
       return None;
     }
+    // The game's code is given the array at this offset: `register` read it from what that code calls.
+    let tls_slots = teb_slots.wrapping_byte_add(offset);
     // SAFETY: the interpreter on this thread initializes slot zero before it calls a command.
     let tls = unsafe { tls_slots.read() };
     if tls.is_null() {
@@ -221,13 +272,22 @@ struct TypeLayout {
 
 impl ScriptTypes {
   fn register(base: usize, image: &ImageView<'_>) {
-    let Some(rva) = vm::script_type_lookup(image) else {
-      return;
+    let at = |rva: u32| base + rva as usize;
+    let found = || -> Result<Self, PlaceError> {
+      Ok(Self {
+        thread_vtable: at(vm::thread_vtable(image)?),
+        program_vtable: at(PROGRAM_VTABLE.find(image)?),
+        // SAFETY: the image has this routine where its code was found, and stays mapped throughout runtime.
+        find_type: unsafe { mem::transmute::<usize, FindType>(at(vm::script_type_lookup(image)?)) },
+      })
     };
-    // SAFETY: the verified image contains this routine, and it stays mapped throughout runtime.
-    let find_type = unsafe { mem::transmute::<usize, FindType>(base + rva as usize) };
-    if SCRIPT_TYPES.set(Self { base, find_type }).is_err() {
-      tracing::warn!("script type lookup is already registered");
+    match found() {
+      Ok(types) => {
+        if SCRIPT_TYPES.set(types).is_err() {
+          tracing::warn!("script type lookup is already registered");
+        }
+      }
+      Err(error) => tracing::warn!(%error, "script type lookup is unavailable on this image"),
     }
   }
 
@@ -310,7 +370,7 @@ impl ScriptTypes {
   unsafe fn descriptor(&self, thread: *const u8, layout: TypeLayout, cached_combat: bool) -> Option<*const u8> {
     // SAFETY: build 1.0.2.1 script thread vtable 0x146308290 has the always-true predicate at +0x58.
     // 0x144F61E80 only supplies the thread ID for an eligible thread, and ignores state 7.
-    let pool_thread = unsafe { thread.cast::<usize>().read() } == self.base + 0x0630_8290;
+    let pool_thread = unsafe { thread.cast::<usize>().read() } == self.thread_vtable;
     if !pool_thread || unsafe { thread.add(0x344).read() } >= 4 {
       return None;
     }
@@ -325,7 +385,7 @@ impl ScriptTypes {
       cached
     } else {
       // SAFETY: the active thread retains the linked program. This vtable's import accessor is read-only.
-      if program.is_null() || unsafe { program.cast::<usize>().read() } != self.base + 0x0654_FD08 {
+      if program.is_null() || unsafe { program.cast::<usize>().read() } != self.program_vtable {
         return None;
       }
       // SAFETY: the program, its imports, and the code and ABI of the read-only lookup have been verified.

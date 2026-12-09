@@ -8,7 +8,7 @@
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use parking_lot::{Mutex, MutexGuard};
-use vi_core::{builds::Managed, call::CallContext};
+use vi_core::{call::CallContext, places::Managed};
 use vi_scripthook::managed;
 
 pub const SLOTS: usize = 4;

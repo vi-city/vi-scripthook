@@ -51,7 +51,7 @@ fn enqueue_event(hash: u32, record: &[u8]) -> Result<(), ReadError> {
 
 pub(super) fn register(image: &ImageView<'_>, handler: Option<u32>) {
   if payload::dispatch_rva(image).is_none_or(|verified| Some(verified) != handler)
-    || !vm::supports_native_stack_roots(image)
+    || vm::native_stack_roots(image).is_err()
   {
     tracing::warn!("scoped event serializers are unavailable on this image");
     return;

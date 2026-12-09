@@ -1,25 +1,36 @@
 //! Game functions located by their code rather than by a command's hash.
 
+mod tls;
+
 use std::fmt;
+
+pub use tls::{TLS_FUNCTION_LEN, TlsRead, native_stack_roots, tls_array_offset};
 
 use crate::{
   builds,
   pattern::Pattern,
   pe::{ImageView, SECTION_EXECUTE},
+  places::{At, Place, PlaceError, Why},
 };
 
-/// Resolves a two-cell Entity handle to the engine object after checking its runtime type. Build 1.0.2.1,
-/// IDA 0x140350170. Check the code at the known RVA before making this internal entry point available.
-pub fn entity_resolver(image: &ImageView<'_>) -> Result<u32, VmError> {
-  const RVA: u32 = 0x0035_0170;
-  const BODY: &str = "56 48 83 EC 20 E8 56 71 0E 00 48 85 C0 74 1E 48 89 C6 48 8B 00 BA 14 96 38 B1 \
-                      48 89 F1 FF 50 08 84 C0 74 09 48 89 F0 48 83 C4 20 5E C3";
-  if builds::identify(image.headers()).is_none_or(|build| build.version != "1.0.2.1") {
-    return Err(VmError::NotFound);
-  }
-  let pattern = Pattern::parse(BODY).expect("the entity resolver pattern is well formed");
-  let code = image.slice(RVA, pattern.len()).ok_or(VmError::NotFound)?;
-  pattern.matches(code).then_some(RVA).ok_or(VmError::NotFound)
+/// The function that resolves a two-cell Entity handle to the engine's object, after checking its runtime type
+/// (`engine_object* (handle*)`). Build 1.0.2.1, IDA 0x140350170: found where 0x140350100 calls it, since another
+/// function has the same code but for the call it makes (0x14026ADB0), and its code is then checked.
+pub fn entity_resolver(image: &ImageView<'_>) -> Result<u32, PlaceError> {
+  const CALLED: Place = Place {
+    name: "the entity resolver",
+    pattern: "E8 ?? ?? ?? ?? 48 89 F1 48 89 C2 41 89 D8 48 83 C4 38",
+    at: At::Target { operand: 1, end: 5 },
+  };
+  const BODY: &str = "56 48 83 EC 20 E8 ?? ?? ?? ?? 48 85 C0 74 1E 48 89 C6 48 8B 00 BA 14 96 38 B1 48 89 F1 FF 50 08 \
+                      84 C0 74 09 48 89 F0 48 83 C4 20 5E C3";
+  let rva = CALLED.find(image)?;
+  let body = Pattern::parse(BODY).expect("the entity resolver pattern is well formed");
+  let is_it = image.slice(rva, body.len()).is_some_and(|code| body.matches(code));
+  is_it.then_some(rva).ok_or(PlaceError {
+    place: CALLED.name,
+    why: Why::Search(VmError::NotFound),
+  })
 }
 
 /// The start of the function a script's calls of the methods of the VM's own types go through: it finds the
@@ -94,47 +105,31 @@ pub fn dispatch(image: &ImageView<'_>) -> Result<u32, VmError> {
   find_unique(image, &pattern)
 }
 
-/// Checks the TLS accesses used by the dispatcher, GC, and active script lookup in build 1.0.2.1.
-pub fn supports_native_stack_roots(image: &ImageView<'_>) -> bool {
-  builds::identify(image.headers()).is_some_and(|build| build.version == "1.0.2.1")
-    && [
-      (
-        0x03DE_22E3,
-        "65 48 8B 04 25 58 00 00 00 48 8B 18 48 8B 83 70 14 00 00 8B 80 88 39 00 00 FF 84 83 70 12 00 00",
-      ),
-      (0x0067_1607, "41 8B 86 88 39 00 00 48 8B 09 83 BC 81 60 14 00 00 00"),
-      (0x03E1_B0E3, "8B 89 88 39 00 00 48 8B 00 83 BC 88 70 12 00 00 00"),
-      (
-        0x04F6_1F09,
-        "48 8B 00 48 8B 90 78 14 00 00 31 C0 48 85 D2 75 03 89 01 C3 48 8B 42 08 8B 80 48 03 00 00",
-      ),
-    ]
-    .into_iter()
-    .all(|(rva, bytes)| {
-      let pattern = Pattern::parse(bytes).expect("the native stack root pattern is well formed");
-      image
-        .slice(rva, pattern.len())
-        .is_some_and(|code| pattern.matches(code))
-    })
+/// The VM's read-only search of a program's types, `type* (program*, u64 hash)`. Build 1.0.2.1, IDA 0x140C275F0.
+pub fn script_type_lookup(image: &ImageView<'_>) -> Result<u32, PlaceError> {
+  Place::at_start(
+    "the search of a program's types",
+    "56 57 53 48 83 EC 20 48 89 CF 8B 89 C8 00 00 00 48 89 D6",
+  )
+  .find(image)
 }
 
-/// The VM's read-only program type search, build 1.0.2.1, IDA 0x140C275F0.
-pub fn script_type_lookup(image: &ImageView<'_>) -> Option<u32> {
-  const RVA: u32 = 0x00C2_75F0;
-  const BODY: &str = "56 57 53 48 83 EC 20 48 89 CF 8B 89 C8 00 00 00 48 89 D6 E8 68 EB 3D FF 84 C0";
-  if builds::identify(image.headers())?.version != "1.0.2.1" {
-    return None;
+/// The table of functions a script thread of the game's pool has. Build 1.0.2.1, 0x146308290, as 0x1417CAD10
+/// puts it into a thread.
+pub fn thread_vtable(image: &ImageView<'_>) -> Result<u32, PlaceError> {
+  Place {
+    name: "the functions of a script thread",
+    pattern: "48 8D 05 ?? ?? ?? ?? C5 F8 57 C0 48 8D 8E 10 04 00 00",
+    at: At::Target { operand: 3, end: 7 },
   }
-  let pattern = Pattern::parse(BODY).expect("the type lookup pattern is well formed");
-  pattern.matches(image.slice(RVA, pattern.len())?).then_some(RVA)
+  .find(image)
 }
 
 /// The VM object allocator used for managed animation input, build 1.0.2.1, IDA 0x1407CD470.
 pub fn animation_data_allocator(image: &ImageView<'_>) -> Option<u32> {
-  let build = builds::identify(image.headers())?;
   verified_rva(
     image,
-    build.managed.new_object,
+    0x007C_D470,
     "56 57 53 48 83 EC 30 48 8D 5C 24 28 48 89 CE 48 89 D7 48 89 D1 4C 8D 44 24 20 48 89 DA \
      E8 2E FE D2 04 48 8B 13 48 89 F9 E8 A3 BD B9 04 F6 47 6D 40 48 89 C3 74 0A \
      48 8D 4B 08 FF 97 90 00 00 00 48 8B 05 C1 0C 40 0A 48 89 1E",

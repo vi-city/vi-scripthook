@@ -18,6 +18,7 @@ use crate::{
   meter::Meter,
   modules::Modules,
   realm::Realm,
+  storage,
 };
 
 /// The file of a script that is a folder, the one that runs.
@@ -109,6 +110,12 @@ impl Registry {
     *self.folders.lock() = Some(folders.clone());
     let dirs: Vec<PathBuf> = folders.folders.iter().map(|folder| folder.dir.clone()).collect();
     crate::ui::folders_are(&dirs);
+  }
+
+  /// The database the scripts' `localStorage` is kept in, once the scripts are of folders.
+  pub fn storage_file(&self) -> Option<PathBuf> {
+    let folders = self.folders.lock();
+    folders.as_ref().map(|folders| folders.off_dir.join(storage::FILE))
   }
 
   pub fn names(&self) -> Vec<String> {
@@ -252,6 +259,7 @@ impl Registry {
       if let Err(error) = self.meter.turn(&realm.name, turn) {
         error!(target: "script", script = %realm.name, %error, "no turn");
       }
+      realm.keep(now);
     }
   }
 }

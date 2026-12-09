@@ -11,7 +11,7 @@ use vi_natives::{
 };
 
 use self::builtins::{BUILTIN_TYPES, NETWORK_ENTRY_GROUP_DETAILS};
-use crate::bridge;
+use crate::{bridge, math};
 
 /// What a script may pass an async command after its own values: the signal that cancels its task.
 pub const SIGNAL: &str = "signal";
@@ -119,7 +119,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
       }
     }
   }
-  let mut text = String::from(BUILTIN_TYPES);
+  let mut text = [math::DECLARED, BUILTIN_TYPES].concat();
   if has_tasks {
     text.push_str(MANAGED_TASK);
   }
@@ -135,7 +135,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   }
   if has_interaction_target_state {
     text.push_str(
-      "type InteractionTargetState = { entity: Entity | null; relativePosition: Vector3; position: Vector3 };\n",
+      "type InteractionTargetState = { entity: Entity | null; relativePosition: Vector3Like; position: Vector3Like };\n",
     );
   }
   append_carried_types(&mut text, carried);
@@ -232,17 +232,17 @@ fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>)
   append_task_request_types(text, records);
   if records.contains(&InputRecord::RenderRecordParameters) {
     text.push_str(
-      "type RenderRecordParameters = {\n  renderKey: number; entity: Entity | null;\n  position: Vector3; direction: Vector3; up: Vector3; size: Vector3;\n  color: readonly [red: number, green: number, blue: number, alpha: number];\n  float6c: number; float70: number; flag74: boolean; flag75: boolean; flag76: boolean; flag77: boolean;\n  byte79: number; byte7a: number;\n};\n",
+      "type RenderRecordParameters = {\n  renderKey: number; entity: Entity | null;\n  position: Vector3Like; direction: Vector3Like; up: Vector3Like; size: Vector3Like;\n  color: readonly [red: number, green: number, blue: number, alpha: number];\n  float6c: number; float70: number; flag74: boolean; flag75: boolean; flag76: boolean; flag77: boolean;\n  byte79: number; byte7a: number;\n};\n",
     );
   }
   if records.contains(&InputRecord::ObjectComponentSpatialDescriptor) {
     text.push_str(
-      "type ObjectComponentSpatialDescriptor = {\n  mode: number; configKey: number; anchor: Entity | null; position: Vector3;\n  secondaryEntity: Entity | null; float38: number; float4c: number; float50: number; float54: number; vector58: Vector3;\n};\n",
+      "type ObjectComponentSpatialDescriptor = {\n  mode: number; configKey: number; anchor: Entity | null; position: Vector3Like;\n  secondaryEntity: Entity | null; float38: number; float4c: number; float50: number; float54: number; vector58: Vector3Like;\n};\n",
     );
   }
   if records.contains(&InputRecord::PhysicalAttachmentParameters) {
     text.push_str(
-      "type PhysicalAttachmentParameters = {\n  parent: Entity | null; parentOffset: Vector3; rotation: Vector3; entityOffset: Vector3;\n  parentBone: number; rotationOrder: 0 | 1 | 2 | 3 | 4 | 5; entityBone: number;\n  float54: number; word58: number; word5c: number;\n};\n",
+      "type PhysicalAttachmentParameters = {\n  parent: Entity | null; parentOffset: Vector3Like; rotation: Vector3Like; entityOffset: Vector3Like;\n  parentBone: number; rotationOrder: 0 | 1 | 2 | 3 | 4 | 5; entityBone: number;\n  float54: number; word58: number; word5c: number;\n};\n",
     );
   }
   if records.contains(&InputRecord::SpecialAbilityParameters) {
@@ -250,7 +250,7 @@ fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>)
   }
   if records.contains(&InputRecord::TransportEntryParameters) {
     text.push_str(
-      "type TransportEntryParameters = {\n  text: readonly [string | null, string | null, string | null];\n  ped: Ped; vehicle: Vehicle; target: Entity | null;\n  targetBone: number; targetOption: number; targetOffset: Vector3; fallbackPosition: Vector3;\n  speed: number; entryFlags: number; seatIndex: number; timeoutMs: number;\n};\n",
+      "type TransportEntryParameters = {\n  text: readonly [string | null, string | null, string | null];\n  ped: Ped; vehicle: Vehicle; target: Entity | null;\n  targetBone: number; targetOption: number; targetOffset: Vector3Like; fallbackPosition: Vector3Like;\n  speed: number; entryFlags: number; seatIndex: number; timeoutMs: number;\n};\n",
     );
   }
   append_scoped_query_types(text, records);
@@ -267,9 +267,9 @@ fn append_scoped_query_types(text: &mut String, records: &BTreeSet<InputRecord>)
   if records.contains(&InputRecord::ScopedRecordQueryParameters) {
     text.push_str(
       "type ScopedQueryScalar = { kind: 'boolean'; value: boolean } | { kind: 'number'; value: number };\n\
-       type ScopedQueryFilterDetail = { vector: Vector3; option4d: boolean | null; option4f: boolean | null; byte50: number; byte54: number };\n\
+       type ScopedQueryFilterDetail = { vector: Vector3Like; option4d: boolean | null; option4f: boolean | null; byte50: number; byte54: number };\n\
        type ScopedQueryFilter = { flags: number; float30: number | null; float38: number | null; detail: ScopedQueryFilterDetail | null; options: ScopedRecordOptions };\n\
-       type ScopedQueryTransform =\n  | { kind: 'position'; position: Vector3; vectorC0: Vector3 }\n  | { kind: 'entity'; entity: Entity; boneKey: number | null; position: Vector3; vectorC0: Vector3; mode: number };\n\
+       type ScopedQueryTransform =\n  | { kind: 'position'; position: Vector3Like; vectorC0: Vector3Like }\n  | { kind: 'entity'; entity: Entity; boneKey: number | null; position: Vector3Like; vectorC0: Vector3Like; mode: number };\n\
        type ScopedRecordQueryParameters = { scalar: ScopedQueryScalar | null; target: ScopedRecordTarget | null; filter: ScopedQueryFilter; transform: ScopedQueryTransform | null };\n",
     );
   }
@@ -285,7 +285,7 @@ fn append_descriptor_types(text: &mut String, records: &BTreeSet<InputRecord>) {
     text.push_str("type LinkedEntriesDescriptor = { descriptor: DescriptorIdentity; linkedKey: number };\n");
   }
   if records.contains(&InputRecord::TrackedLookupRecord) {
-    text.push_str("type TrackedLookupRecord = { key: number; position: Vector3 };\n");
+    text.push_str("type TrackedLookupRecord = { key: number; position: Vector3Like };\n");
   }
   if queued {
     text.push_str(
@@ -294,7 +294,7 @@ fn append_descriptor_types(text: &mut String, records: &BTreeSet<InputRecord>) {
   }
   if records.contains(&InputRecord::TaskSlotTarget) {
     text.push_str(
-      "type TaskSlotTarget = { mode: 0 } | { mode: 1; entity: Entity } | { mode: 2 | 3; position: Vector3 };\n",
+      "type TaskSlotTarget = { mode: 0 } | { mode: 1; entity: Entity } | { mode: 2 | 3; position: Vector3Like };\n",
     );
   }
 }
@@ -302,10 +302,10 @@ fn append_descriptor_types(text: &mut String, records: &BTreeSet<InputRecord>) {
 fn append_spatial_request_types(text: &mut String, records: &BTreeSet<InputRecord>) {
   let volume = records.contains(&InputRecord::VolumeLockRequest);
   if records.contains(&InputRecord::EntityOrPositionSpatialRequest) {
-    text.push_str("type EntityOrPositionSpatialRequest = {\n  entity: Entity | null; position: Vector3; durationSeconds: number;\n  radiusPreset: number; radius: number; byte40: number; byte48: number;\n};\n");
+    text.push_str("type EntityOrPositionSpatialRequest = {\n  entity: Entity | null; position: Vector3Like; durationSeconds: number;\n  radiusPreset: number; radius: number; byte40: number; byte48: number;\n};\n");
   }
   if volume || records.contains(&InputRecord::SpatialCollectionRequest) {
-    text.push_str("type SpatialCollectionRequest = {\n  position: Vector3; entity: Entity | null; radius: number; flags: number;\n  groupKeys: readonly number[]; overrideKeys: readonly number[];\n};\n");
+    text.push_str("type SpatialCollectionRequest = {\n  position: Vector3Like; entity: Entity | null; radius: number; flags: number;\n  groupKeys: readonly number[]; overrideKeys: readonly number[];\n};\n");
   }
   if volume {
     text.push_str(
@@ -322,7 +322,7 @@ fn append_task_request_types(text: &mut String, records: &BTreeSet<InputRecord>)
   }
   if records.contains(&InputRecord::IkPointAtParameters) {
     text.push_str(
-      "type IkPointAtParameters = {\n  mode: number; targetPosition: Vector3; target: Entity | null;\n  dword48: number; dword52: number; dword56: number; byte60: number; byte64: number; dword68: number; dword72: number;\n};\n",
+      "type IkPointAtParameters = {\n  mode: number; targetPosition: Vector3Like; target: Entity | null;\n  dword48: number; dword52: number; dword56: number; byte60: number; byte64: number; dword68: number; dword72: number;\n};\n",
     );
   }
 }
@@ -550,6 +550,8 @@ fn taken_type(kind: Value) -> String {
     Value::Hash { wide: false } => "number | bigint".to_owned(),
     Value::TaggedParameterRecord => "TaggedParameterKind".to_owned(),
     Value::Int { bits: 64, .. } | Value::Hash { wide: true } | Value::Raw => "bigint | number".to_owned(),
+    Value::Vector2 => "Vector2Like".to_owned(),
+    Value::Vector3 => "Vector3Like".to_owned(),
     _ => given_type(kind),
   }
 }

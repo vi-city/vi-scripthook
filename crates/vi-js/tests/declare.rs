@@ -107,7 +107,7 @@ fn what_a_command_writes_through_references_is_declared_as_an_array() {
   );
   assert_eq!(
     declared("GET_WATER_HEIGHT"),
-    "getWaterHeight(position: Vector3): [boolean, number]"
+    "getWaterHeight(position: Vector3Like): [boolean, number]"
   );
   assert_eq!(
     declared("GET_POSIX_TIME"),
@@ -150,7 +150,7 @@ fn native_input_records_have_typed_parameters() {
   );
   assert_eq!(
     declared("TRY_GET_SPATIAL_MATCH_POSE"),
-    "tryGetSpatialMatchPose(position: Vector3, headingRadians: number): [boolean, Vector3, number]"
+    "tryGetSpatialMatchPose(position: Vector3Like, headingRadians: number): [boolean, Vector3, number]"
   );
 }
 
@@ -229,7 +229,7 @@ fn native_descriptors_are_declared_with_their_dependent_types() {
   for ty in ["Guid128", "VolumeId", "Entity", "TaskSlotTarget"] {
     assert!(types.contains(&format!("type {ty} = ")));
   }
-  assert!(types.contains("{ mode: 1; entity: Entity } | { mode: 2 | 3; position: Vector3 }"));
+  assert!(types.contains("{ mode: 1; entity: Entity } | { mode: 2 | 3; position: Vector3Like }"));
 }
 
 #[test]
@@ -255,7 +255,7 @@ fn shape_test_declares_an_entity_list_and_a_pollable_id() {
   assert_eq!(
     declare::signature(native).as_deref(),
     Some(
-      "(position: Vector3, dimensions: Vector3, rotation: Vector3, ignoredEntities: readonly Entity[], rotationOrder: number, traceFlags: number, options: number): ShapeTestId"
+      "(position: Vector3Like, dimensions: Vector3Like, rotation: Vector3Like, ignoredEntities: readonly Entity[], rotationOrder: number, traceFlags: number, options: number): ShapeTestId"
     )
   );
   let types = declare::types([native]);
@@ -277,7 +277,7 @@ fn task_requests_declare_actor_target_and_ik_position() {
   );
   let types = declare::types([melee, ik]);
   assert!(types.contains("actor: Ped; target: Entity | null;"));
-  assert!(types.contains("targetPosition: Vector3; target: Entity | null;"));
+  assert!(types.contains("targetPosition: Vector3Like; target: Entity | null;"));
   assert!(types.contains("type Ped = Entity"));
 }
 
@@ -298,14 +298,14 @@ fn world_sample_is_a_typed_output() {
   let native = native("FIND_RANDOM_WORLD_SAMPLE_AT_COORD");
   assert_eq!(
     declare::signature(native).as_deref(),
-    Some("(position: Vector3): [boolean, WorldSample]")
+    Some("(position: Vector3Like): [boolean, WorldSample]")
   );
-  assert!(declare::types([native]).contains("type WorldSample = { position: Vector3; angleDegrees: number };"));
+  assert!(declare::types([native]).contains("type WorldSample = { position: Vector3Like; angleDegrees: number };"));
 }
 
 #[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
-  assert_eq!(declare::signature(native("APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS")), None);
+  assert_eq!(declare::signature(native("CREATE_ANIMATION_DIRECTION_COMMAND")), None);
   assert_eq!(
     declared("TEXT_LABEL_TO_STRING"),
     "textLabelToString(label: null, reserved: bigint | number): bigint"
@@ -323,11 +323,11 @@ fn a_parameter_is_moved_off_a_word_typescript_keeps() {
 #[test]
 fn the_types_are_those_the_signatures_name() {
   let all = declare::types(vi_natives::NATIVES);
-  assert!(all.contains("type Vector3 = { x: number; y: number; z: number };\n"));
+  assert!(all.contains("type Vector3Like = { x: number; y: number; z: number };\n"));
   assert!(all.contains("type KeyedRecordState = { first: number; second: number; flags: number };\n"));
-  assert!(all.contains("type ScopedPlacement = { position: Vector3; heading: number };\n"));
-  assert!(all.contains("type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };\n"));
-  assert!(all.contains("type KeyedRecordData = { key: number; position: Vector3; typeHash: number };\n"));
+  assert!(all.contains("type ScopedPlacement = { position: Vector3Like; heading: number };\n"));
+  assert!(all.contains("type VolumeComponent30Data = { position: Vector3Like; key: number; status: boolean };\n"));
+  assert!(all.contains("type KeyedRecordData = { key: number; position: Vector3Like; typeHash: number };\n"));
   assert!(all.contains("type UiQueueMessage = { eventHash: number; detail: number };\n"));
   let interaction = declare::types([native("TRY_GET_PED_INTERACTION_TASK_C9843C43")]);
   assert!(
@@ -338,7 +338,7 @@ fn the_types_are_those_the_signatures_name() {
   assert!(interaction.contains("type Guid128 = "));
   let target = declare::types([native("TRY_GET_PLAYER_COMPONENT_STATE_DATA")]);
   assert!(target.contains(
-    "type InteractionTargetState = { entity: Entity | null; relativePosition: Vector3; position: Vector3 };\n"
+    "type InteractionTargetState = { entity: Entity | null; relativePosition: Vector3Like; position: Vector3Like };\n"
   ));
   assert!(target.contains("type Entity = "));
   assert!(
@@ -382,7 +382,11 @@ fn a_command_has_its_aliases_as_other_names() {
 }
 
 #[test]
-fn every_command_has_names_of_its_own_and_a_signature_unless_it_takes_a_raw_pointer() {
+fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supported() {
+  use vi_natives::{
+    scoped_event::{ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT},
+    script_table::{COPY_SCRIPT_TABLE_ENTRY, COPY_SCRIPT_TABLE_ENTRY_IF_AVAILABLE},
+  };
   let mut names = HashSet::new();
   for native in vi_natives::NATIVES {
     assert!(names.insert(declare::name(native)), "{} twice", declare::name(native));
@@ -393,7 +397,20 @@ fn every_command_has_names_of_its_own_and_a_signature_unless_it_takes_a_raw_poin
       .params
       .iter()
       .any(|parameter| parameter.param == Param::Pointer && !parameter.nullable);
-    assert_eq!(declare::signature(native).is_none(), raw, "{}", native.name);
+    let typed_adapter = matches!(
+      native.hash,
+      ADVANCE_EVENT_CURSOR
+        | DISPATCH_SCOPED_EVENT
+        | ENQUEUE_TYPED_EVENT
+        | COPY_SCRIPT_TABLE_ENTRY
+        | COPY_SCRIPT_TABLE_ENTRY_IF_AVAILABLE
+    );
+    assert_eq!(
+      declare::signature(native).is_none(),
+      raw && !typed_adapter,
+      "{}",
+      native.name
+    );
   }
 }
 

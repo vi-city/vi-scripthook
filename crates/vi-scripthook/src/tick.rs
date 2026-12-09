@@ -31,8 +31,8 @@ use minhook::{MH_STATUS, MinHook};
 use parking_lot::Mutex;
 use tracing::{error, info, warn};
 use vi_core::{
-  builds::{Managed, Programs},
   call::{CallContext, Handler},
+  places::{Managed, Programs},
   program::{self, Calls},
 };
 use vi_js::{Engine, Folders};
@@ -97,9 +97,9 @@ pub struct Source {
   pub counter: u32,
   /// How large the image is: the jump to the scripthook's function is placed past it.
   pub size_of_image: u32,
-  /// Where this build keeps its programs.
+  /// Where the game keeps its programs.
   pub programs: Programs,
-  /// Where this build has what makes and holds objects of its VM.
+  /// Where the game has what makes and holds objects of its VM.
   pub managed: Managed,
 }
 

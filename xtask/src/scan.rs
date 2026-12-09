@@ -1,6 +1,11 @@
 use std::{collections::HashMap, fs, path::Path};
 
-use vi_core::{builds, natives, pe::ImageView, vm};
+use vi_core::{
+  builds, natives,
+  pe::ImageView,
+  places::{Managed, Programs},
+  vm,
+};
 
 use crate::Options;
 
@@ -146,7 +151,7 @@ fn compare(found: &HashMap<u64, u32>, prototypes: &[Prototype]) -> Result<(), St
   }
 }
 
-fn place(found: Result<u32, vm::VmError>) -> String {
+fn place(found: Result<u32, impl std::fmt::Display>) -> String {
   found.map_or_else(|error| error.to_string(), |rva| format!("{rva:#010X}"))
 }
 
@@ -161,14 +166,28 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
     place(vm::dispatch(image)),
     place(counter)
   );
-  let roots = if vm::supports_native_stack_roots(image) {
-    "verified"
-  } else {
-    "unavailable"
-  };
-  println!("vm roots  native stack capture {roots}");
-  let types = place(vm::script_type_lookup(image).ok_or(vm::VmError::NotFound));
-  println!("vm types  program type descriptor lookup {types}");
+  println!(
+    "vm roots  native stack capture: the dispatcher reads the TLS array at {}",
+    place(vm::native_stack_roots(image))
+  );
+  println!(
+    "vm types  program type lookup {}, thread functions {}, entity resolver {}",
+    place(vm::script_type_lookup(image)),
+    place(vm::thread_vtable(image)),
+    place(vm::entity_resolver(image)),
+  );
+  match Programs::find(image) {
+    Ok(programs) => println!("programs  {programs:#010X?}"),
+    Err(error) => println!("programs  {error}"),
+  }
+  match Managed::find(image) {
+    Ok(managed) => println!("managed   {managed:#010X?}"),
+    Err(error) => println!("managed   {error}"),
+  }
+  report_native_support(image);
+}
+
+fn report_native_support(image: &ImageView<'_>) {
   let allocator = place(vm::animation_data_allocator(image).ok_or(vm::VmError::NotFound));
   println!("vm alloc  animation data allocator {allocator}");
   if let Some(rvas) = vm::managed_array_routines(image) {

@@ -25,11 +25,12 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
 Workspace layout. A crate appears with the work that fills it; no empty placeholder crates.
 
 - `crates/vi-core` (`vi-core`): what needs no operating system — reading PE images (`pe`), the scan that finds every
-  native handler and the hash it answers to (`natives`), the builds the scripthook is checked against, with where
-  each keeps its script programs (`builds`), and
-  the call of a handler with the values that cross it (`call`), byte patterns with wildcards (`pattern`), and the
+  native handler and the hash it answers to (`natives`), the builds the scripthook is checked against (`builds`), and
+  the call of a handler with the values that cross it (`call`), byte patterns with wildcards (`pattern`), a place
+  of the game told by the code at it or the code that refers to it, with where the game keeps its script programs
+  and what makes objects of its VM (`places`), the
   places in the script VM found by their code: the function a script's calls of the VM's own methods go through,
-  and the frame counter (`vm`), and the file of a script program of the scripthook's own, whose thread calls the
+  the frame counter, and the code that shows how a script thread's TLS is laid out and read (`vm`), and the file of a script program of the scripthook's own, whose thread calls the
   scripthook once a frame (`program`). It works on byte slices and function pointers, so the same code runs on the executable file and on the
   image in the game's process.
 - `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions, and a
@@ -57,7 +58,7 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   `mod.rs` also lists every command's signature as data (`signature`), with what an async command's task is of
   and how its result is read.
 - `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` and the
-  timers (`timers`), `AbortController` and `AbortSignal` (`abort`), the report of a promise rejected with nothing to take it (`rejections`), `keys` and `mouse`, a frame of what the host tells for each tick (`keys`), and `natives`, every
+  timers (`timers`), `AbortController` and `AbortSignal` (`abort`), vectors and quaternions to reckon with (`math`), the report of a promise rejected with nothing to take it (`rejections`), `keys` and `mouse`, a frame of what the host tells for each tick (`keys`), and `natives`, every
   wrapped command
   as a function (`bridge`), which passes script values as cells by the signatures `vi-natives` carries as data
   (`marshal`); an async command takes an `AbortSignal` for its token (`token`) and is there in two forms, one that
@@ -65,7 +66,8 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   `.js` file of the scripts folder, or a folder with a `main.js` that imports the files of its folder (`modules`);
   `scripts` loads them, in the order their imports of each other (`script:<name>`) ask for, and calls between scripts
   copy what crosses (`exchange`); the scripts come from one folder or several, the first to have a name keeping it
-  (`folders`); a script named in `.turned-off` is not loaded (`turned_off`). It also runs code on
+  (`folders`); a script named in `.turned-off` is not loaded (`turned_off`); each script keeps text of its own
+  from one run of the game to the next (`storage`: `localStorage`, a table for each script in one redb database). It also runs code on
   request and gives its value back as text (`eval`), says how a command looks to a script, in TypeScript's
   notation (`declare`), measures what each script costs while that is asked for (`meter`), counts the bytes each
   engine holds (`heap`), and hands what a

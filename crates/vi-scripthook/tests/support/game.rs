@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 use parking_lot::{Mutex, MutexGuard};
 use vi_core::{
-  builds::Programs,
+  places::Programs,
   program::{self, Calls},
 };
 use vi_scripthook::{host::Host, own::Own};

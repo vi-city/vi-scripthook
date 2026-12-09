@@ -37,7 +37,11 @@ use std::{
 };
 
 use tracing::{error, info, warn};
-use vi_core::{natives, vm};
+use vi_core::{
+  natives,
+  places::{Managed, Programs},
+  vm,
+};
 use vi_process::{input, module};
 
 use crate::{image::GameImage, link::Inbox};
@@ -163,13 +167,22 @@ fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Set
   }
 }
 
-/// What the tick takes of the game's image: the function its hook is on and the frame counter, found by their
-/// code, and where this build keeps its programs. `None`, with the log told why, where the scripts cannot be run.
+/// What the tick takes of the game's image, all found by its code: the function its hook is on, the frame
+/// counter, and where the game keeps its programs and what makes objects of its VM. `None`, with the log told
+/// why, where the scripts cannot be run.
 fn tick_source(game: &GameImage, natives: &HashMap<u64, u32>) -> Option<tick::Source> {
-  let Some(build) = game.build else {
-    error!("the scripts do not run: where this build of the game keeps its script programs is not known");
-    return None;
+  let places = Programs::find(&game.view).and_then(|programs| Ok((programs, Managed::find(&game.view)?)));
+  let (programs, managed) = match places {
+    Ok(places) => places,
+    Err(error) => {
+      error!(%error, "the scripts do not run: the game's code is not as expected");
+      return None;
+    }
   };
+  if game.build.is_none() {
+    // The places were found, and the layouts read at them are those of the builds that are known.
+    warn!("this build of the game is not one the scripthook was checked against");
+  }
   let counter = natives
     .get(&vm::GET_FRAME_COUNT)
     .ok_or(vm::VmError::NotFound)
@@ -178,9 +191,9 @@ fn tick_source(game: &GameImage, natives: &HashMap<u64, u32>) -> Option<tick::So
     (Ok(dispatch), Ok(counter)) => Some(tick::Source {
       dispatch,
       counter,
-      size_of_image: build.size_of_image,
-      programs: build.programs,
-      managed: build.managed,
+      size_of_image: game.view.headers().size_of_image,
+      programs,
+      managed,
     }),
     (dispatch, counter) => {
       let dispatch = dispatch.err().map(|error| error.to_string());

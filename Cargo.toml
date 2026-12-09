@@ -47,6 +47,9 @@ cc = { version = "1", features = ["parallel"] }
 minhook = "0.9"
 # The pictures an example of `vi-rml` writes.
 png = "0.18"
+# The scripts' `localStorage` (vi-js): a key-value database in one file, pure Rust, which writes only what
+# changed and stays whole when the game crashes in the middle of it.
+redb = "5"
 # Regular expressions, for the desktop app's search of the files.
 regex = "1.13"
 # Telling `vi-desktop` when its folders change on disk, a burst of changes gathered into one.

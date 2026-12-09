@@ -1,12 +1,8 @@
 pub(super) const BUILTIN_TYPES: &str = "\
-type Vector2 = { x: number; y: number };
-type Vector3 = { x: number; y: number; z: number };
-/** Four numbers: a quaternion is one. */
-type Vector4 = { x: number; y: number; z: number; w: number };
 type GpsDestination =
-  | { kind: \"position\"; position: Vector3; entity?: Entity | null }
+  | { kind: \"position\"; position: Vector3Like; entity?: Entity | null }
   | { kind: \"blip\"; blip: number }
-  | { kind: \"points\"; points: readonly Vector3[]; routeOption?: boolean }
+  | { kind: \"points\"; points: readonly Vector3Like[]; routeOption?: boolean }
   | { kind: \"waypointRecording\" | \"assistedWaypointRecording\"; recordingKey: number; routeOption?: boolean };
 type GpsRequest = {
   slot: 0 | 1 | 2 | 3; destination: GpsDestination;
@@ -16,14 +12,14 @@ type AnimationData = {
   dictionary: number; clip: number; startPhase?: number; scalar14?: number; scalar18?: number;
   tag1C?: number; blendIn?: number; blendOut?: number; duration?: number; options34?: number;
   flags38?: bigint | number; flags40?: bigint | number; flags48?: bigint | number;
-  float50?: number; word54?: number; position?: Vector3; rotation?: Vector3;
+  float50?: number; word54?: number; position?: Vector3Like; rotation?: Vector3Like;
   context78?: number; context7C?: number; context80?: number; options84?: number;
   flag88?: boolean; flag89?: boolean; flag8A?: boolean;
 };
 type KeyedRecordState = { first: number; second: number; flags: number };
-type ScopedPlacement = { position: Vector3; heading: number };
-type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };
-type KeyedRecordData = { key: number; position: Vector3; typeHash: number };
+type ScopedPlacement = { position: Vector3Like; heading: number };
+type VolumeComponent30Data = { position: Vector3Like; key: number; status: boolean };
+type KeyedRecordData = { key: number; position: Vector3Like; typeHash: number };
 type KeyCodeInfo = { key: number; codes: number[] };
 type ScopedRecordQueryResult = { initialized: boolean; value: number; tag: number };
 type TaggedParameterKind = 7 | 8 | 10 | 11 | 12 | 13 | 14 | 15;
@@ -43,18 +39,18 @@ type ScriptContextSlotFlags = {
 };
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
-type WorldSample = { position: Vector3; angleDegrees: number };
+type WorldSample = { position: Vector3Like; angleDegrees: number };
 type EmergentEntryData = {
-  position: Vector3; headingDegrees: number; word20: number; word24: bigint; word32: bigint;
+  position: Vector3Like; headingDegrees: number; word20: number; word24: bigint; word32: bigint;
   byte40: number; flags: [boolean, boolean, boolean, boolean]; state: number; durationSeconds: number;
 };
 type FactionTraceInfo = {
-  key: number; relatedEntity: Entity | null; traceType: number; entryIds: number[]; position: Vector3;
+  key: number; relatedEntity: Entity | null; traceType: number; entryIds: number[]; position: Vector3Like;
   value56: number; value60: number; flag64: boolean; flag65: boolean;
   elapsedTicks68: number; elapsedTicks72: number; dword76: number; byte80: number;
 };
 type CombatContextData = {
-  position: Vector3; mode: number; scalar20: number; scalar40: number;
+  position: Vector3Like; mode: number; scalar20: number; scalar40: number;
   words: { [byteOffset: number]: number };
   entries80: number[]; entries88: number[]; entries104: number[];
 };
@@ -69,7 +65,7 @@ type ItemInteractionStartParameters = {
   interactionKey: number; cachedInteractionId: number; dword12: number; dword52: number;
   options: readonly [byte62: number, byte63: number, byte64: number, byte65: number, byte66: number];
 };
-type SpatialContextPositions = { primary: Vector3; secondary: Vector3 };
+type SpatialContextPositions = { primary: Vector3Like; secondary: Vector3Like };
 type InteractionActionSettings = {
   fields: readonly [dword0: number, dword4: number, dword8: number, dword12: number]; text: string | null;
 };
@@ -82,7 +78,7 @@ type UiStateEventData = {
 };
 type CameraStateRecord = readonly [float0: number, float4: number, float8: number, floatC: number, float10: number, float14: number, float18: number, float1C: number];
 type SkyCameraSwitchParameters = {
-  origin: Vector3; destination: Vector3; sourceModelKey: bigint | number; destinationModelKey: bigint | number;
+  origin: Vector3Like; destination: Vector3Like; sourceModelKey: bigint | number; destinationModelKey: bigint | number;
   float30: number; byte34: number; byte35: number; options: number; switchType: number;
 };
 declare const __gameType: unique symbol;
@@ -97,7 +93,7 @@ pub(super) const SPATIAL_RECORD_QUERY: &str = "\
 type SpatialVolumeRequirement = { volume: VolumeHandle; flag8?: boolean };
 type SpatialVolumePreference = SpatialVolumeRequirement & { weight: number };
 type SpatialRecordQuery = {
-  position: Vector3; direction?: Vector4; referencePosition?: Vector3; radius?: number;
+  position: Vector3Like; direction?: Vector4; referencePosition?: Vector3Like; radius?: number;
   maxResults?: number; searchFlags?: number; filterFlags?: number; distanceWeight?: number;
   headingToleranceDegrees?: number; flag112?: boolean; scalar116?: number;
   options120?: readonly [boolean, boolean, boolean, boolean];
