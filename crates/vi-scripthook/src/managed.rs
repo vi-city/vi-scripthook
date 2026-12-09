@@ -152,32 +152,65 @@ pub struct Held {
 impl Held {
   /// Holds the object at `object`. `None` where no VM was named, or it has no handle left.
   pub fn new(object: usize) -> Option<Self> {
+    Self::take(object, HOLDING, 0)
+  }
+
+  /// The game's queued field notification uses kind 0 and its shared-slot reference count.
+  pub(crate) fn queued_field(object: usize) -> Option<Self> {
+    Self::take(object | (1usize << 56), 0, 1)
+  }
+
+  fn take(mut object: usize, kind: u32, shared: u32) -> Option<Self> {
     let vm = VM.get()?;
     let table = vm.table()?;
-    let block = table + HOLDING as usize * BLOCK;
-    let mut object = object;
-    // SAFETY: the block is the scripts' heap's block of handles that hold, and the object one of that heap's which
-    // something still holds: the call that returned it, or the call that made it, is the one this is made in.
-    let index = unsafe { (vm.take_handle)(block, &raw mut object, 0) };
-    if index >= word(block + CAPACITY)? {
+    let block = table + kind as usize * BLOCK;
+    let capacity = word(block + CAPACITY)?;
+    let prefix = HANDLE | word(table + TABLE_NUMBER)? << 28;
+    // SAFETY: the current script heap owns the selected block, and the caller holds this object
+    // through the VM dispatcher or an existing root. Field references use the tagged, shared form of 0x141C294F0.
+    let index = unsafe { (vm.take_handle)(block, &raw mut object, shared) };
+    if index >= capacity {
       return None;
     }
-    let handle = HANDLE | word(table + TABLE_NUMBER)? << 28 | index << 4 | HOLDING;
-    Some(Self { vm, handle })
+    Some(Self {
+      vm,
+      handle: prefix | index << 4 | kind,
+    })
+  }
+
+  pub(crate) fn token(&self) -> u32 {
+    self.handle
   }
 
   /// Where the object is now.
   pub fn at(&self) -> Option<usize> {
-    Some((self.slot()? & ADDRESS) as usize).filter(|address| *address != 0)
+    object_at(self.vm.table()?, self.handle)
   }
+}
 
-  fn slot(&self) -> Option<u64> {
-    let block = self.vm.table()? + (self.handle & 0xF) as usize * BLOCK;
-    let index = (self.handle >> 4 & 0xFFFF) as usize;
-    let slot = address(block + SLOTS)? + index * word(block + SLOT)? as usize;
-    let mut bytes = [0; 8];
-    memory::read(slot, &mut bytes).then(|| u64::from_le_bytes(bytes))
+fn object_at(table: usize, handle: u32) -> Option<usize> {
+  let kind = handle & 0xF;
+  let block = table + kind as usize * BLOCK;
+  let index = (handle >> 4) & 0xFFFF;
+  if index >= word(block + CAPACITY)? {
+    return None;
   }
+  let slot = address(block + SLOTS)? + index as usize * word(block + SLOT)? as usize;
+  let mut bytes = [0; 8];
+  if !memory::read(slot, &mut bytes) {
+    return None;
+  }
+  let object = (u64::from_le_bytes(bytes) & ADDRESS) as usize;
+  (object != 0).then_some(object)
+}
+
+/// Resolves a live registered provider's holding token under the GC read gate.
+/// This borrows the registration's reference. Its lifetime and release remain with the provider.
+pub(crate) fn registered_owner(handle: u32) -> Option<usize> {
+  let table = VM.get()?.table()?;
+  let prefix = HANDLE | word(table + TABLE_NUMBER)? << 28 | HOLDING;
+  (handle & !(0xFFFF << 4) == prefix).then_some(())?;
+  object_at(table, handle)
 }
 
 impl Drop for Held {

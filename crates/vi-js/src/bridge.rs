@@ -27,6 +27,7 @@ mod network_record_details;
 mod outfit_counts;
 mod result;
 mod scoped_event;
+mod script_field;
 mod script_table;
 mod spatial_record_query;
 pub(crate) mod special;

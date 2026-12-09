@@ -25038,8 +25038,8 @@ pub unsafe fn submit_scoped_resource_label(resource_key: u32, label_id: u32, opt
   unsafe { crate::invoke(0x61E8027667A9FFC6, &mut __args, &mut []) };
 }
 
-/// `SUBMIT_SCRIPT_FIELD_REFERENCE` (`0x635B9DBEC306DF1D`), name confidence 98 of 100. Submits a reference to a script
-/// field for the active field update.
+/// `SUBMIT_SCRIPT_FIELD_REFERENCE` (`0x635B9DBEC306DF1D`), name confidence 98 of 100. Submits an update for the
+/// supplied registered script field. No return value.
 ///
 /// # Safety
 ///

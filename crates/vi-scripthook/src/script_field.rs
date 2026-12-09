@@ -1,0 +1,180 @@
+//! Reads real game UI field owners and transfers a checked VM reference to the original notification queue.
+
+#![allow(unsafe_code)]
+
+use std::{mem, sync::OnceLock};
+
+use vi_core::{
+  pe::ImageView,
+  script_field::{self as abi, ActivityField, Registry, ScriptNotification, SharedProvider},
+};
+use vi_natives::script_field::{self as api, SubmitError};
+use vi_process::memory;
+
+use crate::{
+  managed::{self, Held},
+  native_scope,
+};
+
+type Manager = unsafe extern "win64" fn() -> usize;
+type Thread = unsafe extern "win64" fn() -> u64;
+type Find = unsafe extern "win64" fn(usize, &mut [u32; 2], usize, &u32, u32);
+type Publish = unsafe extern "win64" fn(usize, &[u32; 2], &u64);
+type Enqueue = unsafe extern "win64" fn(usize, &mut ScriptNotification);
+
+struct Sink {
+  base: usize,
+  manager: Manager,
+  thread: Thread,
+  find: Find,
+  publish: Publish,
+  enqueue: Enqueue,
+}
+
+static SINK: OnceLock<Sink> = OnceLock::new();
+
+pub(crate) fn register(base: usize, image: &ImageView<'_>, handlers: [Option<u32>; 2]) {
+  if handlers != [Some(abi::HANDLER), Some(abi::PROVIDER_BINDER)] || !abi::supported(image) {
+    tracing::warn!("registered script field notifications are unavailable on this image");
+    return;
+  }
+  let at = |rva| base + rva as usize;
+  // SAFETY: the executable body's instructions, registry layouts, and dispatch callsites were checked above.
+  let sink = unsafe {
+    Sink {
+      base,
+      manager: mem::transmute::<usize, Manager>(at(abi::MANAGER)),
+      thread: mem::transmute::<usize, Thread>(at(abi::THREAD)),
+      find: mem::transmute::<usize, Find>(at(abi::FIND_REGISTERED_FIELD)),
+      publish: mem::transmute::<usize, Publish>(at(abi::PUBLISH_FIELD)),
+      enqueue: mem::transmute::<usize, Enqueue>(at(abi::SCRIPT_QUEUE)),
+    }
+  };
+  if SINK.set(sink).is_ok()
+    && let Err(error) = api::set_submitter(submit)
+  {
+    tracing::warn!(%error, "script field notification host registration rejected");
+  }
+}
+
+impl Sink {
+  fn provider(&self, manager: usize, key: u32) -> Result<SharedProvider, SubmitError> {
+    let registered = lookup(self.base + abi::PROVIDERS as usize, key, abi::provider_hash(key))?;
+    let subscribed = lookup(offset(manager, abi::SUBSCRIBERS_OFFSET)?, key, key)?;
+    if registered != subscribed {
+      return Err(SubmitError::MissingProvider);
+    }
+    let SharedProvider { value, control } = registered;
+    if word(value, abi::PROVIDER_KEY_OFFSET) != Some(key)
+      || address(value, 0) != Some(self.base + abi::PROVIDER_VTABLE as usize)
+      || address(control, 0) != Some(self.base + abi::PROVIDER_CONTROL_VTABLE as usize)
+      || read(offset(control, 8)?)
+        .map(i32::from_le_bytes)
+        .is_none_or(|count| count <= 0)
+    {
+      return Err(SubmitError::MissingProvider);
+    }
+    Ok(registered)
+  }
+
+  fn checked_owner(&self, manager: usize, key: u32) -> Result<usize, SubmitError> {
+    let provider = self.provider(manager, key)?;
+    let handle = word(provider.value, abi::PROVIDER_HANDLE_OFFSET).ok_or(SubmitError::MissingProvider)?;
+    let object = managed::registered_owner(handle).ok_or(SubmitError::MissingProvider)?;
+    let descriptor = address(object, 0).ok_or(SubmitError::UnsupportedProvider)?;
+    if read(offset(descriptor, 8)?).map(u64::from_le_bytes) != Some(abi::ACTIVITY_PROVIDER_GC)
+      || read(offset(descriptor, 16)?).map(u64::from_le_bytes) != Some(abi::ACTIVITY_PROVIDER_HASH)
+      || word(descriptor, 24) != Some(abi::ACTIVITY_PROVIDER_NAME)
+      || read(offset(descriptor, 0x70)?).map(u16::from_le_bytes) != Some(abi::ACTIVITY_PROVIDER_BYTES)
+    {
+      return Err(SubmitError::UnsupportedProvider);
+    }
+    if self.provider(manager, key)? != provider || word(provider.value, abi::PROVIDER_HANDLE_OFFSET) != Some(handle) {
+      return Err(SubmitError::MissingProvider);
+    }
+    Ok(object)
+  }
+
+  fn submit(&self, provider_key: u32, field: ActivityField) -> Result<(), SubmitError> {
+    // SAFETY: resolves the verified current-manager slot and does not retain memory from the caller.
+    let manager = unsafe { (self.manager)() };
+    if manager == 0 || read(offset(manager, abi::MANAGER_ACTIVE_OFFSET)?) != Some([1]) {
+      return Err(SubmitError::Unavailable);
+    }
+    // SAFETY: this is the original script native's thread check. It reads the current engine thread's TLS.
+    let current = unsafe { (self.thread)() };
+    let owner = self.checked_owner(manager, provider_key)?;
+    let address = offset(owner, 8 + field.payload_offset())?;
+    if !memory::is_readable(address, 1) {
+      return Err(SubmitError::MissingProvider);
+    }
+    if read(offset(manager, abi::MANAGER_THREAD_OFFSET)?).map(u64::from_le_bytes) == Some(current) {
+      self.notify_current(manager, address)
+    } else {
+      self.notify_queued(manager, owner, field)
+    }
+  }
+
+  fn notify_current(&self, manager: usize, field: usize) -> Result<(), SubmitError> {
+    let mut subscription = [0; 2];
+    // SAFETY: the live owner and field range are verified under native roots. This is the same read-only lookup
+    // as 0x141B1A5A0, including its default key and mode.
+    unsafe { (self.find)(manager, &mut subscription, field, &abi::DEFAULT_KEY, abi::SCRIPT_MODE) };
+    if subscription.contains(&0) {
+      return Err(SubmitError::MissingSubscription);
+    }
+    // SAFETY: lookup returned a matching subscription on the manager thread. Its native publisher takes zero
+    // for the unused value cell, just as 0x141B1A5A0 does.
+    unsafe { (self.publish)(manager, &subscription, &0) };
+    Ok(())
+  }
+
+  fn notify_queued(&self, manager: usize, owner: usize, field: ActivityField) -> Result<(), SubmitError> {
+    let held = Held::queued_field(owner).ok_or(SubmitError::HandlesExhausted)?;
+    let mut packet = ScriptNotification::new(self.base + abi::SCRIPT_RECORD_VTABLE as usize, held.token(), field);
+    // SAFETY: this is the managed variant of the original queue entry, with a checked kind-0 handle to the
+    // registered owner and an offset within its payload. The queue takes the handle only if it moves the entry.
+    unsafe { (self.enqueue)(offset(manager, abi::SCRIPT_QUEUE_OFFSET)?, &mut packet) };
+    if packet.handle != 0 {
+      return Err(SubmitError::QueueUnavailable);
+    }
+    mem::forget(held);
+    Ok(())
+  }
+}
+
+fn offset(address: usize, bytes: usize) -> Result<usize, SubmitError> {
+  address.checked_add(bytes).ok_or(SubmitError::Unavailable)
+}
+
+fn read<const N: usize>(address: usize) -> Option<[u8; N]> {
+  let mut data = [0; N];
+  memory::read(address, &mut data).then_some(data)
+}
+
+fn word(address: usize, displacement: usize) -> Option<u32> {
+  read(address.checked_add(displacement)?).map(u32::from_le_bytes)
+}
+
+fn address(address: usize, displacement: usize) -> Option<usize> {
+  read(address.checked_add(displacement)?)
+    .map(usize::from_le_bytes)
+    .filter(|&address| address != 0)
+}
+
+fn lookup(at: usize, key: u32, hash: u32) -> Result<SharedProvider, SubmitError> {
+  let header = read(at).ok_or(SubmitError::Unavailable)?;
+  let registry = Registry::from_header(header).map_err(|_| SubmitError::Unavailable)?;
+  let found = registry
+    .find(key, hash, |at, out| memory::read(at, out))
+    .map_err(|_| SubmitError::Unavailable)?;
+  if read(at) != Some(header) {
+    return Err(SubmitError::Unavailable);
+  }
+  found.ok_or(SubmitError::MissingProvider)
+}
+
+fn submit(provider_key: u32, field: ActivityField) -> Result<(), SubmitError> {
+  let sink = SINK.get().ok_or(SubmitError::Unavailable)?;
+  native_scope::with_native_roots(|| sink.submit(provider_key, field)).ok_or(SubmitError::Unavailable)?
+}

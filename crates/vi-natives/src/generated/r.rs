@@ -1764,7 +1764,8 @@ pub unsafe fn register_typed_save_callback_pair_slot_16(
   unsafe { crate::invoke(0x23C6CA4EAF1F38F6, &mut __args, &mut []) };
 }
 
-/// `REGISTER_UI_DATA_PROVIDER` (`0xA6F162820AC173A1`), name confidence 93 of 100. No return value.
+/// `REGISTER_UI_DATA_PROVIDER` (`0xA6F162820AC173A1`), name confidence 93 of 100. Registers the managed provider with
+/// the script field sink and retains its VM reference. No return value.
 ///
 /// # Safety
 ///

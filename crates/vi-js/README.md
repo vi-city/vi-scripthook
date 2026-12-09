@@ -467,6 +467,13 @@ An empty array does nothing. A nonempty call rejects a stale entity or one witho
 the component. Rust callers construct `PackedEntry` values and pass them to
 `vi_natives::animation_component::apply`.
 
+`natives.submitScriptFieldReference(providerKey, flag)` submits the current value of
+one of the two Boolean fields on a registered `UiActivitiesDataProvider`. Use the
+provider's registration key and flag index `0` or `1`. The host checks the live
+provider in both the registration and subscription tables. This overload submits
+a field update for the value already present. Rust callers use
+`vi_natives::script_field::submit_activity_field`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

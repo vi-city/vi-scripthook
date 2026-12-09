@@ -77,6 +77,12 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     "unavailable"
   };
   println!("animation component owner and array writers {animation_components}");
+  let field_notifications = if vi_core::script_field::supported(&image) {
+    "verified"
+  } else {
+    "unavailable"
+  };
+  println!("registered activity fields and notification queue {field_notifications}");
 
   if !prototypes.exists() {
     println!("prototypes {} not found: nothing to compare with", prototypes.display());

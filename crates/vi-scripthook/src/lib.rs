@@ -22,6 +22,7 @@ mod network_group_text;
 pub mod own;
 pub mod pool;
 mod scoped_event;
+mod script_field;
 mod script_lock;
 mod script_table;
 pub mod sources;
@@ -119,6 +120,27 @@ fn start_mcp(own_path: Option<&Path>, config: &config::Config, log_dir: &Path) {
 }
 
 fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Settings, inbox: Inbox) {
+  register_native_bridges(game, natives);
+  if let Err(error) = vi_js::keys::set_namer(input::key_named) {
+    warn!(%error, "the scripts name the keys as before");
+  }
+  let Some(source) = tick_source(game, natives) else {
+    return;
+  };
+  match tick::install(game.base, natives, source, settings, inbox) {
+    Ok(address) => {
+      info!(
+        address = format_args!("{address:#X}"),
+        counter = format_args!("{:#X}", source.counter),
+        wrappers = vi_natives::NATIVES.len(),
+        "tick hook installed"
+      );
+    }
+    Err(error) => error!(%error, "tick hook not installed: the scripts do not run"),
+  }
+}
+
+fn register_native_bridges(game: &GameImage, natives: &HashMap<u64, u32>) {
   handlers::register_entity_resolver(game.base, &game.view);
   native_scope::register(game.base, &game.view);
   animation_component::register(
@@ -164,6 +186,15 @@ fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Set
     natives.get(&vi_natives::scoped_event::DISPATCH_SCOPED_EVENT).copied(),
     natives.get(&vi_natives::scoped_event::ENQUEUE_TYPED_EVENT).copied(),
   );
+  script_field::register(
+    game.base,
+    &game.view,
+    [
+      vi_natives::script_field::SUBMIT_SCRIPT_FIELD_REFERENCE,
+      vi_natives::script_field::REGISTER_UI_DATA_PROVIDER,
+    ]
+    .map(|hash| natives.get(&hash).copied()),
+  );
   script_table::register(
     game.base,
     &game.view,
@@ -177,23 +208,6 @@ fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Set
     &game.view,
     natives.get(&vi_natives::SUBMIT_SPATIAL_RECORD_QUERY).copied(),
   );
-  if let Err(error) = vi_js::keys::set_namer(input::key_named) {
-    warn!(%error, "the scripts name the keys as before");
-  }
-  let Some(source) = tick_source(game, natives) else {
-    return;
-  };
-  match tick::install(game.base, natives, source, settings, inbox) {
-    Ok(address) => {
-      info!(
-        address = format_args!("{address:#X}"),
-        counter = format_args!("{:#X}", source.counter),
-        wrappers = vi_natives::NATIVES.len(),
-        "tick hook installed"
-      );
-    }
-    Err(error) => error!(%error, "tick hook not installed: the scripts do not run"),
-  }
 }
 
 /// What the tick takes of the game's image, all found by its code: the function its hook is on, the frame

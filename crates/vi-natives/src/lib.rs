@@ -52,6 +52,7 @@ pub mod scoped_event;
 mod scoped_options;
 mod scoped_query;
 mod script_context;
+pub mod script_field;
 pub mod script_table;
 mod shape_tests;
 pub mod signature;

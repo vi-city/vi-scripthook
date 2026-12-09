@@ -10,5 +10,6 @@ pub mod pe;
 pub mod places;
 pub mod program;
 pub mod scoped_event;
+pub mod script_field;
 pub mod script_table;
 pub mod vm;
