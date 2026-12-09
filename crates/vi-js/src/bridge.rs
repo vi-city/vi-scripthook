@@ -13,7 +13,7 @@
 
 use std::ffi::CString;
 
-use rquickjs::{Array, Ctx, Exception, Function, Object, Value, function::Rest};
+use rquickjs::{Array, Ctx, Exception, Function, Object, TypedArray, Value, function::Rest, qjs};
 use smallvec::SmallVec;
 use tracing::error;
 use vi_natives::{
@@ -30,7 +30,7 @@ pub fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
   let natives = Object::new(ctx.clone())?;
   for native in vi_natives::NATIVES {
     let function = Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
-      call(&ctx, native, args.0)
+      call(&ctx, native, &args.0)
     })?;
     // A command is there under its name and under every other name it is known by: one function.
     for name in std::iter::once(native.name).chain(native.aliases.iter().copied()) {
@@ -70,36 +70,38 @@ enum Passed {
   Text(usize),
   /// The address of a cell of the slots.
   Slot(usize),
+  ByteBuffer(usize),
   Zero,
 }
 
 /// What a command wrote behind a reference: `bytes` of a value of the kind, at a cell of the slots.
-struct Written {
-  kind: Kind,
-  bytes: u16,
-  at: usize,
+enum Written {
+  Slot { kind: Kind, bytes: u16, at: usize },
+  ByteBuffer(usize),
 }
 
 /// Everything a call passes, laid out before any address is taken of it. Each list holds in place what a command
 /// usually has, so most calls ask the heap for nothing but their strings.
 #[derive(Default)]
-struct Laid {
+struct Laid<'js> {
   passed: SmallVec<[Passed; 8]>,
   values: Cells,
   texts: SmallVec<[CString; 2]>,
   /// What the references point at: zero where the script passed nothing.
   slots: Cells,
   slot_alignment: usize,
+  byte_buffers: SmallVec<[TypedArray<'js, u8>; 1]>,
   written: SmallVec<[Written; 4]>,
 }
 
 fn takes(parameter: &Parameter) -> bool {
   !matches!(
     parameter.param,
-    Param::Reference {
-      access: Access::Out,
-      ..
-    }
+    Param::ByteBufferOut { .. }
+      | Param::Reference {
+        access: Access::Out,
+        ..
+      }
   )
 }
 
@@ -120,13 +122,55 @@ fn aligned_slots(slots: &mut Cells, alignment: usize) -> &mut [u64] {
   &mut slots[start..start + used]
 }
 
-fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: Vec<Value<'js>>) -> rquickjs::Result<Laid> {
+fn byte_buffer<'js>(
+  ctx: &Ctx<'js>,
+  parameters: &[Parameter],
+  length_parameter: usize,
+  args: &[Value<'js>],
+) -> rquickjs::Result<TypedArray<'js, u8>> {
+  let script_index = parameters[..length_parameter]
+    .iter()
+    .filter(|parameter| takes(parameter))
+    .count();
+  let length = args
+    .get(script_index)
+    .and_then(Value::as_number)
+    .filter(|length| length.fract() == 0.0 && (1.0..=f64::from(i32::MAX)).contains(length))
+    .ok_or_else(|| {
+      Exception::throw_range(
+        ctx,
+        &format!(
+          "{}: expected a positive int32 byte length",
+          parameters[length_parameter].name
+        ),
+      )
+    })?;
+  let length = Value::new_int(ctx.clone(), length as i32);
+  let mut argv = [length.as_raw()];
+  // SAFETY: argv holds a live integer in this context. The intrinsic allocates a fresh zeroed array, under the
+  // QuickJS memory limit and without running a script-supplied constructor.
+  let array = unsafe {
+    let raw = qjs::JS_NewTypedArray(
+      ctx.as_raw().as_ptr(),
+      1,
+      argv.as_mut_ptr(),
+      qjs::JSTypedArrayEnum_JS_TYPED_ARRAY_UINT8,
+    );
+    if qjs::JS_IsException(raw) {
+      return Err(rquickjs::Error::Exception);
+    }
+    Value::from_raw(ctx.clone(), raw)
+  };
+  TypedArray::from_value(array)
+}
+
+fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Laid<'js>> {
   let fail = |message: String| Exception::throw_type(ctx, &message);
-  let mut args = args.into_iter();
+  let mut arguments = args.iter();
   let mut laid = Laid::default();
   for parameter in native.params {
     let name = parameter.name;
-    let arg = if takes(parameter) { args.next() } else { None };
+    let arg = if takes(parameter) { arguments.next() } else { None };
     let given = arg.filter(|arg| !arg.is_null() && !arg.is_undefined());
     let passed = match (parameter.param, given) {
       // What a command writes always has somewhere to go, so the script gets as many values every time: only a
@@ -139,17 +183,25 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: Vec<Value<'js>>) -> rquic
         laid.slots.resize(at, 0);
         laid.slot_alignment = laid.slot_alignment.max(alignment);
         if let Some(given) = given.filter(|_| access != Access::Out) {
-          marshal::push_cells(ctx, name, pointee, &given, &mut laid.slots)?;
+          marshal::push_cells(ctx, name, pointee, given, &mut laid.slots)?;
         }
         laid.slots.resize(at + slot_cells(pointee, bytes), 0);
         if access != Access::In {
-          laid.written.push(Written {
+          laid.written.push(Written::Slot {
             kind: pointee,
             bytes,
             at,
           });
         }
         Passed::Slot(at)
+      }
+      (Param::ByteBufferOut { length_parameter }, _) => {
+        let index = laid.byte_buffers.len();
+        laid
+          .byte_buffers
+          .push(byte_buffer(ctx, native.params, length_parameter, args)?);
+        laid.written.push(Written::ByteBuffer(index));
+        Passed::ByteBuffer(index)
       }
       (_, None) if parameter.nullable => Passed::Zero,
       // Null is a value of its own for a kind that has one: an entity that is none.
@@ -158,17 +210,14 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: Vec<Value<'js>>) -> rquic
         let given = match given {
           None if matches!(kind, Kind::Opaque { cells: 2.., .. }) => &null,
           None => return Err(fail(format!("{}: {name} is missing", native.name))),
-          Some(ref given) => given,
+          Some(given) => given,
         };
         let at = laid.values.len();
         marshal::push_cells(ctx, name, kind, given, &mut laid.values)?;
         Passed::Cells(at, kind.cells())
       }
       (Param::Text, given) => {
-        let text = given
-          .as_ref()
-          .and_then(Value::as_string)
-          .and_then(|text| text.to_string().ok());
+        let text = given.and_then(Value::as_string).and_then(|text| text.to_string().ok());
         let text = text.and_then(|text| CString::new(text).ok());
         laid
           .texts
@@ -187,7 +236,7 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: Vec<Value<'js>>) -> rquic
   Ok(laid)
 }
 
-fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: Vec<Value<'js>>) -> rquickjs::Result<Value<'js>> {
+fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
   let expected = native.params.iter().filter(|parameter| takes(parameter)).count();
   if args.len() > expected {
     let message = format!("{} takes {expected} argument(s), not {}", native.name, args.len());
@@ -205,13 +254,19 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: Vec<Value<'js>>)
       Passed::Cells(at, count) => cells.extend_from_slice(&laid.values[at..at + count]),
       Passed::Text(index) => cells.push(strings[index].as_cell()),
       Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
+      Passed::ByteBuffer(index) => {
+        let bytes = laid.byte_buffers[index]
+          .as_raw()
+          .ok_or_else(|| Exception::throw_type(ctx, "Native output byte buffer is detached"))?;
+        cells.push(bytes.as_ptr().cast::<u8>() as u64);
+      }
       Passed::Zero => cells.push(0),
     }
   }
   let mut ret = Cells::from_elem(0, native.ret.map_or(0, Kind::cells));
   let began = meter::calling();
   // SAFETY: the cells are laid out as the prototype of this command says, with every pointer among them aimed at a
-  // string, or at zeroed cells no fewer than the prototype says the handler reads or writes, that outlive the call.
+  // string, zeroed cells or a private byte buffer, sized by the prototype and live through the call.
   // Scripts run in the tick, on the game's script thread. Whether the prototype is right is vi-decompiler's word, as
   // for the generated wrappers.
   unsafe { vi_natives::invoke(native.hash, &mut cells, &mut ret) };
@@ -227,14 +282,16 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: Vec<Value<'js>>)
   }
   for written in &laid.written {
     // The handler wrote that many bytes: what is above them in the cell is not the value's.
-    if written.bytes < 8 {
-      slots[written.at] &= (1 << (written.bytes * 8)) - 1;
+    if let Written::Slot { bytes, at, .. } = *written
+      && bytes < 8
+    {
+      slots[at] &= (1 << (bytes * 8)) - 1;
     }
   }
-  let mut written = laid
-    .written
-    .iter()
-    .map(|written| marshal::from_cells(ctx, written.kind, &slots[written.at..]));
+  let mut written = laid.written.iter().map(|written| match *written {
+    Written::Slot { kind, at, .. } => marshal::from_cells(ctx, kind, &slots[at..]),
+    Written::ByteBuffer(index) => Ok(laid.byte_buffers[index].clone().into_value()),
+  });
   // The one value of a command that gives nothing else is that value, not an array of it.
   if result.is_none() && laid.written.len() == 1 {
     return written.next().unwrap_or(Ok(undefined));

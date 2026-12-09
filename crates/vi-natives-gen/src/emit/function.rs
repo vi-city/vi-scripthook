@@ -72,6 +72,7 @@ fn param_type(passed: &Passed) -> String {
     Param::Plain(plain) if passed.widened => format!("impl Into<{}>", plain_type(plain)),
     Param::Plain(plain) => plain_type(plain),
     Param::Text => optional("&::core::ffi::CStr".to_owned()),
+    Param::ByteBufferOut { .. } => "&mut [u8]".to_owned(),
     Param::Pointer { constant: true } => "*const ::core::ffi::c_void".to_owned(),
     Param::Pointer { constant: false } => "*mut ::core::ffi::c_void".to_owned(),
     Param::Reference {
@@ -178,6 +179,7 @@ fn pass(passed: &Passed, index: usize) -> Passing {
     }
     Param::Plain(plain) => pass_plain(name, &local, plain),
     Param::Text => pass_text(name, &local, passed.nullable),
+    Param::ByteBufferOut { .. } => one(format!("{name}.as_mut_ptr() as u64")),
     Param::Pointer { .. } => one(format!("{name} as u64")),
     Param::Reference { pointee, bytes, access } => {
       if let Some(passing) = pass_temporary(name, &local, pointee, bytes, access) {
@@ -268,7 +270,20 @@ pub fn function(wrapper: &Wrapper) -> String {
     Ret::Plain(plain) => plain.cells(),
   };
 
-  let mut body: Vec<String> = passings.iter().flat_map(|passing| passing.before.clone()).collect();
+  let mut body: Vec<String> = wrapper
+    .params
+    .iter()
+    .filter_map(|passed| {
+      let Param::ByteBufferOut { length_parameter } = passed.param else {
+        return None;
+      };
+      Some(format!(
+        "crate::ByteBufferLengthError::check({}, {}.len())?;",
+        wrapper.params[length_parameter].name, passed.name
+      ))
+    })
+    .collect();
+  body.extend(passings.iter().flat_map(|passing| passing.before.clone()));
   if !cells.is_empty() {
     body.push(format!("let mut __args = [{}];", cells.join(", ")));
   }
@@ -283,7 +298,12 @@ pub fn function(wrapper: &Wrapper) -> String {
     if ret_cells == 0 { "[]" } else { "__ret" },
   ));
   body.extend(passings.iter().flat_map(|passing| passing.after.clone()));
-  body.extend(returned(wrapper.ret));
+  let ret = returned(wrapper.ret);
+  if has_byte_buffer(wrapper) {
+    body.push(format!("Ok({})", ret.as_deref().unwrap_or("()")));
+  } else {
+    body.extend(ret);
+  }
 
   format!(
     "/// {}\n///\n/// # Safety\n///\n/// See the crate's documentation.\n#[inline]\npub unsafe fn {}{} {{\n  {}\n}}\n",
@@ -300,11 +320,23 @@ fn signature(wrapper: &Wrapper) -> String {
     .iter()
     .map(|passed| format!("{}: {}", passed.name, param_type(passed)))
     .collect();
-  format!(
-    "({}){}",
-    params.join(", "),
-    ret_type(wrapper.ret).map_or_else(String::new, |ty| format!(" -> {ty}"))
-  )
+  let ret = ret_type(wrapper.ret);
+  let returns = if has_byte_buffer(wrapper) {
+    format!(
+      " -> Result<{}, crate::ByteBufferLengthError>",
+      ret.as_deref().unwrap_or("()")
+    )
+  } else {
+    ret.map_or_else(String::new, |ty| format!(" -> {ty}"))
+  };
+  format!("({}){returns}", params.join(", "))
+}
+
+fn has_byte_buffer(wrapper: &Wrapper) -> bool {
+  wrapper
+    .params
+    .iter()
+    .any(|parameter| matches!(parameter.param, Param::ByteBufferOut { .. }))
 }
 
 /// The command under another name it is known by: a function that calls the wrapper, and says which name to use.

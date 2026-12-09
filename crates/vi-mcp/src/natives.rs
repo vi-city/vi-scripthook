@@ -107,10 +107,11 @@ pub fn describe(name: Option<&str>, hash: Option<&str>) -> Result<String, String
     .filter(|parameter| {
       matches!(
         parameter.param,
-        Param::Reference {
-          access: Access::Out | Access::InOut,
-          ..
-        }
+        Param::ByteBufferOut { .. }
+          | Param::Reference {
+            access: Access::Out | Access::InOut,
+            ..
+          }
       )
     })
     .count();
@@ -205,6 +206,7 @@ fn param_words(param: Param) -> String {
   match param {
     Param::Value(value) => value_words(value),
     Param::Text => "a string".to_owned(),
+    Param::ByteBufferOut { .. } => "an output byte buffer sized by another argument".to_owned(),
     Param::Pointer => "a raw pointer, which a script cannot pass".to_owned(),
     Param::Reference { pointee, access, .. } => {
       let how = match access {

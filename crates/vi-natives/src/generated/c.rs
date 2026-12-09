@@ -6869,18 +6869,28 @@ pub unsafe fn copy_shared_state_24_bytes(state: *mut ::core::ffi::c_void) -> boo
   __ret[0] != 0
 }
 
-/// `COPY_VM_STRING_TO_BUFFER` (`0x05F33D59170214EA`), name confidence 99 of 100. Copies at most byteLength minus one
-/// bytes followed by a zero terminator when given a positive capacity.
+/// `COPY_VM_STRING_TO_BUFFER` (`0x05F33D59170214EA`), name confidence 99 of 100. Copies up to byteLength minus one
+/// bytes and writes a zero terminator. Requires positive byteLength.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn copy_vm_string_to_buffer(text: &::core::ffi::CStr, buffer: *mut ::core::ffi::c_void, byte_length: i32) {
+pub unsafe fn copy_vm_string_to_buffer(
+  text: &::core::ffi::CStr,
+  buffer: &mut [u8],
+  byte_length: i32,
+) -> Result<(), crate::ByteBufferLengthError> {
+  crate::ByteBufferLengthError::check(byte_length, buffer.len())?;
   let __p0 = crate::VmString::new(text);
-  let mut __args = [__p0.as_cell(), buffer as u64, i64::from(byte_length) as u64];
+  let mut __args = [
+    __p0.as_cell(),
+    buffer.as_mut_ptr() as u64,
+    i64::from(byte_length) as u64,
+  ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x05F33D59170214EA, &mut __args, &mut []) };
+  Ok(())
 }
 
 /// `COUNT_ACTIVE_CONTEXT_RECORDS` (`0x5C24185C34EB3087`), name confidence 98 of 100. Returns the DWORD count calculated

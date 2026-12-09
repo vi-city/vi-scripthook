@@ -179,7 +179,7 @@ fn wrapper(
     .iter()
     .zip(identifiers.into_iter().zip(labels))
     .map(|(parameter, (name, label))| {
-      let param = kind::param(layouts, parameter).map_err(kind)?;
+      let param = kind::param(layouts, parameter, &prototype.parameters).map_err(kind)?;
       Ok(Passed {
         name,
         label,

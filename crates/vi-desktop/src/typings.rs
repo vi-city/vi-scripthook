@@ -155,7 +155,8 @@ fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
         Param::Reference {
           access: Access::Out, ..
         }
-        | Param::Pointer => return None,
+        | Param::Pointer
+        | Param::ByteBufferOut { .. } => return None,
         Param::Reference {
           pointee,
           access: Access::In,
@@ -174,7 +175,7 @@ fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
 }
 
 fn return_note(native: &NativeInfo) -> Option<String> {
-  let written: Vec<Value> = native
+  let written: Vec<String> = native
     .params
     .iter()
     .filter_map(|parameter| match parameter.param {
@@ -182,7 +183,8 @@ fn return_note(native: &NativeInfo) -> Option<String> {
         pointee,
         access: Access::Out | Access::InOut,
         ..
-      } => Some(pointee),
+      } => Some(value_note(pointee)),
+      Param::ByteBufferOut { .. } => Some("a Uint8Array".to_owned()),
       _ => None,
     })
     .collect();
@@ -193,7 +195,7 @@ fn return_note(native: &NativeInfo) -> Option<String> {
       value_note(kind)
     )),
     (None, []) => None,
-    (None, [only]) => Some(format!("{}: what the command wrote", value_note(*only))),
+    (None, [only]) => Some(format!("{only}: what the command wrote")),
     (None, _) => Some("what each reference holds after the call".to_owned()),
   }
 }

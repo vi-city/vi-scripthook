@@ -28,6 +28,7 @@ fn parameter(passed: &Passed) -> String {
   let param = match passed.param {
     Param::Plain(plain) => format!("P::Value({})", value(plain)),
     Param::Text => "P::Text".to_owned(),
+    Param::ByteBufferOut { length_parameter } => format!("P::ByteBufferOut {{ length_parameter: {length_parameter} }}"),
     Param::Pointer { .. } => "P::Pointer".to_owned(),
     Param::Reference { pointee, bytes, access } => format!(
       "P::Reference {{ pointee: {}, bytes: {bytes}, access: A::{access:?} }}",

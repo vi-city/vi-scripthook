@@ -74,6 +74,10 @@ pub enum Param {
   Value(Value),
   /// A cell pointing at a [`crate::VmString`].
   Text,
+  /// A caller-owned byte buffer sized by the named input's position in the native parameter list.
+  ByteBufferOut {
+    length_parameter: usize,
+  },
   /// An address the prototypes give no size for: nothing can be put behind it for the caller.
   Pointer,
   /// A cell pointing at `bytes` bytes that hold a value of the pointee's kind: all of it, or its low bytes.

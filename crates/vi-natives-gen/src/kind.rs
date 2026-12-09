@@ -70,6 +70,9 @@ pub enum Param {
   Plain(Plain),
   /// A VM string, built from the caller's text.
   Text,
+  ByteBufferOut {
+    length_parameter: usize,
+  },
   /// An address the generator cannot give storage for: raw data, or a reference whose size is not known.
   Pointer {
     constant: bool,
@@ -101,6 +104,7 @@ pub enum Problem {
   /// A reference that may be zero, to a value that is passed through a temporary.
   NullableReference,
   OutputOnly,
+  BufferLengthParameter,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -119,6 +123,7 @@ impl fmt::Display for KindError {
       Problem::Reference => write!(f, "the generator does not pass a reference to `{ty}`"),
       Problem::NullableReference => write!(f, "the generator does not pass a reference to `{ty}` that may be zero"),
       Problem::OutputOnly => write!(f, "`{ty}` can only be used as an out reference"),
+      Problem::BufferLengthParameter => write!(f, "a sized output buffer needs a non-null int32 length parameter"),
     }
   }
 }
@@ -240,9 +245,25 @@ fn reference(
   Ok(Param::Reference { pointee, bytes, access })
 }
 
-pub fn param(layouts: &Layouts, parameter: &Parameter) -> Result<Param, KindError> {
+pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter]) -> Result<Param, KindError> {
   let ty = parameter.ty.as_str();
   let (layout, shape) = known(layouts, ty)?;
+  if let Some(length) = &parameter.byte_length_parameter {
+    let index = parameters.iter().position(|candidate| {
+      candidate.name == *length && candidate.ty == "int32" && candidate.direction.is_none() && !candidate.nullable
+    });
+    return match index {
+      Some(length_parameter)
+        if ty == "nativeDataPointer" && parameter.direction == Some(Direction::Out) && !parameter.nullable =>
+      {
+        Ok(Param::ByteBufferOut { length_parameter })
+      }
+      _ => Err(KindError {
+        ty: ty.to_owned(),
+        problem: Problem::BufferLengthParameter,
+      }),
+    };
+  }
   if matches!(
     shape,
     Shape::Plain(

@@ -83,7 +83,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
     for parameter in native.params {
       match parameter.param {
         Param::Value(value) | Param::Reference { pointee: value, .. } => note(value),
-        Param::Text | Param::Pointer => {}
+        Param::Text | Param::Pointer | Param::ByteBufferOut { .. } => {}
       }
     }
   }
@@ -164,6 +164,7 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
     match parameter.param {
       Param::Value(kind) => taken.push((parameter.name, maybe(taken_type(kind)), !parameter.nullable)),
       Param::Text => taken.push((parameter.name, maybe("string".to_owned()), !parameter.nullable)),
+      Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Pointer if parameter.nullable => taken.push((parameter.name, "null".to_owned(), false)),
       Param::Pointer => return None,
       Param::Reference { pointee, access, .. } => {

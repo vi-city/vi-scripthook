@@ -46,6 +46,10 @@ fn values_are_declared_as_a_script_passes_and_gets_them() {
 #[test]
 fn what_a_command_writes_through_references_is_declared_as_an_array() {
   assert_eq!(
+    declared("COPY_VM_STRING_TO_BUFFER"),
+    "copyVmStringToBuffer(text: string, byteLength: number): Uint8Array"
+  );
+  assert_eq!(
     declared("TRY_GET_KEYED_RECORD_DATA_34"),
     "tryGetKeyedRecordData34(entryKey: number | bigint): [boolean, KeyedRecordData]"
   );

@@ -17,6 +17,7 @@
 //!   makes the handler read cells that were not passed or write more than was reserved.
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
 
+mod buffer;
 mod generated;
 mod handles;
 mod invoker;
@@ -24,6 +25,7 @@ mod records;
 pub mod signature;
 mod text;
 
+pub use buffer::ByteBufferLengthError;
 pub use generated::{NATIVES, SUBTYPES, commands, types};
 pub use handles::Subtype;
 pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
