@@ -5,8 +5,20 @@
 use std::{collections::HashMap, fmt, mem, sync::OnceLock};
 
 use vi_core::call::{self, Handler};
+use vi_natives::signature::Value;
 
-static HANDLERS: OnceLock<HashMap<u64, usize>> = OnceLock::new();
+use crate::tasks;
+
+/// The prototypes' name for what an async command returns.
+const TASK: &str = "managedTask";
+
+struct Handled {
+  address: usize,
+  /// The command's name, where what it returns is a managed task.
+  task_of: Option<&'static str>,
+}
+
+static HANDLERS: OnceLock<HashMap<u64, Handled>> = OnceLock::new();
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum RegisterError {
@@ -49,7 +61,19 @@ pub unsafe fn register(handlers: HashMap<u64, usize>) -> Result<(), RegisterErro
       example: example.name,
     });
   }
-  HANDLERS.set(handlers).map_err(|_| RegisterError::AlreadyRegistered)?;
+  let tasks: HashMap<u64, &'static str> = vi_natives::NATIVES
+    .iter()
+    .filter(|native| matches!(native.ret, Some(Value::Opaque { name: TASK, .. })))
+    .map(|native| (native.hash, native.name))
+    .collect();
+  let handled = handlers
+    .into_iter()
+    .map(|(hash, address)| {
+      let task_of = tasks.get(&hash).copied();
+      (hash, Handled { address, task_of })
+    })
+    .collect();
+  HANDLERS.set(handled).map_err(|_| RegisterError::AlreadyRegistered)?;
   vi_natives::set_invoker(invoke).map_err(|_| RegisterError::AlreadyRegistered)
 }
 
@@ -60,5 +84,10 @@ unsafe fn invoke(hash: u64, args: &mut [u64], ret: &mut [u64]) {
     .expect("`register` found a handler for every wrapped command before it set this invoker");
   // SAFETY: `register`'s caller vouched that this is the handler of the command, and the wrapper's caller for the
   // rest.
-  unsafe { call::call(mem::transmute::<usize, Handler>(*handler), args, ret) }
+  unsafe { call::call(mem::transmute::<usize, Handler>(handler.address), args, ret) }
+  if let (Some(command), Some(&task)) = (handler.task_of, ret.first())
+    && task != 0
+  {
+    tasks::made(command, task as usize);
+  }
 }

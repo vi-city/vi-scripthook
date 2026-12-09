@@ -34,10 +34,11 @@ use vi_natives::commands;
 use vi_process::input;
 
 use crate::{
-  config,
+  config, context,
   controls::Controls,
   handlers::{self, RegisterError},
   link::{self, Inbox, Reply, Work},
+  tasks,
 };
 
 const TICK_COMMAND: &str = "GET_LOCAL_PLAYER_PED";
@@ -171,7 +172,7 @@ pub fn install(
   let ticker = Ticker {
     original,
     claimed: AtomicI32::new(i32::MIN),
-    state: Mutex::new(State::new(inbox, settings.folders.clone())),
+    state: Mutex::new(State::new(inbox, settings.folders.clone(), base)),
     settings,
   };
   TICKER.set(ticker).map_err(|_| InstallError::AlreadyInstalled)?;
@@ -245,10 +246,14 @@ struct State {
   folders: Folders,
   /// The keyboard and the mouse, as the scripts are told of them each tick.
   controls: Controls,
+  /// The managed tasks the scripts' commands returned, looked at each tick.
+  tasks: tasks::Watch,
+  /// The game's scripts the ticks have run inside.
+  scripts: context::Seen,
 }
 
 impl State {
-  fn new(inbox: Inbox, folders: Folders) -> Self {
+  fn new(inbox: Inbox, folders: Folders, image: usize) -> Self {
     Self {
       folders,
       failed: false,
@@ -261,6 +266,8 @@ impl State {
       evals: Vec::new(),
       late: Vec::new(),
       controls: Controls::default(),
+      tasks: tasks::Watch::new(image),
+      scripts: context::Seen::default(),
     }
   }
 
@@ -288,6 +295,9 @@ impl State {
     self.inbox.note_tick(frame);
     self.do_jobs(settings);
     self.finish_evals();
+    let seen = self.tasks.look(now);
+    self.tasks.report(&seen);
+    self.scripts.note(context::Script::current());
   }
 
   /// The engine that goes takes every script with it: what they held, and what they were waiting for.

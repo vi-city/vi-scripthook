@@ -30,7 +30,9 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   places in the script VM found by their code: the function every command call goes through and the frame counter
   (`vm`). It works on byte slices and function pointers, so the same code runs on the executable file and on the
   image in the game's process.
-- `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions (`memory`),
+- `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions, and a
+  read of them that fails where one of its own would fault (`memory`), where a thread's thread-local storage is
+  (`tls`),
   its loaded modules (`module`), the keys and mouse buttons held while its window is in front (`input`), what its
   window is sent of the keyboard and the mouse, an event at a time (`listen`), and the programs it starts, which
   Windows ends when it ends (`child`). Windows only. Nothing of the game.
@@ -79,7 +81,10 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   image among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
   (`handlers`), hooks the VM's dispatch of commands with MinHook (`PLAYER_PED_ID`'s handler where it is not found)
   for a tick on the script thread once a frame, in which the scripts of `vi-js`
-  run and are reloaded on a key (`tick`), each tick told of the keyboard and the mouse (`controls`), draws the
+  run and are reloaded on a key (`tick`), each tick told of the keyboard and the mouse (`controls`), reads which of
+  the game's scripts a tick runs inside and which types its program can name (`context`), watches the managed tasks
+  the scripts' async commands return and writes what the game does with each to the log (`tasks`),
+  draws the
   scripts' documents into the frames the game presents (`ui`, with `vi-rml`), and logs
   through `tracing` to `vi_scripthook.log` beside itself and to memory (`logging`). Its settings (the folders of scripts, the reload key, a script's budget, the log, the MCP
   server) are in `vi_scripthook_conf.toml` beside it, written with the defaults when there is none (`config`); the
@@ -140,7 +145,8 @@ Hard requirements:
    memory, calls into the game, link-level items — in a module that says `#![allow(unsafe_code)]`, explains why at
    the top, keeps each `unsafe` block minimal and precedes it with a `// SAFETY:` comment. List each such module here:
    `crates/vi-core/src/call.rs` (a handler is called through a pointer); `crates/vi-process/src/memory.rs`
-   (`VirtualQuery`, and slices of memory no Rust code owns), `module.rs` (the Windows loader), `input.rs` (the
+   (`VirtualQuery`, `ReadProcessMemory`, and slices of memory no Rust code owns), `tls.rs` (the thread's TEB),
+   `module.rs` (the Windows loader), `input.rs` (the
    keyboard and the mouse), `listen.rs` (a hook on the messages of the process's window, and raw input) and
    `child.rs` (the job object that ends a started program);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);

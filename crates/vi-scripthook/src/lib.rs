@@ -1,6 +1,7 @@
 #![cfg(windows)]
 
 pub mod config;
+pub mod context;
 mod controls;
 mod entry;
 mod handlers;
@@ -8,6 +9,7 @@ mod image;
 mod link;
 mod logging;
 mod mcp;
+pub mod tasks;
 mod tick;
 mod ui;
 
