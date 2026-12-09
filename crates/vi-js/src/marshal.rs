@@ -47,7 +47,7 @@ fn wrong<'js>(ctx: &Ctx<'js>, name: &str, expected: &str) -> rquickjs::Error {
   Exception::throw_type(ctx, &format!("{name}: expected {expected}"))
 }
 
-fn number(value: &Value<'_>) -> Option<f64> {
+pub(crate) fn number(value: &Value<'_>) -> Option<f64> {
   value.as_number().filter(|number| number.is_finite())
 }
 

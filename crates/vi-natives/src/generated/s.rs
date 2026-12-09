@@ -17886,10 +17886,12 @@ pub unsafe fn set_special_ability_infinite_trail_vision(
 #[inline]
 pub unsafe fn set_special_ability_parameters(
   ped: crate::types::Ped,
-  ability_index: i32,
-  parameters: *const ::core::ffi::c_void,
+  ability_index: crate::SpecialAbilitySlot,
+  parameters: &crate::SpecialAbilityParameters,
 ) {
-  let mut __args = [ped.0[0], ped.0[1], i64::from(ability_index) as u64, parameters as u64];
+  let __p2 = parameters.prepare();
+  let __p2_cells = __p2.cells();
+  let mut __args = [ped.0[0], ped.0[1], ability_index as u64, __p2_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF6D6BFE6D03EA251, &mut __args, &mut []) };
 }

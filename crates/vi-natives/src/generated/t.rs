@@ -10376,7 +10376,7 @@ pub unsafe fn try_project_position_on_route(request: &mut crate::types::RoutePro
 }
 
 /// `TRY_QUERY_KEYED_ENTITY_DATA` (`0x96C24F740576EE02`), name confidence 97 of 100. True when the keyed query for the
-/// resolved entity succeeds.
+/// resolved entity succeeds. A failed query can still write a nonzero status code.
 ///
 /// # Safety
 ///
@@ -10386,7 +10386,7 @@ pub unsafe fn try_query_keyed_entity_data(
   entry_key: u32,
   entity: impl Into<crate::types::Entity>,
   option: bool,
-  result_data: *mut ::core::ffi::c_void,
+  status: &mut u8,
 ) -> bool {
   let __p1: crate::types::Entity = entity.into();
   let mut __args = [
@@ -10394,7 +10394,7 @@ pub unsafe fn try_query_keyed_entity_data(
     __p1.0[0],
     __p1.0[1],
     u64::from(option),
-    result_data as u64,
+    ::core::ptr::from_mut(status) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.

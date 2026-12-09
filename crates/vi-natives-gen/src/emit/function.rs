@@ -93,7 +93,8 @@ fn param_type(passed: &Passed) -> String {
         | InputRecord::MeleeTaskParameters
         | InputRecord::IkPointAtParameters
         | InputRecord::TrackedLookupRecord
-        | InputRecord::RenderRecordParameters => {
+        | InputRecord::RenderRecordParameters
+        | InputRecord::SpecialAbilityParameters => {
           return format!("&crate::{record:?}");
         }
       };
@@ -101,6 +102,7 @@ fn param_type(passed: &Passed) -> String {
     }
     Param::ByteBufferOut { .. } => "&mut [u8]".to_owned(),
     Param::ShapeTestEntityList => "&crate::ShapeTestEntityList".to_owned(),
+    Param::SpecialAbilitySlot => "crate::SpecialAbilitySlot".to_owned(),
     Param::Pointer { constant: true } => "*const ::core::ffi::c_void".to_owned(),
     Param::Pointer { constant: false } => "*mut ::core::ffi::c_void".to_owned(),
     Param::Reference {
@@ -229,6 +231,7 @@ fn pass(passed: &Passed, index: usize) -> Passing {
     },
     Param::ByteBufferOut { .. } => one(format!("{name}.as_mut_ptr() as u64")),
     Param::ShapeTestEntityList => one(format!("{name}.as_ptr() as u64")),
+    Param::SpecialAbilitySlot => one(format!("{name} as u64")),
     Param::Pointer { .. } => one(format!("{name} as u64")),
     Param::Reference { pointee, bytes, access } => {
       if let Some(passing) = pass_temporary(name, &local, pointee, bytes, access) {

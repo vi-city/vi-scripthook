@@ -4,6 +4,24 @@ use crate::{
   types::{Entity, Ped},
 };
 
+/// Slots accepted by the ability initializer in build 1.0.2.1.
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpecialAbilitySlot {
+  First = 0,
+  Second = 1,
+}
+
+/// Three float32 settings in storage order. A negative setting leaves the current value in place.
+pub struct SpecialAbilityParameters(pub [f32; 3]);
+
+impl SpecialAbilityParameters {
+  pub fn prepare(&self) -> PreparedInputRecord<'static> {
+    let [first, second, third] = self.0.map(f32::to_bits);
+    PreparedInputRecord::plain([pair(first, second), u64::from(third)])
+  }
+}
+
 pub struct MeleeTaskParameters {
   pub actor: Ped,
   pub target: Option<Entity>,

@@ -4,8 +4,8 @@ use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
   DescriptorQueueRequest, EntityOrPositionSpatialRequest, IkPointAtParameters, InteractionActionSettings,
   LinkedEntriesDescriptor, MeleeTaskParameters, PreparedInputRecord, RenderRecordParameters, SpatialCollectionRequest,
-  TaskSlotTarget, TrackedLookupRecord, UiStateEventData, VehicleManagementEventData, VolumeLockRequest,
-  signature::InputRecord,
+  SpecialAbilityParameters, TaskSlotTarget, TrackedLookupRecord, UiStateEventData, VehicleManagementEventData,
+  VolumeLockRequest, signature::InputRecord,
 };
 
 use super::{
@@ -27,6 +27,7 @@ pub(crate) enum ParsedInputRecord {
   IkPointAt(IkPointAtParameters),
   TrackedLookup(TrackedLookupRecord),
   Render(RenderRecordParameters),
+  SpecialAbility(SpecialAbilityParameters),
 }
 
 fn interaction(record: &Object<'_>) -> rquickjs::Result<InteractionActionSettings<CString>> {
@@ -78,6 +79,7 @@ impl ParsedInputRecord {
       InputRecord::IkPointAtParameters => Self::IkPointAt(task_requests::point_at(record)?),
       InputRecord::TrackedLookupRecord => Self::TrackedLookup(descriptors::tracked_lookup(record)?),
       InputRecord::RenderRecordParameters => Self::Render(render_record::parse(record)?),
+      InputRecord::SpecialAbilityParameters => Self::SpecialAbility(task_requests::special_ability(record)?),
     })
   }
 
@@ -96,6 +98,7 @@ impl ParsedInputRecord {
       Self::IkPointAt(record) => record.prepare(),
       Self::TrackedLookup(record) => record.prepare(),
       Self::Render(record) => record.prepare(),
+      Self::SpecialAbility(record) => record.prepare(),
     }
   }
 }

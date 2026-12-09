@@ -94,6 +94,7 @@ pub enum InputRecord {
   IkPointAtParameters,
   TrackedLookupRecord,
   RenderRecordParameters,
+  SpecialAbilityParameters,
 }
 
 impl InputRecord {
@@ -108,6 +109,7 @@ impl InputRecord {
       Self::SpatialCollectionRequest => 72,
       Self::VolumeLockRequest | Self::IkPointAtParameters => 76,
       Self::RenderRecordParameters => 128,
+      Self::SpecialAbilityParameters => 12,
     }
   }
 }
@@ -119,6 +121,7 @@ pub enum Param {
   Text,
   InputRecord(InputRecord),
   ShapeTestEntityList,
+  SpecialAbilitySlot,
   ByteBufferOut {
     length_parameter: usize,
   },
@@ -154,7 +157,7 @@ pub enum Problem {
   NullableReference,
   OutputOnly,
   InputRecordReference,
-  ShapeTestEntityList,
+  InputCell,
   BufferLengthParameter,
 }
 
@@ -175,7 +178,7 @@ impl fmt::Display for KindError {
       Problem::NullableReference => write!(f, "the generator does not pass a reference to `{ty}` that may be zero"),
       Problem::OutputOnly => write!(f, "`{ty}` can only be used as an out reference"),
       Problem::InputRecordReference => write!(f, "`{ty}` requires a non-null input reference"),
-      Problem::ShapeTestEntityList => write!(f, "`{ty}` requires a non-null input cell"),
+      Problem::InputCell => write!(f, "`{ty}` requires a non-null input cell"),
       Problem::BufferLengthParameter => write!(
         f,
         "a sized output buffer needs a non-null 32-bit integer length parameter"
@@ -191,7 +194,7 @@ enum Shape {
   Plain(Plain),
   Text,
   InputRecord(InputRecord),
-  EntityList,
+  InputCell(Param),
   Address,
 }
 
@@ -249,8 +252,10 @@ fn shape(layout: Layout) -> Shape {
     "ikPointAtParameters" => Shape::InputRecord(InputRecord::IkPointAtParameters),
     "trackedLookupRecord" => Shape::InputRecord(InputRecord::TrackedLookupRecord),
     "renderRecordParameters" => Shape::InputRecord(InputRecord::RenderRecordParameters),
+    "specialAbilityParameters" => Shape::InputRecord(InputRecord::SpecialAbilityParameters),
+    "specialAbilitySlot" => Shape::InputCell(Param::SpecialAbilitySlot),
     "itemInteractionStartParameters" => Shape::Plain(Plain::ItemInteractionStartParameters),
-    "shapeTestEntityList" => Shape::EntityList,
+    "shapeTestEntityList" => Shape::InputCell(Param::ShapeTestEntityList),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -269,12 +274,13 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
   let cells = match shape {
     Shape::Void => 0,
     Shape::Plain(plain) => plain.cells(),
-    Shape::Text | Shape::Address | Shape::EntityList => 1,
+    Shape::Text | Shape::Address | Shape::InputCell(_) => 1,
     Shape::InputRecord(record) => record.bytes().div_ceil(8),
   };
   let valid_bytes = match shape {
     Shape::InputRecord(record) => layout.reference_bytes == Some(record.bytes()),
-    Shape::EntityList => layout.reference_bytes.is_none(),
+    Shape::InputCell(Param::ShapeTestEntityList) => layout.reference_bytes.is_none(),
+    Shape::InputCell(Param::SpecialAbilitySlot) => layout.reference_bytes == Some(4),
     _ => true,
   };
   if cells == layout.cells && valid_bytes {
@@ -342,13 +348,13 @@ fn reference(
 pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter]) -> Result<Param, KindError> {
   let ty = parameter.ty.as_str();
   let (layout, shape) = known(layouts, ty)?;
-  if matches!(shape, Shape::EntityList) {
+  if let Shape::InputCell(kind) = shape {
     return if parameter.direction.is_none() && parameter.byte_length_parameter.is_none() && !parameter.nullable {
-      Ok(Param::ShapeTestEntityList)
+      Ok(kind)
     } else {
       Err(KindError {
         ty: ty.to_owned(),
-        problem: Problem::ShapeTestEntityList,
+        problem: Problem::InputCell,
       })
     };
   }
@@ -406,9 +412,9 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
     Shape::Plain(plain) => Ok(Param::Plain(plain)),
     Shape::Text => Ok(Param::Text),
     Shape::InputRecord(_) => Err(input_record_reference(ty)),
-    Shape::EntityList => Err(KindError {
+    Shape::InputCell(_) => Err(KindError {
       ty: ty.to_owned(),
-      problem: Problem::ShapeTestEntityList,
+      problem: Problem::InputCell,
     }),
     Shape::Address => Ok(Param::Pointer {
       constant: ty == "cString",
@@ -425,10 +431,10 @@ pub fn ret(layouts: &Layouts, ty: &str) -> Result<Ret, KindError> {
     Shape::Void => Ret::Void,
     Shape::Plain(plain) => Ret::Plain(plain),
     Shape::InputRecord(_) => return Err(input_record_reference(ty)),
-    Shape::EntityList => {
+    Shape::InputCell(_) => {
       return Err(KindError {
         ty: ty.to_owned(),
-        problem: Problem::ShapeTestEntityList,
+        problem: Problem::InputCell,
       });
     }
     // An address: the wrappers do not read what it points at.

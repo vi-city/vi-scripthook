@@ -123,7 +123,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
           name: "entity",
           cells: 2,
         }),
-        Param::Text | Param::Pointer | Param::ByteBufferOut { .. } => {}
+        Param::Text | Param::Pointer | Param::ByteBufferOut { .. } | Param::SpecialAbilitySlot => {}
       }
     }
   }
@@ -210,6 +210,9 @@ fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>)
     text.push_str(
       "type RenderRecordParameters = {\n  renderKey: number; entity: Entity | null;\n  position: Vector3; direction: Vector3; up: Vector3; size: Vector3;\n  color: readonly [red: number, green: number, blue: number, alpha: number];\n  float6c: number; float70: number; flag74: boolean; flag75: boolean; flag76: boolean; flag77: boolean;\n  byte79: number; byte7a: number;\n};\n",
     );
+  }
+  if records.contains(&InputRecord::SpecialAbilityParameters) {
+    text.push_str("type SpecialAbilityParameters = { float0: number; float4: number; float8: number };\n");
   }
 }
 
@@ -316,6 +319,7 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
       Param::Text => taken.push((parameter.name, maybe("string".to_owned()), !parameter.nullable)),
       Param::InputRecord(record) => taken.push((parameter.name, format!("{record:?}"), true)),
       Param::ShapeTestEntityList => taken.push((parameter.name, "readonly Entity[]".to_owned(), true)),
+      Param::SpecialAbilitySlot => taken.push((parameter.name, "0 | 1".to_owned(), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Pointer if parameter.nullable => taken.push((parameter.name, "null".to_owned(), false)),
       Param::Pointer => return None,

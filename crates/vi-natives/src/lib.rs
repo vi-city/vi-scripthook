@@ -50,7 +50,10 @@ pub use records::{
 pub use render_record::RenderRecordParameters;
 pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
 pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
-pub use task_requests::{IkPointAtParameters, ItemInteractionStartParameters, MeleeTaskParameters};
+pub use task_requests::{
+  IkPointAtParameters, ItemInteractionStartParameters, MeleeTaskParameters, SpecialAbilityParameters,
+  SpecialAbilitySlot,
+};
 pub use text::VmString;
 pub use vi_core::call::{Vector2, Vector3, Vector4};
 

@@ -1,11 +1,22 @@
 use rquickjs::{Array, Ctx, Object, Value};
-use vi_natives::{IkPointAtParameters, ItemInteractionStartParameters, MeleeTaskParameters, types::Ped};
+use vi_natives::{
+  IkPointAtParameters, ItemInteractionStartParameters, MeleeTaskParameters, SpecialAbilityParameters, types::Ped,
+};
 
 use super::{
   Cells, dword_tuple, entity_field,
-  packed_records::{byte_field, word_field},
+  packed_records::{byte_field, float32, word_field},
   read_vector3, wrong,
 };
+
+pub(super) fn special_ability(record: &Object<'_>) -> rquickjs::Result<SpecialAbilityParameters> {
+  let get = |field| float32(&record.get(field)?).ok_or_else(|| wrong(record.ctx(), field, "a finite float32 value"));
+  Ok(SpecialAbilityParameters([
+    get("float0")?,
+    get("float4")?,
+    get("float8")?,
+  ]))
+}
 
 pub(super) fn melee(record: &Object<'_>) -> rquickjs::Result<MeleeTaskParameters> {
   let actor = entity_field(record, "actor")?.ok_or_else(|| wrong(record.ctx(), "actor", "a Ped"))?;
