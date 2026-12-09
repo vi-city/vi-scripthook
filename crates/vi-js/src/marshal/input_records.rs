@@ -4,13 +4,13 @@ use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
   DescriptorQueueRequest, EntityOrPositionSpatialRequest, IkPointAtParameters, InteractionActionSettings,
   LinkedEntriesDescriptor, MeleeTaskParameters, PreparedInputRecord, RenderRecordParameters, SpatialCollectionRequest,
-  SpecialAbilityParameters, TaskSlotTarget, TrackedLookupRecord, UiStateEventData, VehicleManagementEventData,
-  VolumeLockRequest, signature::InputRecord,
+  SpecialAbilityParameters, TaskSlotTarget, TrackedLookupRecord, TransportEntryParameters, UiStateEventData,
+  VehicleManagementEventData, VolumeLockRequest, signature::InputRecord,
 };
 
 use super::{
-  descriptors, dword_tuple, packed_records::word_field, render_record, spatial_requests, task_requests, wide, words,
-  wrong,
+  descriptors, dword_tuple, packed_records::word_field, render_record, spatial_requests, task_requests, transport,
+  wide, words, wrong,
 };
 
 pub(crate) enum ParsedInputRecord {
@@ -28,19 +28,24 @@ pub(crate) enum ParsedInputRecord {
   TrackedLookup(TrackedLookupRecord),
   Render(RenderRecordParameters),
   SpecialAbility(SpecialAbilityParameters),
+  Transport(TransportEntryParameters<CString>),
 }
 
 fn interaction(record: &Object<'_>) -> rquickjs::Result<InteractionActionSettings<CString>> {
   let fields = dword_tuple(record, "fields")?;
-  let text: Value<'_> = record.get("text")?;
-  let text = if text.is_null() {
-    None
-  } else {
-    let expected = || wrong(record.ctx(), "text", "a string without NUL characters or null");
-    let string = text.as_string().ok_or_else(expected)?.to_string()?;
-    Some(CString::new(string).map_err(|_| expected())?)
-  };
-  Ok(InteractionActionSettings { fields, text })
+  Ok(InteractionActionSettings {
+    fields,
+    text: optional_text(&record.get("text")?, "text")?,
+  })
+}
+
+pub(super) fn optional_text(value: &Value<'_>, name: &str) -> rquickjs::Result<Option<CString>> {
+  if value.is_null() {
+    return Ok(None);
+  }
+  let expected = || wrong(value.ctx(), name, "a string without NUL characters or null");
+  let text = value.as_string().ok_or_else(expected)?.to_string()?;
+  Ok(Some(CString::new(text).map_err(|_| expected())?))
 }
 
 impl ParsedInputRecord {
@@ -80,6 +85,7 @@ impl ParsedInputRecord {
       InputRecord::TrackedLookupRecord => Self::TrackedLookup(descriptors::tracked_lookup(record)?),
       InputRecord::RenderRecordParameters => Self::Render(render_record::parse(record)?),
       InputRecord::SpecialAbilityParameters => Self::SpecialAbility(task_requests::special_ability(record)?),
+      InputRecord::TransportEntryParameters => Self::Transport(transport::parse(record)?),
     })
   }
 
@@ -99,6 +105,7 @@ impl ParsedInputRecord {
       Self::TrackedLookup(record) => record.prepare(),
       Self::Render(record) => record.prepare(),
       Self::SpecialAbility(record) => record.prepare(),
+      Self::Transport(record) => record.prepare(),
     }
   }
 }

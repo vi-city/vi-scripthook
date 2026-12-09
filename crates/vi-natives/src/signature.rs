@@ -118,6 +118,7 @@ pub enum InputRecord {
   TrackedLookupRecord,
   RenderRecordParameters,
   SpecialAbilityParameters,
+  TransportEntryParameters,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

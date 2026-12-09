@@ -2,7 +2,7 @@ use std::ffi::CStr;
 
 use crate::{VmString, records::pair};
 
-const RECORD_CELLS: usize = 16;
+const RECORD_CELLS: usize = 20;
 
 pub struct InteractionActionSettings<T> {
   /// Four DWORDs at byte offsets 0, 4, 8 and 12.
@@ -32,7 +32,7 @@ enum Nested<'a> {
 
 pub struct PreparedInputRecord<'a> {
   cells: [u64; RECORD_CELLS],
-  nested: [Option<(usize, Nested<'a>)>; 2],
+  nested: [Option<(usize, Nested<'a>)>; 3],
 }
 
 // Task-slot and spatial requests include aligned vectors (build 1.0.2.1, 0x14450FEE0 and 0x141D5B2D0).
@@ -65,13 +65,22 @@ impl PreparedInputRecord<'static> {
     cells[..N].copy_from_slice(&prefix);
     Self {
       cells,
-      nested: [None, None],
+      nested: [None, None, None],
     }
   }
 
   pub(crate) fn with_dword_arrays(mut self, arrays: [(usize, &[u32], usize); 2]) -> Self {
-    self.nested = arrays.map(|(index, values, limit)| vm_dwords(values, limit).map(|array| (index, array)));
+    for (nested, (index, values, limit)) in self.nested.iter_mut().zip(arrays) {
+      *nested = vm_dwords(values, limit).map(|array| (index, array));
+    }
     self
+  }
+
+  pub(crate) fn with_text(self, texts: [(usize, Option<&CStr>); 3]) -> PreparedInputRecord<'_> {
+    PreparedInputRecord {
+      cells: self.cells,
+      nested: texts.map(|(index, text)| text.map(|text| (index, Nested::Text(VmString::new(text))))),
+    }
   }
 }
 
@@ -79,17 +88,11 @@ impl<T: AsRef<CStr>> InteractionActionSettings<T> {
   pub fn prepare(&self) -> PreparedInputRecord<'_> {
     // Build 1.0.2.1, 0x1436D0780 copies the text into the action and clears the borrowed pointer.
     let [dword0, dword4, dword8, dword_c] = self.fields;
-    let mut cells = [0; RECORD_CELLS];
-    cells[0] = pair(dword0, dword4);
-    cells[1] = pair(dword8, dword_c);
-    let text = self
-      .text
-      .as_ref()
-      .map(|text| (2, Nested::Text(VmString::new(text.as_ref()))));
-    PreparedInputRecord {
-      cells,
-      nested: [None, text],
-    }
+    PreparedInputRecord::plain([pair(dword0, dword4), pair(dword8, dword_c)]).with_text([
+      (2, self.text.as_ref().map(AsRef::as_ref)),
+      (0, None),
+      (0, None),
+    ])
   }
 }
 

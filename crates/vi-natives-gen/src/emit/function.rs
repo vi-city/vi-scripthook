@@ -81,7 +81,7 @@ fn param_type(passed: &Passed) -> String {
     Param::Text => optional("&::core::ffi::CStr".to_owned()),
     Param::InputRecord(record) => {
       let nested = match record {
-        InputRecord::InteractionActionSettings => "::core::ffi::CStr",
+        InputRecord::InteractionActionSettings | InputRecord::TransportEntryParameters => "::core::ffi::CStr",
         InputRecord::VehicleManagementEventData
         | InputRecord::UiStateEventData
         | InputRecord::SpatialCollectionRequest

@@ -52,7 +52,7 @@ pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
 pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
 pub use task_requests::{
   IkPointAtParameters, ItemInteractionStartParameters, MeleeTaskParameters, SpecialAbilityParameters,
-  SpecialAbilitySlot,
+  SpecialAbilitySlot, TransportEntryParameters,
 };
 pub use text::VmString;
 pub use vi_core::call::{Vector2, Vector3, Vector4};

@@ -345,6 +345,7 @@ taskSubmissionParameters	12	96
 textMessageRegistryRecordFields	2	16
 timestampedRegistryEntry	2	16
 trackedLookupRecord	4	32
+transportEntryParameters	20	160
 trackedPointId	1	-
 typeIndex	1	-
 uiFeedMessageId	1	4

@@ -198,6 +198,14 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
     | InputRecord::IkPointAtParameters
     | InputRecord::RenderRecordParameters => &[ENTITY],
     InputRecord::MeleeTaskParameters => &[ENTITY, Value::Opaque { name: "ped", cells: 2 }],
+    InputRecord::TransportEntryParameters => &[
+      ENTITY,
+      Value::Opaque { name: "ped", cells: 2 },
+      Value::Opaque {
+        name: "vehicle",
+        cells: 2,
+      },
+    ],
     _ => &[],
   }
 }
@@ -213,6 +221,11 @@ fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>)
   }
   if records.contains(&InputRecord::SpecialAbilityParameters) {
     text.push_str("type SpecialAbilityParameters = { float0: number; float4: number; float8: number };\n");
+  }
+  if records.contains(&InputRecord::TransportEntryParameters) {
+    text.push_str(
+      "type TransportEntryParameters = {\n  text: readonly [string | null, string | null, string | null];\n  ped: Ped; vehicle: Vehicle; target: Entity | null;\n  targetBone: number; targetOption: number; targetOffset: Vector3; fallbackPosition: Vector3;\n  speed: number; entryFlags: number; seatIndex: number; timeoutMs: number;\n};\n",
+    );
   }
 }
 

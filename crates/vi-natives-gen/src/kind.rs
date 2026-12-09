@@ -95,6 +95,7 @@ pub enum InputRecord {
   TrackedLookupRecord,
   RenderRecordParameters,
   SpecialAbilityParameters,
+  TransportEntryParameters,
 }
 
 impl InputRecord {
@@ -110,6 +111,7 @@ impl InputRecord {
       Self::VolumeLockRequest | Self::IkPointAtParameters => 76,
       Self::RenderRecordParameters => 128,
       Self::SpecialAbilityParameters => 12,
+      Self::TransportEntryParameters => 160,
     }
   }
 }
@@ -253,6 +255,7 @@ fn shape(layout: Layout) -> Shape {
     "trackedLookupRecord" => Shape::InputRecord(InputRecord::TrackedLookupRecord),
     "renderRecordParameters" => Shape::InputRecord(InputRecord::RenderRecordParameters),
     "specialAbilityParameters" => Shape::InputRecord(InputRecord::SpecialAbilityParameters),
+    "transportEntryParameters" => Shape::InputRecord(InputRecord::TransportEntryParameters),
     "specialAbilitySlot" => Shape::InputCell(Param::SpecialAbilitySlot),
     "itemInteractionStartParameters" => Shape::Plain(Plain::ItemInteractionStartParameters),
     "shapeTestEntityList" => Shape::InputCell(Param::ShapeTestEntityList),

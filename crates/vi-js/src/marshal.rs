@@ -26,6 +26,7 @@ mod render_record;
 mod shape_tests;
 mod spatial_requests;
 mod task_requests;
+mod transport;
 
 pub(super) use input_records::ParsedInputRecord;
 use rquickjs::{Array, BigInt, Ctx, Exception, Object, Value};

@@ -455,8 +455,10 @@ pub unsafe fn task_enter_cover(parameters: crate::types::EnterCoverParameters) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn task_enter_transport(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn task_enter_transport(parameters: &crate::TransportEntryParameters<impl AsRef<::core::ffi::CStr>>) {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x77D63490511C522F, &mut __args, &mut []) };
 }

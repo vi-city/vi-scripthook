@@ -1,8 +1,61 @@
+use std::ffi::CStr;
+
 use crate::{
   PreparedInputRecord, Vector3,
   records::pair,
-  types::{Entity, Ped},
+  types::{Entity, Ped, Vehicle},
 };
+
+pub struct TransportEntryParameters<T> {
+  pub text: [Option<T>; 3],
+  pub ped: Ped,
+  pub vehicle: Vehicle,
+  pub target: Option<Entity>,
+  pub target_bone: u32,
+  pub target_option: u32,
+  pub target_offset: Vector3,
+  pub fallback_position: Vector3,
+  pub speed: f32,
+  pub entry_flags: u32,
+  pub seat_index: i32,
+  pub timeout_ms: i32,
+}
+
+impl<T: AsRef<CStr>> TransportEntryParameters<T> {
+  pub fn prepare(&self) -> PreparedInputRecord<'_> {
+    // 0x145803780 resolves the strings before dispatching the task. 0x145803AE0 aligned-loads the target.
+    let [ped_lo, ped_hi] = self.ped.0;
+    let [vehicle_lo, vehicle_hi] = self.vehicle.0;
+    let [target_lo, target_hi] = self.target.map_or([0; 2], |entity| entity.0);
+    let [offset_xy, offset_zw] = self.target_offset.to_cells();
+    let [position_xy, position_zw] = self.fallback_position.to_cells();
+    PreparedInputRecord::plain([
+      0,
+      0,
+      0,
+      ped_lo,
+      ped_hi,
+      vehicle_lo,
+      vehicle_hi,
+      0,
+      target_lo,
+      target_hi,
+      pair(self.target_bone, self.target_option),
+      0,
+      offset_xy,
+      offset_zw,
+      position_xy,
+      position_zw,
+      pair(self.speed.to_bits(), self.entry_flags),
+      0,
+      pair(self.seat_index as u32, self.timeout_ms as u32),
+      0,
+    ])
+    .with_text(std::array::from_fn(|index| {
+      (index, self.text[index].as_ref().map(AsRef::as_ref))
+    }))
+  }
+}
 
 /// Slots accepted by the ability initializer in build 1.0.2.1.
 #[repr(u32)]
