@@ -14,7 +14,7 @@ pub(super) struct GamerDetails {
 }
 
 impl GamerDetails {
-  pub(super) fn copy(cells: &[u64; 16], name: Option<String>) -> Result<Option<Self>, CopyError> {
+  pub(super) fn copy(cells: &[u64], name: Option<String>) -> Result<Option<Self>, CopyError> {
     let Some(display_name) = name else {
       return if cells[..7].iter().all(|&cell| cell == 0) {
         Ok(None)

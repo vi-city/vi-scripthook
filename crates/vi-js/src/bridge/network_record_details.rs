@@ -11,7 +11,7 @@ pub(super) struct NetworkRecordDetails {
 }
 
 impl NetworkRecordDetails {
-  pub(super) fn copy(cells: &[u64; 16], texts: [Option<String>; Layout::TEXT_COUNT]) -> Result<Self, CopyError> {
+  pub(super) fn copy(cells: &[u64], texts: [Option<String>; Layout::TEXT_COUNT]) -> Result<Self, CopyError> {
     let [Some(text8), Some(text16), Some(text24), Some(price), Some(base_price)] = texts else {
       return Err(CopyError::MissingNetworkRecordText);
     };

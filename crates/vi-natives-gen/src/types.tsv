@@ -19,6 +19,8 @@ variantRegistryArrays	3	24
 outfitCollectionCounts	3	24
 gamerDetails	7	56
 networkRecordDetails	8	64
+networkEntryGroupDetails	17	136
+networkEntryIndex	1	2
 character	2	16
 characterAppearanceHandle	2	12
 characterSwitchPedPair	5	36

@@ -13,6 +13,7 @@ pub mod managed;
 mod managed_text;
 mod mcp;
 mod native_scope;
+mod network_group_text;
 pub mod own;
 pub mod pool;
 pub mod sources;

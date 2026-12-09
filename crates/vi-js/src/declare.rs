@@ -1,6 +1,8 @@
 //! How a command looks to a script, in TypeScript's notation: its name on `natives`, what it takes and what it
 //! gives. Written from the same signatures, by the same rules, as `bridge` passes values by.
 
+mod builtins;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use vi_natives::{
@@ -8,81 +10,8 @@ use vi_natives::{
   signature::{Access, InputRecord, ManagedOutput, Param, TaskOf, TaskResult, Value},
 };
 
+use self::builtins::{BUILTIN_TYPES, NETWORK_ENTRY_GROUP_DETAILS};
 use crate::bridge;
-
-const BUILTIN_TYPES: &str = "\
-type Vector2 = { x: number; y: number };
-type Vector3 = { x: number; y: number; z: number };
-/** Four numbers: a quaternion is one. */
-type Vector4 = { x: number; y: number; z: number; w: number };
-type KeyedRecordState = { first: number; second: number; flags: number };
-type ScopedPlacement = { position: Vector3; heading: number };
-type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };
-type KeyedRecordData = { key: number; position: Vector3; typeHash: number };
-type KeyCodeInfo = { key: number; codes: number[] };
-type ScopedRecordQueryResult = { initialized: boolean; value: number; tag: number };
-type TaggedParameterKind = 7 | 8 | 10 | 11 | 12 | 13 | 14 | 15;
-type TaggedParameterWords<N extends number> = readonly number[] & { readonly length: N };
-type TaggedParameterResult =
-  | { kind: 7 | 10 | 13; words: TaggedParameterWords<48> }
-  | { kind: 8; words: TaggedParameterWords<12> }
-  | { kind: 11; words: TaggedParameterWords<8> }
-  | { kind: 12; words: TaggedParameterWords<20> }
-  | { kind: 14; words: TaggedParameterWords<16> }
-  | { kind: 15; words: TaggedParameterWords<2> };
-type ScriptContextFlagGroup = { flags64: bigint; flags32: number };
-type ScriptContextSlotFlags = {
-  flags: number;
-  groups: readonly [ScriptContextFlagGroup, ScriptContextFlagGroup, ScriptContextFlagGroup];
-  extraFlags: number;
-};
-type UiQueueMessage = { eventHash: number; detail: number };
-type SharedState24 = { dword0: number; dword4: number; dword8: number };
-type WorldSample = { position: Vector3; angleDegrees: number };
-type FactionTraceInfo = {
-  key: number; relatedEntity: Entity | null; traceType: number; entryIds: number[]; position: Vector3;
-  value56: number; value60: number; flag64: boolean; flag65: boolean;
-  elapsedTicks68: number; elapsedTicks72: number; dword76: number; byte80: number;
-};
-type CombatContextData = {
-  position: Vector3; mode: number; scalar20: number; scalar40: number;
-  words: { [byteOffset: number]: number };
-  entries80: number[]; entries88: number[]; entries104: number[];
-};
-type VariantRegistryArrays = { entries0: number[]; entries8: number[]; entries16: number[] };
-type OutfitItemCounters = { category8: number; category12: number; category16: number; category20: number };
-type OutfitCollectionCounts = OutfitItemCounters & { items: Array<{ entryId: number; word4: number }> };
-type NetworkRecordDetails = {
-  recordId: number; text8: string; text16: string; text24: string; formattedPrice: string; formattedBasePrice: string;
-  saleEndDate: bigint; inUserCollection: boolean; hasProductId: boolean; specialRecord: boolean;
-};
-type ItemInteractionStartParameters = {
-  interactionKey: number; cachedInteractionId: number; dword12: number; dword52: number;
-  options: readonly [byte62: number, byte63: number, byte64: number, byte65: number, byte66: number];
-};
-type SpatialContextPositions = { primary: Vector3; secondary: Vector3 };
-type InteractionActionSettings = {
-  fields: readonly [dword0: number, dword4: number, dword8: number, dword12: number]; text: string | null;
-};
-type VehicleManagementEventData = {
-  actionType: number; actionSubtype: number; vehicleName: number; vehicleLabels: readonly number[];
-};
-type UiStateEventData = {
-  uiType: number; uiSubtype: number; objectNames: readonly number[]; objectTextNames: readonly number[];
-  navigationId: bigint | number;
-};
-type CameraStateRecord = readonly [float0: number, float4: number, float8: number, floatC: number, float10: number, float14: number, float18: number, float1C: number];
-type SkyCameraSwitchParameters = {
-  origin: Vector3; destination: Vector3; sourceModelKey: bigint | number; destinationModelKey: bigint | number;
-  float30: number; byte34: number; byte35: number; options: number; switchType: number;
-};
-declare const __gameType: unique symbol;
-/**
- * What tells a value of one of the game's types from a plain string, and from a value of another type. It is there
- * for the editor only: when a script runs, the value is the string a command gave.
- */
-type GameType<Name extends string> = { readonly [__gameType]: { readonly [Key in Name]: true } };
-";
 
 /// What a script may pass an async command after its own values: the signal that cancels its task.
 pub const SIGNAL: &str = "signal";
@@ -186,11 +115,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
           input_records.insert(record);
           input_record_dependencies(record).iter().copied().for_each(&mut note);
         }
-        Param::ShapeTestEntityList | Param::EntityReference => note(Value::Opaque {
-          name: "entity",
-          cells: 2,
-        }),
-        _ => {}
+        param => extra_parameter_type(param).into_iter().for_each(&mut note),
       }
     }
   }
@@ -217,9 +142,24 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   text
 }
 
+fn extra_parameter_type(param: Param) -> Option<Value> {
+  let name = match param {
+    Param::ShapeTestEntityList | Param::EntityReference => "entity",
+    Param::Managed {
+      output: ManagedOutput::NetworkEntryGroupDetails,
+      ..
+    } => "guid128",
+    _ => return None,
+  };
+  Some(Value::Opaque { name, cells: 2 })
+}
+
 fn append_carried_types(text: &mut String, carried: BTreeMap<String, (&str, u8)>) {
   if carried.contains_key("GamerHandle") {
     text.push_str("type GamerDetails = { gamerHandle: GamerHandle | null; displayName: string; words: Record<12 | 16 | 20 | 24 | 28 | 32, number>; byte48: number };\n");
+  }
+  if carried.contains_key("Guid128") {
+    text.push_str(NETWORK_ENTRY_GROUP_DETAILS);
   }
   for (alias, (name, cells)) in carried {
     let digits = u32::from(cells) * 16;
@@ -421,6 +361,7 @@ fn managed_output_type(output: ManagedOutput) -> String {
     ManagedOutput::OutfitCounts => "OutfitCollectionCounts",
     ManagedOutput::GamerDetails => "GamerDetails | null",
     ManagedOutput::NetworkRecordDetails => "NetworkRecordDetails",
+    ManagedOutput::NetworkEntryGroupDetails => "NetworkEntryGroupDetails | null",
   }
   .to_owned()
 }
@@ -452,6 +393,7 @@ fn passed<'a>(parameters: impl IntoIterator<Item = &'a Parameter>) -> Option<(Ve
       Param::EntityReference => taken.push((name, "Entity | null".to_owned(), true)),
       Param::PackedHash32Array => taken.push((name, "readonly (number | bigint)[]".to_owned(), true)),
       Param::SpecialAbilitySlot | Param::ScopedRecordSlot => taken.push((name, "0 | 1".to_owned(), true)),
+      Param::NetworkEntryIndex => taken.push((name, "number".to_owned(), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Managed { output, access } => {
         if access == Access::InOut {

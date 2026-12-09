@@ -151,6 +151,33 @@ fn verified_text_writer(image: &ImageView<'_>, rva: u32, body: &str) -> Option<u
   pattern.matches(image.slice(rva, pattern.len())?).then_some(rva)
 }
 
+pub struct NetworkGroupTextRvas {
+  pub localized_writer: u32,
+  pub item_builder: u32,
+  pub find_property: u32,
+}
+
+/// Text and array routines used by serializer 0x144C1BF80, build 1.0.2.1.
+pub fn network_group_text(image: &ImageView<'_>) -> Option<NetworkGroupTextRvas> {
+  Some(NetworkGroupTextRvas {
+    localized_writer: verified_text_writer(
+      image,
+      0x0323_DC10,
+      "56 48 83 EC 30 48 89 CE 48 89 D1 44 89 C2 45 89 C8 E8 AA FA C8 00 48 85 C0 74",
+    )?,
+    item_builder: verified_text_writer(
+      image,
+      0x04C1_ACD0,
+      "41 57 41 56 56 57 53 48 81 EC A0 00 00 00 48 83 3D 92 34 FB 05 00 48 89 D3 48 89 CE 0F 84",
+    )?,
+    find_property: verified_text_writer(
+      image,
+      0x03EC_D6D0,
+      "66 85 D2 74 1C 0F B7 C2 C1 E0 03 48 8D 14 40 31 C0 44 39 01 74 0E 48 83 C1",
+    )?,
+  })
+}
+
 /// The RVA of the game's frame counter, a 32-bit number one higher each frame: what `GET_FRAME_COUNT` returns. It
 /// is found from that command's handler, at `handler`, which reads it through a function of its own.
 pub fn frame_counter(image: &ImageView<'_>, handler: u32) -> Result<u32, VmError> {

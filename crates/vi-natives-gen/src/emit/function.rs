@@ -118,11 +118,13 @@ fn param_type(passed: &Passed) -> String {
     Param::ManagedOut(ManagedRecord::OutfitCounts) => "&mut crate::OutfitCollectionCounts".to_owned(),
     Param::ManagedOut(ManagedRecord::GamerDetails) => "&mut crate::GamerDetails".to_owned(),
     Param::ManagedOut(ManagedRecord::NetworkRecordDetails) => "&mut crate::NetworkRecordDetails".to_owned(),
+    Param::ManagedOut(ManagedRecord::NetworkEntryGroupDetails) => "&mut crate::NetworkEntryGroupDetails".to_owned(),
     Param::ShapeTestEntityList => "&crate::ShapeTestEntityList".to_owned(),
     Param::EntityReference => "&crate::EntityReference".to_owned(),
     Param::PackedHash32Array => "&crate::PackedHash32Array".to_owned(),
     Param::SpecialAbilitySlot => "crate::SpecialAbilitySlot".to_owned(),
     Param::ScopedRecordSlot => "crate::ScopedRecordSlot".to_owned(),
+    Param::NetworkEntryIndex => "u16".to_owned(),
     Param::Pointer { constant: true } => "*const ::core::ffi::c_void".to_owned(),
     Param::Pointer { constant: false } => "*mut ::core::ffi::c_void".to_owned(),
     Param::Reference {
@@ -268,7 +270,7 @@ fn pass(passed: &Passed, index: usize) -> Passing {
     Param::ShapeTestEntityList => one(format!("{name}.as_ptr() as u64")),
     Param::EntityReference => one(format!("{name}.as_ptr() as u64")),
     Param::PackedHash32Array => one(format!("{name}.as_ptr() as u64")),
-    Param::SpecialAbilitySlot | Param::ScopedRecordSlot => one(format!("{name} as u64")),
+    Param::SpecialAbilitySlot | Param::ScopedRecordSlot | Param::NetworkEntryIndex => one(format!("{name} as u64")),
     Param::Pointer { .. } => one(format!("{name} as u64")),
     Param::Reference { pointee, bytes, access } => {
       if let Some(passing) = pass_temporary(name, &local, pointee, bytes, access) {

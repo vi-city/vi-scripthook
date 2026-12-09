@@ -148,6 +148,7 @@ pub enum Param {
   PackedHash32Array,
   SpecialAbilitySlot,
   ScopedRecordSlot,
+  NetworkEntryIndex,
   Managed {
     output: ManagedOutput,
     access: Access,
@@ -238,6 +239,7 @@ pub enum ManagedOutput {
   OutfitCounts,
   GamerDetails,
   NetworkRecordDetails,
+  NetworkEntryGroupDetails,
 }
 
 impl Param {

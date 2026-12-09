@@ -27,6 +27,7 @@ pub(crate) fn register(base: usize, image: &ImageView<'_>) {
   }
   ManagedArrayTypes::register(base, image);
   crate::managed_text::install(base, image);
+  crate::network_group_text::install(base, image);
   // SAFETY: the verified VM can scan the native stack. The callback runs only inside the tick, which the
   // scripthook's own script thread calls as a command, with an active GC read gate, and the native depth stays
   // positive for the whole callback.
@@ -142,8 +143,12 @@ unsafe fn current_script_supports(tls: *const u8, output: ManagedOutput) -> bool
   match output {
     ManagedOutput::FactionTrace => true,
     ManagedOutput::GamerDetails | ManagedOutput::NetworkRecordDetails => crate::managed_text::available(output),
+    ManagedOutput::NetworkEntryGroupDetails if !crate::network_group_text::available() => false,
     // SAFETY: this is the live script thread the tick is on, with its VM read gate held.
-    ManagedOutput::CombatContext | ManagedOutput::VariantRegistry | ManagedOutput::OutfitCounts => MANAGED_ARRAY_TYPES
+    ManagedOutput::CombatContext
+    | ManagedOutput::VariantRegistry
+    | ManagedOutput::OutfitCounts
+    | ManagedOutput::NetworkEntryGroupDetails => MANAGED_ARRAY_TYPES
       .get()
       .is_some_and(|types| unsafe { types.available(thread, output) }),
   }
@@ -164,9 +169,11 @@ impl ManagedArrayTypes {
   /// # Safety
   /// The thread is the registered active script on this OS thread, with the VM read gate held.
   unsafe fn available(&self, thread: *const u8, output: ManagedOutput) -> bool {
-    let (element_hash, element_bytes) = match output {
-      ManagedOutput::CombatContext | ManagedOutput::VariantRegistry => (0xFB9E_D3D4_10ED_B0D9, 4u16),
-      ManagedOutput::OutfitCounts => (0xACDB_F465_B568_F414, 8u16),
+    let (element_hash, element_bytes, gc) = match output {
+      ManagedOutput::CombatContext | ManagedOutput::VariantRegistry => (0xFB9E_D3D4_10ED_B0D9, 4u16, 33),
+      ManagedOutput::OutfitCounts => (0xACDB_F465_B568_F414, 8u16, 65),
+      // Core program 0x48391B87 type 3541, with a single reference in the middle of each element.
+      ManagedOutput::NetworkEntryGroupDetails => (0xDEB3_F814_A747_B2BE, 24u16, 0x201B),
       ManagedOutput::FactionTrace | ManagedOutput::GamerDetails | ManagedOutput::NetworkRecordDetails => return false,
     };
     // SAFETY: build 1.0.2.1 script thread vtable 0x146308290 has the always-true predicate at +0x58.
@@ -199,7 +206,7 @@ impl ManagedArrayTypes {
     unsafe {
       descriptor.add(0x10).cast::<u64>().read() == element_hash
         && descriptor.add(0x70).cast::<u16>().read() == element_bytes
-        && descriptor.add(8).cast::<u64>().read() == (u64::from(element_bytes) << 3 | 1)
+        && descriptor.add(8).cast::<u64>().read() == gc
     }
   }
 }

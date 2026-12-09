@@ -15,6 +15,7 @@
 mod faction_trace;
 mod gamer_details;
 mod managed_output;
+mod network_entry_group_details;
 mod network_record_details;
 mod outfit_counts;
 mod result;
@@ -316,6 +317,21 @@ fn lay_entity_reference(
   Ok(Passed::EntityReference(at))
 }
 
+fn lay_network_entry_index(
+  ctx: &Ctx<'_>,
+  name: &str,
+  given: Option<&Value<'_>>,
+  cells: &mut Cells,
+) -> rquickjs::Result<Passed> {
+  let index = given
+    .and_then(marshal::number)
+    .filter(|index| index.fract() == 0.0 && (0.0..=f64::from(u16::MAX)).contains(index))
+    .ok_or_else(|| Exception::throw_type(ctx, &format!("{name}: expected an unsigned 16-bit integer")))?;
+  let at = cells.len();
+  cells.push(index as u64);
+  Ok(Passed::Cells(at, 1))
+}
+
 fn lay_hash32_array<'js>(
   ctx: &Ctx<'js>,
   name: &str,
@@ -427,6 +443,7 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
       (Param::SpecialAbilitySlot | Param::ScopedRecordSlot, given) => {
         lay_two_slot_index(ctx, name, given, &mut laid.values)?
       }
+      (Param::NetworkEntryIndex, given) => lay_network_entry_index(ctx, name, given, &mut laid.values)?,
       (Param::Text, given) => {
         let text = given.and_then(Value::as_string).and_then(|text| text.to_string().ok());
         let text = text.and_then(|text| CString::new(text).ok());

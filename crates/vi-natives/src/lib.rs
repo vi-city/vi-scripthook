@@ -34,6 +34,7 @@ mod hash32_array;
 mod input_records;
 mod invoker;
 mod native_text;
+mod network_group_text;
 mod physical_attachment;
 mod records;
 mod render_record;
@@ -69,12 +70,15 @@ pub use invoker::{
   Invoker, InvokerAlreadySet, ManagedOutputScope, invoke, set_invoker, set_managed_output_scope, with_managed_output,
 };
 pub use native_text::{capture_gamer_name, capture_native_text, with_gamer_name_capture, with_native_text_capture};
+pub use network_group_text::{
+  NetworkGroupText, capture_network_group_text, with_network_group_items, with_network_group_text,
+};
 pub use physical_attachment::{AttachmentBone, AttachmentRotationOrder, PhysicalAttachmentParameters};
 pub use records::{
   CameraStateRecord, CombatContextData, EventStartData, GamerDetails, InteractionTargetState, KeyCodeInfo,
-  KeyedRecordData, KeyedRecordState, NetworkRecordDetails, OutfitCollectionCounts, PedInteractionTask, ScopedPlacement,
-  SharedState24, SkyCameraSwitchParameters, SpatialContextPositions, UiQueueMessage, VariantRegistryArrays,
-  VolumeComponent30Data, WorldSample,
+  KeyedRecordData, KeyedRecordState, NetworkEntryGroupDetails, NetworkRecordDetails, OutfitCollectionCounts,
+  PedInteractionTask, ScopedPlacement, SharedState24, SkyCameraSwitchParameters, SpatialContextPositions,
+  UiQueueMessage, VariantRegistryArrays, VolumeComponent30Data, WorldSample,
 };
 pub use render_record::RenderRecordParameters;
 pub use scoped_options::{ScopedMarkerVariant, ScopedRecordOptions, ScopedRecordSlot, ScopedRecordTarget};

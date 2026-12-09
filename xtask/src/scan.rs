@@ -152,4 +152,10 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
   println!("vm text   gamer display name writer {gamer_name}");
   let network_text = place(vm::network_record_text_writer(image).ok_or(vm::VmError::NotFound));
   println!("vm text   network record text writer {network_text}");
+  let group_text = place(
+    vm::network_group_text(image)
+      .map(|group| group.localized_writer)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("vm text   network group text routines {group_text}");
 }

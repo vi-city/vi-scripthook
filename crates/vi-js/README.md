@@ -299,6 +299,13 @@ record for a failed lookup, so `details` is present when `found` is false. It in
 to the game's text writer, the sale end date as a `bigint`, and the record flags. The custom host captures the
 five consecutive text slots beginning at byte offset 8 with `vi_natives::capture_native_text`.
 
+`natives.tryGetNetworkEntryGroupDetails(groupKey, entryIndex, omitPrimaryText)` returns `[found, details]`.
+The index is an unsigned 16-bit ordinal and a miss returns `[false, null]`. On a match, `primaryText` is
+the four copied strings or `null` when omitted. `items` contains the copied text and scalar metadata for each
+item. The stock host requires the entry element type to be available to the active script program. A custom
+host uses `capture_network_group_text` for the localized writer and `with_network_group_items` around
+the item builder.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

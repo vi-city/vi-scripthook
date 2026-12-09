@@ -8,14 +8,14 @@ use rquickjs::{Array, Ctx, Exception, Object, Value};
 use vi_natives::signature::{ManagedOutput, Value as Kind};
 
 use super::{
-  faction_trace::FactionTrace, gamer_details::GamerDetails, network_record_details::NetworkRecordDetails,
-  outfit_counts::OutfitCounts,
+  faction_trace::FactionTrace, gamer_details::GamerDetails, network_entry_group_details::NetworkEntryGroupDetails,
+  network_record_details::NetworkRecordDetails, outfit_counts::OutfitCounts,
 };
 use crate::marshal;
 
 #[repr(C, align(16))]
 #[derive(Default)]
-pub(super) struct ManagedStorage(UnsafeCell<[u64; 16]>);
+pub(super) struct ManagedStorage(UnsafeCell<[u64; vi_natives::NetworkEntryGroupDetails::CELL_COUNT]>);
 
 impl ManagedStorage {
   pub(super) fn as_mut_ptr(&self) -> *mut u64 {
@@ -36,6 +36,7 @@ impl ManagedStorage {
       match kind {
         ManagedOutput::GamerDetails => self.snapshot_gamer(call),
         ManagedOutput::NetworkRecordDetails => self.snapshot_network_record(call),
+        ManagedOutput::NetworkEntryGroupDetails => self.snapshot_network_group(call),
         _ => {
           if !call() && kind != ManagedOutput::OutfitCounts {
             return Ok(None);
@@ -65,6 +66,16 @@ impl ManagedStorage {
     NetworkRecordDetails::copy(cells, texts).map(|record| Some(ManagedSnapshot::NetworkRecordDetails(record)))
   }
 
+  fn snapshot_network_group(&self, call: impl FnOnce() -> bool) -> Result<Option<ManagedSnapshot>, CopyError> {
+    let (found, text) = vi_natives::with_network_group_text(self.as_mut_ptr() as u64, call);
+    if !found {
+      return Ok(None);
+    }
+    // SAFETY: the serializer completed and the managed scope still roots its array.
+    unsafe { NetworkEntryGroupDetails::copy_from_vm(&*self.0.get(), text) }
+      .map(|record| Some(ManagedSnapshot::NetworkEntryGroupDetails(record)))
+  }
+
   /// # Safety
   /// The storage came from the selected native. Its pointers are still live in the host's scope. On a miss,
   /// only the initialized outfit counting record can be copied.
@@ -86,6 +97,7 @@ impl ManagedStorage {
       }
       ManagedOutput::GamerDetails => Err(CopyError::MissingGamerName),
       ManagedOutput::NetworkRecordDetails => Err(CopyError::MissingNetworkRecordText),
+      ManagedOutput::NetworkEntryGroupDetails => Err(CopyError::MissingNetworkGroupText),
     }
   }
 }
@@ -97,6 +109,7 @@ pub(super) enum ManagedSnapshot {
   OutfitCounts(OutfitCounts),
   GamerDetails(GamerDetails),
   NetworkRecordDetails(NetworkRecordDetails),
+  NetworkEntryGroupDetails(NetworkEntryGroupDetails),
 }
 
 impl ManagedSnapshot {
@@ -107,6 +120,7 @@ impl ManagedSnapshot {
       Self::OutfitCounts(result) => result.into_js(ctx),
       Self::GamerDetails(result) => result.into_js(ctx),
       Self::NetworkRecordDetails(result) => result.into_js(ctx),
+      Self::NetworkEntryGroupDetails(result) => result.into_js(ctx),
       Self::VariantRegistry(groups) => {
         let result = Object::new(ctx.clone())?;
         groups.write_fields(ctx, &result, ["entries0", "entries8", "entries16"])?;
@@ -121,6 +135,7 @@ pub(super) enum CopyError {
   MissingFactionTrace,
   MissingGamerName,
   MissingNetworkRecordText,
+  MissingNetworkGroupText,
   InvalidArray,
   Allocation,
 }
@@ -131,6 +146,7 @@ impl fmt::Display for CopyError {
       Self::MissingFactionTrace => "Faction trace native returned success without an object",
       Self::MissingGamerName => "Gamer details were written without a captured display name",
       Self::MissingNetworkRecordText => "Network record details were written without all five captured texts",
+      Self::MissingNetworkGroupText => "Network entry group details were written without matching text captures",
       Self::InvalidArray => "Managed native returned an invalid array layout",
       Self::Allocation => "Could not allocate the managed native output copy",
     })
@@ -152,7 +168,7 @@ pub(super) struct CombatContext {
 impl CombatContext {
   /// # Safety
   /// The cells hold the successful serializer output and keep its three VM arrays live.
-  unsafe fn copy_from_vm(cells: &[u64; 16]) -> Result<Self, CopyError> {
+  unsafe fn copy_from_vm(cells: &[u64]) -> Result<Self, CopyError> {
     let dword = |offset: usize| (cells[offset / 8] >> (offset % 8 * 8)) as u32;
     // SAFETY: build 1.0.2.1 type 0x89C190AC1B5F4408 traces only the three array slots in this record.
     let groups = unsafe { DwordGroups::copy([cells[10], cells[11], cells[13]])? };

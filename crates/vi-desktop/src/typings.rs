@@ -269,6 +269,7 @@ fn parameter_notes<'a>(parameters: impl IntoIterator<Item = &'a Parameter>) -> V
         Param::PackedHash32Array => "an array of 32-bit hashes".to_owned(),
         Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
         Param::ScopedRecordSlot => "scoped record slot 0 or 1".to_owned(),
+        Param::NetworkEntryIndex => "an unsigned 16-bit entry index".to_owned(),
         Param::Managed {
           access: Access::InOut, ..
         } => "initial outfit counters, or null to start at zero".to_owned(),

@@ -47,6 +47,7 @@ fn parameter(passed: &Passed) -> String {
     Param::PackedHash32Array => "P::PackedHash32Array".to_owned(),
     Param::SpecialAbilitySlot => "P::SpecialAbilitySlot".to_owned(),
     Param::ScopedRecordSlot => "P::ScopedRecordSlot".to_owned(),
+    Param::NetworkEntryIndex => "P::NetworkEntryIndex".to_owned(),
     Param::ByteBufferOut { length_parameter } => format!("P::ByteBufferOut {{ length_parameter: {length_parameter} }}"),
     Param::ManagedOut(record) => format!(
       "P::Managed {{ output: crate::signature::ManagedOutput::{record:?}, access: A::{:?} }}",

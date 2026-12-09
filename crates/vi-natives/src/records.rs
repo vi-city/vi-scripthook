@@ -506,3 +506,25 @@ impl NetworkRecordDetails {
     self.0.as_mut_ptr()
   }
 }
+
+/// Build 1.0.2.1, serializer 0x144C1BF80 and the 136-byte output in program 0x17CA1D94.
+#[repr(transparent)]
+#[derive(Default)]
+pub struct NetworkEntryGroupDetails([u64; 17]);
+
+impl NetworkEntryGroupDetails {
+  pub const CELL_COUNT: usize = 17;
+  pub const FIRST_TEXT_OFFSET: u64 = 16;
+  pub const ITEMS_OFFSET: u64 = 72;
+  pub const TEXT_COUNT: usize = 4;
+  pub const MAX_ITEMS: usize = 3;
+
+  pub fn cells(&self) -> &[u64; 17] {
+    &self.0
+  }
+
+  pub(crate) fn reset(&mut self) -> *mut u64 {
+    self.0.fill(0);
+    self.0.as_mut_ptr()
+  }
+}

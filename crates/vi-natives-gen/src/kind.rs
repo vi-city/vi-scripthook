@@ -148,6 +148,7 @@ pub enum Param {
   ShapeTestEntityList,
   SpecialAbilitySlot,
   ScopedRecordSlot,
+  NetworkEntryIndex,
   ManagedOut(ManagedRecord),
   ByteBufferOut {
     length_parameter: usize,
@@ -306,6 +307,7 @@ fn shape(layout: Layout) -> Shape {
     "packedHash32Array" => Shape::InputCell(Param::PackedHash32Array),
     "scopedRecordOptions" => Shape::InputRecord(InputRecord::ScopedRecordOptions),
     "scopedRecordSlot" => Shape::InputCell(Param::ScopedRecordSlot),
+    "networkEntryIndex" => Shape::InputCell(Param::NetworkEntryIndex),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -334,6 +336,7 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::EntityReference => layout.reference_bytes == Some(8),
     Shape::InputCell(Param::ShapeTestEntityList | Param::PackedHash32Array) => layout.reference_bytes.is_none(),
     Shape::InputCell(Param::SpecialAbilitySlot | Param::ScopedRecordSlot) => layout.reference_bytes == Some(4),
+    Shape::InputCell(Param::NetworkEntryIndex) => layout.reference_bytes == Some(2),
     _ => true,
   };
   if cells == layout.cells && valid_bytes {

@@ -8067,14 +8067,14 @@ pub unsafe fn try_get_lookup_record_header(record_key: u32, header: &mut crate::
 #[inline]
 pub unsafe fn try_get_network_entry_group_details(
   group_key: u32,
-  entry_index: i32,
-  details: *mut ::core::ffi::c_void,
+  entry_index: u16,
+  details: &mut crate::NetworkEntryGroupDetails,
   omit_primary_text: bool,
 ) -> bool {
   let mut __args = [
     u64::from(group_key),
-    i64::from(entry_index) as u64,
-    details as u64,
+    entry_index as u64,
+    details.reset() as u64,
     u64::from(omit_primary_text),
   ];
   let mut __ret = [0u64; 1];
