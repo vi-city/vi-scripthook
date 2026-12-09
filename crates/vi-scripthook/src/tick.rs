@@ -31,13 +31,13 @@ use minhook::{MH_STATUS, MinHook};
 use parking_lot::Mutex;
 use tracing::{error, info, warn};
 use vi_core::{
-  builds::Programs,
+  builds::{Managed, Programs},
   call::{CallContext, Handler},
   program::{self, Calls},
 };
 use vi_js::{Engine, Folders};
 use vi_link::{Answer, Evaluation};
-use vi_natives::commands;
+use vi_natives::{TaskHost, commands};
 use vi_process::{code, input, memory::PAGE};
 
 use crate::{
@@ -47,9 +47,10 @@ use crate::{
   handlers::{self, RegisterError},
   host::Host,
   link::{self, Inbox, Reply, Work},
+  managed,
   own::Own,
   pool::Pool,
-  tasks,
+  sources, task_types, tasks,
 };
 
 /// The command by which a script names the function its thread is called with each frame.
@@ -98,6 +99,8 @@ pub struct Source {
   pub size_of_image: u32,
   /// Where this build keeps its programs.
   pub programs: Programs,
+  /// Where this build has what makes and holds objects of its VM.
+  pub managed: Managed,
 }
 
 /// `u32 (vm*, u32 method, u64* args, u64* ret, i32 argc)`, as `vi_core::vm::DISPATCH` says.
@@ -161,6 +164,11 @@ pub fn install(
     Own::new(base + source.programs.thread_by_number as usize, host)
   };
 
+  // SAFETY: the places are those of the build the image at `base` was told to be.
+  if !unsafe { managed::set(base, source.managed) } || !sources::install() || !hold_tasks(base, &source) {
+    return Err(InstallError::AlreadyInstalled);
+  }
+
   let target = base + source.dispatch as usize;
   // The hook is created first and enabled last: what the detour needs is in place before a call can reach it.
   // SAFETY: the target is the function `source` names, of the signature the detour has.
@@ -180,13 +188,23 @@ pub fn install(
     counter: base + source.counter as usize,
     called: AtomicI32::new(i32::MIN),
     pool: Pool::default(),
-    state: Mutex::new(State::new(inbox, settings.folders.clone(), base, own)),
+    state: Mutex::new(State::new(inbox, settings.folders.clone(), own)),
     settings,
   };
   TICKER.set(ticker).map_err(|_| InstallError::AlreadyInstalled)?;
   // SAFETY: the hook was created above, and the ticker its detour uses is set.
   unsafe { MinHook::enable_hook(target as *mut c_void) }.map_err(InstallError::Hook)?;
   Ok(target)
+}
+
+/// Has the wrappers' tasks held here, and their types named by the scripthook's own script. Once.
+fn hold_tasks(base: usize, source: &Source) -> bool {
+  let host = TaskHost {
+    adopt: tasks::adopt,
+    type_index: task_types::index,
+    type_of: task_types::of,
+  };
+  tasks::set_image(base..base + source.size_of_image as usize) && vi_natives::set_tasks(host).is_ok()
 }
 
 /// Every call of a method of the VM's own types by every script of the game comes through here: it must stay
@@ -256,14 +274,14 @@ struct State {
   folders: Folders,
   /// The keyboard and the mouse, as the scripts are told of them each tick.
   controls: Controls,
-  /// The managed tasks the scripts' commands returned, looked at each tick.
+  /// The managed tasks the scripts' commands returned that have not ended, looked at each tick.
   tasks: tasks::Watch,
   /// The scripthook's script thread, which calls the tick.
   own: Own,
 }
 
 impl State {
-  fn new(inbox: Inbox, folders: Folders, image: usize, own: Own) -> Self {
+  fn new(inbox: Inbox, folders: Folders, own: Own) -> Self {
     Self {
       folders,
       failed: false,
@@ -275,7 +293,7 @@ impl State {
       evals: Vec::new(),
       late: Vec::new(),
       controls: Controls::default(),
-      tasks: tasks::Watch::new(image),
+      tasks: tasks::Watch::default(),
       own,
     }
   }
@@ -306,8 +324,7 @@ impl State {
     self.do_jobs(settings);
     self.finish_evals();
     crate::ui::flush();
-    let seen = self.tasks.look(now);
-    self.tasks.report(&seen);
+    tasks::Watch::report(&self.tasks.look(now));
   }
 
   /// The engine that goes takes every script with it: what they held, and what they were waiting for.

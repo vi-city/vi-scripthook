@@ -11,6 +11,7 @@
 //! | volumeComponent30Data                      | output object `{ position, key, status }`                |
 //! | pedInteractionTask                         | output object `{ entity, guid, stateValue }`             |
 //! | vmString                                    | string                                                    |
+//! | managedCancellationToken                    | `AbortSignal` or `null`: `bridge` passes it, not this      |
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
 
@@ -141,6 +142,8 @@ pub fn push_cells<'js>(
       cells.extend(state.to_cells());
       Ok(())
     }
+    // `bridge` passes a token itself: it is no cells a script has.
+    Kind::CancellationToken => one(None, "an AbortSignal or null"),
     Kind::ScopedPlacement | Kind::VolumeComponent30Data | Kind::PedInteractionTask => Err(Exception::throw_type(
       ctx,
       &format!("{name}: this record is output-only"),
@@ -220,6 +223,8 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
       record.into_value()
     }
     Kind::PedInteractionTask => ped_interaction_from_cells(ctx, cells)?,
+    // No command gives one.
+    Kind::CancellationToken => Value::new_undefined(ctx.clone()),
     Kind::Opaque { cells: count, .. } => opaque_from_cells(ctx, &cells[..usize::from(count)])?,
   })
 }

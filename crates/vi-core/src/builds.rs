@@ -6,6 +6,34 @@ pub struct KnownBuild {
   pub time_date_stamp: u32,
   pub size_of_image: u32,
   pub programs: Programs,
+  pub managed: Managed,
+}
+
+/// Where a build has what it takes to make an object of its script VM and to keep one from the VM's collector,
+/// by RVA. Read in IDA.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Managed {
+  /// `void (object** out, type*)`: a new object of a type of the VM, as the interpreter makes one.
+  pub new_object: u32,
+  /// `u32 (block*, object**, bool same)`: takes a handle of the block for the object, and returns its index, or
+  /// the block's capacity where none is left. The engine holds a task that has not ended by such a handle.
+  pub take_handle: u32,
+  /// `void (table*, u32 handle, bool later)`: gives a handle back.
+  pub release_handle: u32,
+  /// `void (lock*)`, each: the game's lock, taken around a handle given back.
+  pub lock: u32,
+  pub unlock: u32,
+  /// The VM's heaps, a pointer each, and what is known of each heap's state, a pointer each: the scripts' is the
+  /// third of both.
+  pub heaps: u32,
+  pub heap_states: u32,
+  /// The VM's own types, 136 bytes each.
+  pub builtin_types: u32,
+  /// The methods of `System.Threading.CancellationTokenSource`, the VM's own type 60: each a handler that takes
+  /// the source.
+  pub source_new: u32,
+  pub source_cancel: u32,
+  pub source_dispose: u32,
 }
 
 /// Where a build keeps its script programs and the functions that place one, by RVA: what it takes to put a
@@ -47,6 +75,19 @@ pub const KNOWN_BUILDS: &[KnownBuild] = &[KnownBuild {
     store: 0x09DD_7BC8,
     store_vtable: 0x0630_9050,
     program_vtable: 0x0654_FD08,
+  },
+  managed: Managed {
+    new_object: 0x007C_D470,
+    take_handle: 0x0186_81E0,
+    release_handle: 0x00C1_8C80,
+    lock: 0x0000_4B40,
+    unlock: 0x04D9_DAB0,
+    heaps: 0x0ABC_3C20,
+    heap_states: 0x0ABC_3C38,
+    builtin_types: 0x0ABC_3CB0,
+    source_new: 0x012D_E5B0,
+    source_cancel: 0x0180_6590,
+    source_dispose: 0x00EE_2010,
   },
 }];
 

@@ -26,6 +26,9 @@ pub enum Value {
   ScopedPlacement,
   VolumeComponent30Data,
   PedInteractionTask,
+  /// What an async command takes as its cancellation token: a [`crate::CancellationToken`], one cell. No command
+  /// returns one.
+  CancellationToken,
   /// A value that is only carried from one command to another: a handle, an identifier, a record. `name` is its type
   /// in the prototypes (`ped`, `inventoryId`). An entity is one of two cells; all zero names nothing.
   Opaque {
@@ -47,6 +50,7 @@ impl Value {
 
   pub fn reference_alignment(self) -> usize {
     match self {
+      Value::Vector3 => align_of::<crate::Vector3>(),
       Value::VolumeComponent30Data => align_of::<crate::VolumeComponent30Data>(),
       _ => align_of::<u64>(),
     }
@@ -75,4 +79,68 @@ pub enum Param {
     bytes: u16,
     access: Access,
   },
+}
+
+/// What the task of an async command is of: the kinds vi-decompiler's table of tasks has. Every script of the game
+/// passes a command the same type for its task (build 1.0.2.1, 709 calls in the scripts of story mode).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TaskOf {
+  /// The VM's own `Task`: no result.
+  Nothing,
+  Bool,
+  Int,
+  Ulong,
+  /// `ArchetypeHashString`: the 64-bit hash of a model.
+  Model,
+  /// `RSGS.Core.Players.SwitchResult`, an enum of 32 bits.
+  SwitchResult,
+  /// `PedMethods+DynamicOutfitHandle`: 4 bytes.
+  Outfit,
+  /// `PedMethods+CharacterAppearanceHandle`: 12 bytes.
+  Appearance,
+  Ped,
+  Prop,
+  Vehicle,
+  Entity,
+  VehicleRatings,
+  WorldEventSelectionResult,
+  InitialRespawnData,
+}
+
+/// How the result of a task is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskResult {
+  Nothing,
+  /// A value in the task's own cells, of which the command writes this many bytes: what is past them is not the
+  /// value's.
+  Value {
+    value: Value,
+    bytes: u8,
+  },
+  /// A reference to an object that holds a struct, or null: the task is of a `StructWrapper`.
+  Boxed,
+}
+
+impl TaskOf {
+  /// The bytes are those the commands' handlers write (vi-decompiler's table of tasks, read in IDA), and the
+  /// values the prototypes' types for the same things.
+  pub fn result(self) -> TaskResult {
+    let value = |value, bytes| TaskResult::Value { value, bytes };
+    let whole = |bits, signed| Value::Int { bits, signed };
+    let carried = |name, bytes| value(Value::Opaque { name, cells: 2 }, bytes);
+    match self {
+      TaskOf::Nothing => TaskResult::Nothing,
+      TaskOf::Bool => value(Value::Bool, 1),
+      TaskOf::Int | TaskOf::SwitchResult => value(whole(32, true), 4),
+      TaskOf::Ulong => value(whole(64, false), 8),
+      TaskOf::Model => value(Value::Hash { wide: true }, 8),
+      TaskOf::Outfit => value(whole(32, false), 4),
+      TaskOf::Appearance => carried("characterAppearanceHandle", 12),
+      TaskOf::Ped => carried("ped", 16),
+      TaskOf::Prop => carried("prop", 16),
+      TaskOf::Vehicle => carried("vehicle", 16),
+      TaskOf::Entity => carried("entity", 16),
+      TaskOf::VehicleRatings | TaskOf::WorldEventSelectionResult | TaskOf::InitialRespawnData => TaskResult::Boxed,
+    }
+  }
 }

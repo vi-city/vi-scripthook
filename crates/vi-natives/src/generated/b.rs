@@ -290,7 +290,7 @@ pub unsafe fn build_dynamic_outfit_async(
   primary_items: crate::types::ManagedArray,
   secondary_items: crate::types::ManagedArray,
   use_alternate_build: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -299,7 +299,7 @@ pub unsafe fn build_dynamic_outfit_async(
     primary_items.0[0],
     secondary_items.0[0],
     u64::from(use_alternate_build),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -320,7 +320,7 @@ pub unsafe fn build_dynamic_outfit_with_items_async(
   extra_collections: crate::types::ManagedArray,
   items: crate::types::ManagedArray,
   use_alternate_build: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -328,7 +328,7 @@ pub unsafe fn build_dynamic_outfit_with_items_async(
     extra_collections.0[0],
     items.0[0],
     u64::from(use_alternate_build),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];

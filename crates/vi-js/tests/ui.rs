@@ -27,6 +27,7 @@ fn engine() -> (Engine, MutexGuard<'static, ()>) {
     set_content: |document, id, rml| note(format!("content {document} {id} {rml}")),
     set_class: |document, id, class, on| note(format!("class {document} {id} {class} {on}")),
     set_style: |document, id, property, value| note(format!("style {document} {id} {property} {value}")),
+    load_font: |file| note(format!("font {}", file.display())),
   });
   ASKED.lock().clear();
   let engine = Engine::new(Duration::from_millis(200)).expect("the engine starts");
@@ -83,7 +84,7 @@ fn what_is_no_document_of_the_script_throws_and_asks_nothing() {
     "{thrown}"
   );
   let thrown = run(&engine, "ui.load('menu.rml')").expect_err("no folder to look in");
-  assert!(thrown.contains("names a document by its full path"), "{thrown}");
+  assert!(thrown.contains("names a file by its full path"), "{thrown}");
   let thrown = run(&engine, "ui.load('C:/no/such/menu.rml')").expect_err("no such file");
   assert!(thrown.contains("there is no file"), "{thrown}");
   assert!(ASKED.lock().is_empty(), "{:?}", ASKED.lock());
@@ -92,6 +93,22 @@ fn what_is_no_document_of_the_script_throws_and_asks_nothing() {
   let source = format!("const menu = ui.load('{written}'); ui.close(menu); ui.show(menu, true)");
   let thrown = run(&engine, &source).expect_err("the document is closed");
   assert!(thrown.contains("is no document this script has open"), "{thrown}");
+}
+
+#[test]
+fn a_script_brings_a_font_as_a_file_and_one_that_is_not_there_throws() {
+  let (engine, _alone) = engine();
+  let (_, written) = document("font");
+  let font = written.replace("menu.rml", "menu.ttf");
+  fs::write(&font, "not read here: the host reads it").expect("the font's file");
+  run(&engine, &format!("ui.loadFont('{font}')")).expect("the file is there");
+  assert_eq!(*ASKED.lock(), [format!("font {font}")]);
+
+  let thrown = run(&engine, "ui.loadFont('C:/no/such/font.ttf')").expect_err("no such file");
+  assert!(thrown.contains("there is no file"), "{thrown}");
+  let thrown = run(&engine, "ui.loadFont('font.ttf')").expect_err("no folder to look in");
+  assert!(thrown.contains("names a file by its full path"), "{thrown}");
+  assert_eq!(ASKED.lock().len(), 1, "{:?}", ASKED.lock());
 }
 
 #[test]

@@ -4,10 +4,16 @@
 use std::{
   cell::RefCell,
   ffi::{CStr, c_char},
+  sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering},
+  },
 };
 
 use vi_natives::{
-  Subtype, Vector3, commands,
+  CancellationSource, CancellationToken, HeldTask, NATIVES, PLAIN_TASK, Source, Subtype, TaskHost, TaskType, Vector3,
+  commands,
+  signature::{Param, TaskOf, TaskResult, Value},
   types::{Entity, LookupRecordHeader, Ped, Vehicle, WeaponGuid},
 };
 
@@ -191,4 +197,166 @@ fn a_reference_that_may_be_zero_is_an_option() {
   // SAFETY: as above.
   unsafe { commands::remove_weapon_from_ped_by_guid(Ped([1, 2]), None, 9) };
   assert_eq!(calls()[1], (REMOVE_WEAPON_FROM_PED_BY_GUID, vec![1, 2, 0, 9]));
+}
+
+const WAIT_FOR_CLOCK_DELAY_ASYNC: u64 = 0x61AF_CD52_5911_DC6C;
+
+/// A source of the stand-in's: its token is the cell it says, and it counts how often it was cancelled.
+struct Stood {
+  cancels: AtomicU32,
+}
+
+impl Source for Stood {
+  fn token(&self) -> u64 {
+    0x5000
+  }
+
+  fn cancel(&self) {
+    self.cancels.fetch_add(1, Ordering::Relaxed);
+  }
+}
+
+thread_local! {
+  /// The source made last, kept as a host keeps one for the task of its command.
+  static KEPT: RefCell<Option<Arc<Stood>>> = const { RefCell::new(None) };
+}
+
+fn make() -> Option<Arc<dyn Source>> {
+  let made = Arc::new(Stood {
+    cancels: AtomicU32::new(0),
+  });
+  KEPT.set(Some(made.clone()));
+  Some(made)
+}
+
+#[test]
+fn an_async_command_takes_the_token_of_a_source_or_none() {
+  // Set by whichever test runs first: this is the one that makes sources.
+  let _ = vi_natives::set_sources(make);
+  answering(&[0x7000]);
+  // SAFETY: the invoker is the stand-in above.
+  let task = unsafe { commands::wait_for_clock_delay_async(1, 20000, CancellationToken::NONE, 46) };
+  assert_eq!(task.0, [0x7000]);
+
+  let source = CancellationSource::new().expect("the stand-in makes one");
+  // SAFETY: as above.
+  unsafe { commands::wait_for_clock_delay_async(1, 20000, source.token(), 46) };
+  assert_eq!(
+    calls(),
+    [
+      (WAIT_FOR_CLOCK_DELAY_ASYNC, vec![1, 20000, 0, 46]),
+      (WAIT_FOR_CLOCK_DELAY_ASYNC, vec![1, 20000, 0x5000, 46]),
+    ]
+  );
+
+  let kept = KEPT.take().expect("the source made above");
+  let (other, weak) = (source.clone(), source.downgrade());
+  source.cancel();
+  other.cancel();
+  weak.cancel();
+  assert_eq!(kept.cancels.load(Ordering::Relaxed), 3);
+
+  // What does not keep a source cancels nothing once the others have let go of it.
+  drop((source, other));
+  let alone = Arc::downgrade(&kept);
+  drop(kept);
+  weak.cancel();
+  assert!(alone.upgrade().is_none());
+}
+
+/// A task of the stand-in's, which has ended with one cell of result.
+struct Ended;
+
+impl HeldTask for Ended {
+  fn status(&self) -> Option<u8> {
+    Some(5)
+  }
+
+  fn result(&self, cells: &mut [u64]) -> bool {
+    cells.fill(0x1234);
+    true
+  }
+
+  fn boxed(&self) -> Option<vi_natives::Boxed> {
+    Some(vi_natives::Boxed::Null)
+  }
+}
+
+/// The stand-in holds the task of the cell 0x7000, names one type by its hash, and knows one index for a task's.
+fn tasks() -> TaskHost {
+  TaskHost {
+    adopt: |cell| (cell == 0x7000).then(|| Arc::new(Ended) as Arc<dyn HeldTask>),
+    type_index: |hash| (hash == 0x50C4_00F3_3D4A_0D55).then_some(1303),
+    type_of: |index| {
+      (index == 1303).then_some(TaskType {
+        result_is_reference: false,
+      })
+    },
+  }
+}
+
+#[test]
+fn a_task_is_asked_of_the_host_and_its_type_named_by_the_host_s_index() {
+  // Set by whichever test runs first: this is the one that asks for tasks.
+  let _ = vi_natives::set_tasks(tasks());
+  let held = vi_natives::adopt(0x7000).expect("the stand-in holds it");
+  let mut cells = [0; 1];
+  assert!(held.result(&mut cells));
+  assert_eq!((held.status(), cells), (Some(5), [0x1234]));
+  assert!(vi_natives::adopt(0x7001).is_none());
+
+  assert_eq!(vi_natives::type_index(TaskOf::Ped), Some(1303));
+  // The VM's own task is named the same in every script, and a type the host cannot name is not named.
+  assert_eq!(vi_natives::type_index(TaskOf::Nothing), Some(PLAIN_TASK));
+  assert_eq!(vi_natives::type_index(TaskOf::Vehicle), None);
+  assert_eq!(vi_natives::type_of(1303).map(|ty| ty.result_is_reference), Some(false));
+  assert_eq!(vi_natives::type_of(12), None);
+}
+
+#[test]
+fn every_command_that_returns_a_task_says_what_of_and_takes_a_token_and_last_an_index() {
+  let returns_task = |native: &&vi_natives::NativeInfo| {
+    matches!(
+      native.ret,
+      Some(Value::Opaque {
+        name: "managedTask",
+        ..
+      })
+    )
+  };
+  let asynchronous: Vec<_> = NATIVES.iter().filter(returns_task).collect();
+  assert_eq!(asynchronous.len(), 50);
+  assert_eq!(NATIVES.iter().filter(|native| native.task.is_some()).count(), 50);
+  let index = Param::Value(Value::Int { bits: 32, signed: true });
+  for native in asynchronous {
+    let of = native
+      .task
+      .unwrap_or_else(|| panic!("{} says what its task is of", native.name));
+    let tokens = native
+      .params
+      .iter()
+      .filter(|parameter| parameter.param == Param::Value(Value::CancellationToken));
+    assert_eq!(tokens.count(), 1, "{}", native.name);
+    assert_eq!(
+      native.params.last().map(|last| last.param),
+      Some(index),
+      "{}",
+      native.name
+    );
+    // Every kind but the VM's own task has a type, which a script names by an index.
+    let typed = vi_natives::TASK_TYPES.iter().any(|(kind, _)| *kind == of);
+    assert_eq!(typed, of != TaskOf::Nothing, "{}", native.name);
+  }
+  assert_eq!(vi_natives::TASK_TYPES.len(), 14);
+  assert_eq!(
+    TaskOf::Appearance.result(),
+    TaskResult::Value {
+      value: Value::Opaque {
+        name: "characterAppearanceHandle",
+        cells: 2
+      },
+      bytes: 12
+    }
+  );
+  assert_eq!(TaskOf::VehicleRatings.result(), TaskResult::Boxed);
 }

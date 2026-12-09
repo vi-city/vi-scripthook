@@ -59,6 +59,26 @@ fn functions(wrappers: &[Wrapper]) -> Vec<(String, String)> {
   functions
 }
 
+/// The type of each kind of task the commands have, in the order of the kinds.
+fn task_types(wrappers: &[Wrapper]) -> String {
+  let mut types: Vec<(usize, &str, u64)> = wrappers
+    .iter()
+    .filter_map(|wrapper| wrapper.task)
+    .filter_map(|task| Some((task.kind, task.variant(), task.type_hash?)))
+    .collect();
+  types.sort_unstable();
+  types.dedup();
+  let rows: Vec<String> = types
+    .iter()
+    .map(|(_, variant, hash)| format!("  (K::{variant}, 0x{hash:016X}),\n"))
+    .collect();
+  format!(
+    "/// The type a task of each kind is, by the 64-bit hash of its name: what a program's table of types has it \
+     by.\npub static TASK_TYPES: &[(K, u64)] = &[\n{}];\n",
+    rows.concat()
+  )
+}
+
 /// A file of functions per first letter, `types.rs`, and `mod.rs` with the modules and the table of what was wrapped.
 pub fn emit(wrappers: &[Wrapper], layouts: &Layouts, families: &Families) -> Vec<GeneratedFile> {
   let mut files = Vec::new();
@@ -81,7 +101,7 @@ pub fn emit(wrappers: &[Wrapper], layouts: &Layouts, families: &Families) -> Vec
     "//! `unsafe`: every wrapper runs a handler of the game.\n\n{HEADER}#![allow(unsafe_code)]\n\
      #![allow(clippy::too_many_arguments, reason = \"a wrapper takes what the command takes\")]\n\n\
      #[allow(unused_imports, reason = \"which of them the table uses depends on the prototypes\")]\n\
-     use crate::{{\n  Parameter as X,\n  signature::{{Access as A, Param as P, Value as V}},\n}};\n\n"
+     use crate::{{\n  Parameter as X,\n  signature::{{Access as A, Param as P, TaskOf as K, Value as V}},\n}};\n\n"
   );
   for module in &modules {
     index.push_str(&format!("mod {module};\n"));
@@ -104,7 +124,8 @@ pub fn emit(wrappers: &[Wrapper], layouts: &Layouts, families: &Families) -> Vec
       .into_iter()
       .map(|(ty, extended)| format!("  (\"{ty}\", \"{extended}\"),\n")),
   );
-  index.push_str("];\n");
+  index.push_str("];\n\n");
+  index.push_str(&task_types(wrappers));
   files.push(GeneratedFile {
     name: "mod.rs".to_owned(),
     source: index,

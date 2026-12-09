@@ -5,17 +5,50 @@
 use std::{collections::HashMap, fmt, mem, sync::OnceLock};
 
 use vi_core::call::{self, Handler};
-use vi_natives::signature::Value;
+use vi_natives::{
+  NativeInfo, Source,
+  signature::{Param, Value},
+};
 
-use crate::tasks;
+use crate::{sources, tasks};
 
 /// The prototypes' name for what an async command returns.
 const TASK: &str = "managedTask";
 
 struct Handled {
   address: usize,
-  /// The command's name, where what it returns is a managed task.
-  task_of: Option<&'static str>,
+  /// Where what the command returns is a managed task.
+  task: Option<Async>,
+}
+
+#[derive(Clone, Copy)]
+struct Async {
+  command: &'static str,
+  /// Which of the cells the command takes is its cancellation token.
+  token: Option<usize>,
+}
+
+impl Async {
+  fn of(native: &NativeInfo) -> Option<Self> {
+    matches!(native.ret, Some(Value::Opaque { name: TASK, .. })).then(|| {
+      let mut cell = 0;
+      let mut token = None;
+      for parameter in native.params {
+        let cells = match parameter.param {
+          Param::Value(value) => value.cells(),
+          _ => 1,
+        };
+        if parameter.param == Param::Value(Value::CancellationToken) {
+          token = Some(cell);
+        }
+        cell += cells;
+      }
+      Self {
+        command: native.name,
+        token,
+      }
+    })
+  }
 }
 
 static HANDLERS: OnceLock<HashMap<u64, Handled>> = OnceLock::new();
@@ -61,16 +94,15 @@ pub unsafe fn register(handlers: HashMap<u64, usize>) -> Result<(), RegisterErro
       example: example.name,
     });
   }
-  let tasks: HashMap<u64, &'static str> = vi_natives::NATIVES
+  let tasks: HashMap<u64, Async> = vi_natives::NATIVES
     .iter()
-    .filter(|native| matches!(native.ret, Some(Value::Opaque { name: TASK, .. })))
-    .map(|native| (native.hash, native.name))
+    .filter_map(|native| Some((native.hash, Async::of(native)?)))
     .collect();
   let handled = handlers
     .into_iter()
     .map(|(hash, address)| {
-      let task_of = tasks.get(&hash).copied();
-      (hash, Handled { address, task_of })
+      let task = tasks.get(&hash).copied();
+      (hash, Handled { address, task })
     })
     .collect();
   HANDLERS.set(handled).map_err(|_| RegisterError::AlreadyRegistered)?;
@@ -82,12 +114,22 @@ unsafe fn invoke(hash: u64, args: &mut [u64], ret: &mut [u64]) {
     .get()
     .and_then(|handlers| handlers.get(&hash))
     .expect("`register` found a handler for every wrapped command before it set this invoker");
+  let token = handler.task.and_then(|task| task.token);
+  let source = token.and_then(|token| match *args.get(token)? {
+    // An async command given no token is given the scripthook's own, so that its task can be cancelled.
+    0 => {
+      let source = sources::make()?;
+      args[token] = source.token();
+      Some(source)
+    }
+    given => sources::of(given),
+  });
   // SAFETY: `register`'s caller vouched that this is the handler of the command, and the wrapper's caller for the
   // rest.
   unsafe { call::call(mem::transmute::<usize, Handler>(handler.address), args, ret) }
-  if let (Some(command), Some(&task)) = (handler.task_of, ret.first())
-    && task != 0
+  if let (Some(task), Some(&made)) = (handler.task, ret.first())
+    && made != 0
   {
-    tasks::made(command, task as usize);
+    tasks::made(task.command, made as usize, source);
   }
 }

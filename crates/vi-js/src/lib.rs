@@ -13,8 +13,11 @@ mod marshal;
 mod meter;
 mod modules;
 mod realm;
+mod rejections;
 mod scripts;
+mod tasks;
 mod timers;
+mod token;
 pub mod turned_off;
 pub mod ui;
 
@@ -283,6 +286,9 @@ const SNIPPETS: &str = "<run on request>";
 pub(crate) fn drain(ctx: &Ctx<'_>) {
   if let Err(error) = ctx.drain_jobs() {
     error!(target: "script", "{error}");
+  }
+  if let Err(error) = rejections::report(ctx) {
+    error!(target: "script", %error, "the rejections nothing took could not be reported");
   }
 }
 

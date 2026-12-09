@@ -567,7 +567,12 @@ fn every_command_is_on_natives_under_its_name_and_its_aliases() {
   let id = engine
     .eval("Object.keys(natives).length", None, Instant::now())
     .expect("the code compiles");
-  let names: usize = vi_natives::NATIVES.iter().map(|native| 1 + native.aliases.len()).sum();
+  // An async command is there twice under each name: as what gives a promise, and as what gives the task.
+  let forms = |native: &vi_natives::NativeInfo| if native.task.is_some() { 2 } else { 1 };
+  let names = vi_natives::NATIVES
+    .iter()
+    .map(|native| forms(native) * (1 + native.aliases.len()));
+  let names: usize = names.sum();
   assert_eq!(engine.eval_result(id), Some(Ok(names.to_string())));
 
   // An alias is the command's own function under another name.

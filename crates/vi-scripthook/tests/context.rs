@@ -1,8 +1,8 @@
 use vi_core::program::Library;
-use vi_scripthook::context::{NoScript, Program, Script, TASK_OF_LONG, TASK_OF_PED, Thread};
+use vi_scripthook::context::{NoScript, Program, Script, Thread};
 
 mod support;
-use support::{Built, library_and_script, with_globals};
+use support::{Built, TASK_OF_LONG, TASK_OF_PED, library_and_script, with_globals};
 
 #[test]
 fn a_type_is_named_by_where_it_is_among_the_types_of_the_program_and_those_it_takes_from() {
@@ -20,6 +20,30 @@ fn a_type_is_named_by_where_it_is_among_the_types_of_the_program_and_those_it_ta
   assert_eq!(script.type_index(TASK_OF_LONG), Some(5));
   assert_eq!(script.type_index(0x4444), Some(1));
   assert_eq!(script.type_index(0x5555), None);
+}
+
+#[test]
+fn a_type_is_found_by_its_index_and_told_to_be_a_task_s_or_not() {
+  /// Where the VM's own `Task` is described, for this test.
+  const TASK: usize = 0x7000_0000;
+  let (mut library, script) = library_and_script();
+  // A task of a ped: two cells of every task are references, and its result is not. 5 in the low bits, and a bit
+  // a cell from the twelfth on.
+  library.describe(2, 0x3025, TASK);
+  // A task whose result is a reference too.
+  library.describe(3, 0x7025, TASK);
+  // A type that extends another.
+  library.describe(0, 0x3025, 0x1234_0000);
+  let script = Program::at(script.at());
+
+  // The script names the library's five types after its own two.
+  assert_eq!(script.task_type(4, TASK), Some(false));
+  assert_eq!(script.task_type(5, TASK), Some(true));
+  assert_eq!(script.task_type(2, TASK), None);
+  assert_eq!(script.task_type(0, TASK), None);
+  assert_eq!((script.type_at(6).is_some(), script.type_at(7)), (true, None));
+  assert_eq!(script.task_type(7, TASK), None);
+  assert_eq!(Program::at(0x10).type_at(0), None);
 }
 
 #[test]

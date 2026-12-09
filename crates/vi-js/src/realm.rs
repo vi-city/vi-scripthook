@@ -13,6 +13,7 @@ use crate::{
   heap::{Counting, Held},
   keys,
   modules::Modules,
+  rejections,
   scripts::Registry,
   timers, ui,
 };
@@ -47,7 +48,13 @@ impl Realm {
       watched.lock().is_some_and(|deadline| Instant::now() >= deadline)
     })));
     let script = name.to_owned();
-    runtime.set_host_promise_rejection_tracker(Some(Box::new(move |ctx, _promise, reason, is_handled| {
+    runtime.set_host_promise_rejection_tracker(Some(Box::new(move |ctx, promise, reason, is_handled| {
+      if rejections::told(&ctx, promise, reason.clone(), is_handled).is_ok() {
+        return;
+      }
+      // It could not be kept for later, as when the script is out of time or memory. What that threw is not the
+      // engine's to find when this returns, and the rejection is not lost.
+      ctx.catch();
       if !is_handled {
         error!(target: "script", script = %script, "{}", crate::describe(&ctx, reason));
       }
@@ -60,6 +67,7 @@ impl Realm {
     let documents = context
       .with(|ctx| {
         console::install(&ctx, name)?;
+        rejections::install(&ctx, name)?;
         timers::install(&ctx)?;
         abort::install(&ctx)?;
         keys::install(&ctx)?;

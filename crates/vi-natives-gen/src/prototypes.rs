@@ -66,14 +66,14 @@ impl fmt::Display for InputError {
 
 impl std::error::Error for InputError {}
 
-fn entry(entry: &str, problem: &'static str) -> InputError {
+pub(crate) fn entry(entry: &str, problem: &'static str) -> InputError {
   InputError::Entry {
     entry: entry.to_owned(),
     problem,
   }
 }
 
-fn hash(text: &str) -> Option<u64> {
+pub(crate) fn hash(text: &str) -> Option<u64> {
   u64::from_str_radix(text.strip_prefix("0x")?, 16).ok()
 }
 

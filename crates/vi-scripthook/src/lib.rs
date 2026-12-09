@@ -9,9 +9,12 @@ pub mod host;
 mod image;
 mod link;
 mod logging;
+pub mod managed;
 mod mcp;
 pub mod own;
 pub mod pool;
+pub mod sources;
+pub mod task_types;
 pub mod tasks;
 mod tick;
 mod ui;
@@ -136,6 +139,7 @@ fn tick_source(game: &GameImage, natives: &HashMap<u64, u32>) -> Option<tick::So
       counter,
       size_of_image: build.size_of_image,
       programs: build.programs,
+      managed: build.managed,
     }),
     (dispatch, counter) => {
       let dispatch = dispatch.err().map(|error| error.to_string());

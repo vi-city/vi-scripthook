@@ -1526,12 +1526,12 @@ pub unsafe fn update_queued_world_event_content(mode: u8) {
 #[inline]
 pub unsafe fn update_queued_world_event_content_async(
   selection_mode: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(selection_mode),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -1562,7 +1562,7 @@ pub unsafe fn update_queued_world_event_content_for_record(record: crate::types:
 pub unsafe fn update_queued_world_event_content_for_target_async(
   target: impl Into<crate::types::Entity>,
   selection_mode: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let __p0: crate::types::Entity = target.into();
@@ -1570,7 +1570,7 @@ pub unsafe fn update_queued_world_event_content_for_target_async(
     __p0.0[0],
     __p0.0[1],
     u64::from(selection_mode),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];

@@ -15,6 +15,12 @@
 //! indices its types have here at +0x10 and +0x14. The first row is the program itself (0xC275F0, which finds a
 //! type by its hash, and 0x5D53770, which finds one by its index).
 //!
+//! A type's descriptor has at +0x08 what the collector needs of an object of the type: a word whose low three bits
+//! are 5, with a bit from the twelfth on for each cell of the object past its header that is a reference. At +0x20
+//! is the type it extends, in memory the address of that type's descriptor (seen in the game, 2026-12-09: the
+//! `Task<Ped>` of the core library has the VM's own `Task` there, and 0x3025 at +0x08). A task's result is the
+//! third of those cells, after the two of every task.
+//!
 //! A thread of the game's pool keeps at +0x378 what asks for assets in its name, which holds the thread's number at
 //! +0x1C (0x19F9370 makes one and writes it there). A command that loads something calls through it unchecked
 //! (0xA54D90): `REQUEST_PTFX_ASSET_ASYNC` for an asset not yet loaded stopped the game from a tick inside a thread
@@ -23,11 +29,6 @@
 
 use vi_core::program::Library;
 use vi_process::memory;
-
-/// `System.Threading.Tasks.Task`1<long>`: the type of the finished task every async command shares.
-pub const TASK_OF_LONG: u64 = 0x5FA2_66B6_8FCB_8861;
-/// `System.Threading.Tasks.Task`1<RSGS.Core.Ped>`: what the commands that make a ped return.
-pub const TASK_OF_PED: u64 = 0x50C4_00F3_3D4A_0D55;
 
 const CONTEXT_THREAD: usize = 0x8;
 
@@ -43,11 +44,17 @@ const TYPE_COUNT: usize = 0x2C;
 const TYPES: usize = 0x30;
 const TYPE: usize = 136;
 const TYPE_HASH: usize = 0x10;
+const TYPE_COLLECTED: usize = 0x08;
+const TYPE_EXTENDS: usize = 0x20;
+const COLLECTED_BY_CELL: u64 = 5;
+const FIRST_CELL_BIT: u32 = 12;
+const RESULT_CELL: u32 = 2;
 const IMPORT_COUNT: usize = 0x144;
 const IMPORTS: usize = 0x148;
 const IMPORT: usize = 24;
 const IMPORT_GLOBALS: usize = 0xC;
 const IMPORT_FIRST: usize = 0x10;
+const IMPORT_END: usize = 0x14;
 const POOL: usize = 0xF0;
 const FLAGS: usize = 0x110;
 const GLOBALS_HAVE_BITMAP: u32 = 2;
@@ -177,6 +184,31 @@ impl Program {
       .imports()
       .into_iter()
       .find_map(|(program, first)| Some(first + program.own_type(hash)?))
+  }
+
+  /// Where the type a script of this program names by `index` is described. `None` for an index that names none.
+  pub fn type_at(self, index: u32) -> Option<usize> {
+    let word = |at: usize| read(at).map(u32::from_le_bytes);
+    self.rows().into_iter().find_map(|(program, row)| {
+      let (first, end) = (word(row + IMPORT_FIRST)?, word(row + IMPORT_END)?);
+      let place = index.checked_sub(first).filter(|_| index < end)?;
+      if place >= program.type_count()? {
+        return None;
+      }
+      Some(address(program.0 + TYPES)? + place as usize * TYPE)
+    })
+  }
+
+  /// Whether the result of a task of the type named by `index` is a reference, which the collector follows.
+  /// `None` where the index names no type, or one that does not extend the type described at `task`: the VM's own
+  /// `Task`.
+  pub fn task_type(self, index: u32, task: usize) -> Option<bool> {
+    let described = self.type_at(index)?;
+    if address(described + TYPE_EXTENDS)? != task {
+      return None;
+    }
+    let collected = read(described + TYPE_COLLECTED).map(u64::from_le_bytes)?;
+    (collected & 7 == COLLECTED_BY_CELL).then_some(collected >> (FIRST_CELL_BIT + RESULT_CELL) & 1 == 1)
   }
 }
 

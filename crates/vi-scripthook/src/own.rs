@@ -23,8 +23,9 @@ use tracing::{info, warn};
 use vi_natives::{commands, types::ManagedObject};
 
 use crate::{
-  context::{Program, Script, TASK_OF_LONG, TASK_OF_PED, Thread},
+  context::{Program, Script, Thread},
   host::{Host, NotLoaded},
+  task_types,
 };
 
 /// The key of the one entry of the scripthook's program.
@@ -93,11 +94,13 @@ impl Own {
         "the scripthook's own script thread is gone: the scripts wait for another"
       );
       self.held = None;
+      task_types::called_in(None);
     }
     match self.start(around) {
       Ok(held) => {
         self.held = Some(held);
         self.told.clear();
+        task_types::called_in(held.thread.program());
         tell_started(held);
       }
       Err(why) => {
@@ -128,12 +131,17 @@ impl Own {
 
 fn tell_started(held: Held) {
   let program = held.thread.program();
+  // How many of the types of the commands' tasks the thread's program can name: an async command needs its own.
+  let named = vi_natives::TASK_TYPES
+    .iter()
+    .filter(|(_, hash)| program.is_some_and(|program| program.type_index(*hash).is_some()))
+    .count();
   info!(
     thread = held.number,
     program = format_args!("{:08X}", program.and_then(Program::number).unwrap_or_default()),
     loads = held.thread.loads(),
-    task_of_long = ?program.and_then(|program| program.type_index(TASK_OF_LONG)),
-    task_of_ped = ?program.and_then(|program| program.type_index(TASK_OF_PED)),
+    task_types = named,
+    of = vi_natives::TASK_TYPES.len(),
     "the scripthook's own script thread started: it calls the scripts once a frame"
   );
 }

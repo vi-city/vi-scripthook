@@ -45,7 +45,7 @@ while (true) {
 | `natives`  | The game's commands, each a function: `natives.getEntityCoords(ped, true)`.                 |
 | `keys`     | The keyboard and the mouse's buttons: `keys.isDown(name)` (held as the tick begins), `keys.pressed(name)` and `keys.released(name)` (went down, came up since the tick before: a press counts once, however short), `keys.typed()` (the characters typed since the tick before). A key is named as on it: `F6`, `A`, `7`, `Space`, `Enter`, `Shift`, `Ctrl`, `Alt` (`LShift`, `RCtrl`…), the arrows (`Up`…), `Escape`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `CapsLock`, `Num0` to `Num9`, `NumAdd`, `Minus`, `Comma`…; a mouse button `Mouse1` (left), `Mouse2` (right), `Mouse3` (the wheel), `Mouse4`, `Mouse5`. All of it only while the game's window is in front. A name that is neither throws. |
 | `mouse`    | `mouse.wheel()` (notches since the tick before, away from the person above zero), `mouse.moved()` (`{ x, y }`, how far the mouse moved since the tick before, in its own counts), `mouse.position()` (`{ x, y }` in the game's window in pixels, or `null`). |
-| `ui`       | Documents shown in the game's picture, written in RML and RCSS (RmlUi's HTML and CSS): `ui.load(file)` loads one and gives its number (a file of the script's own folder, or a full path), `ui.setContent(document, id, rml)` and `ui.setClass(document, id, name, on)` change an element by its id, `ui.setStyle(document, id, property, value)` sets one property of its own style (`left`, `120px`), `ui.show(document, visible)`, `ui.close(document)`. What is asked is done before the next frame is drawn and not waited for: what fails then is said in the log, not thrown. A script's documents are closed with it; those of code run on request are closed when its run is stopped, and keep the run from being over until then. |
+| `ui`       | Documents shown in the game's picture, written in RML and RCSS (RmlUi's HTML and CSS): `ui.load(file)` loads one and gives its number (a file of the script's own folder, or a full path), `ui.setContent(document, id, rml)` and `ui.setClass(document, id, name, on)` change an element by its id, `ui.setStyle(document, id, property, value)` sets one property of its own style (`left`, `120px`), `ui.show(document, visible)`, `ui.close(document)`. `ui.loadFont(file)` brings a font (`.ttf`, `.otf`) the documents then name by its family in `font-family`, beside Segoe UI, which is always there; it is asked for before the documents that use it, and stays for as long as the game runs. What is asked is done before the next frame is drawn and not waited for: what fails then is said in the log, not thrown. A script's documents are closed with it; those of code run on request are closed when its run is stopped, and keep the run from being over until then. |
 
 `await wait(0)` yields until the next frame, which makes `while (true) { …; await wait(0); }` a loop that runs once
 a frame; `setTick(() => { … })` is the same loop with a way to stop it.
@@ -59,6 +59,11 @@ const each = setTick(() => {
 A timer's function runs in the tick, like everything else: no timer is finer than a frame. A function passed to
 `setTimeout` or `setInterval` that throws is logged, and the other timers go on. One passed to `setTick` that throws
 is logged and not called again, as a script that throws is ended.
+
+A promise that is rejected with nothing to take the rejection is logged as an error of the script, once the
+tick has run all it had to run: one that is awaited or given a `catch` by then is no error, even where it was
+rejected before it was returned, as an async function that throws at once is. One taken only in a later tick
+has been logged by then.
 
 A signal stops nothing by itself: it is for a script's own code to hand around and ask. The listeners are called
 inside `abort`, in the order they were added, each once; one that throws is logged, and the others are still called.
@@ -174,6 +179,7 @@ start and say which.
 | `volumeComponent30Data`                  | an output object `{ position, key, status }` with a `Vector3`, a number, and a boolean |
 | `pedInteractionTask`                    | an output object `{ entity, guid, stateValue }` with an optional Entity, an optional GUID and a signed number |
 | `vmString`                                  | string                                                               |
+| `managedCancellationToken`                  | an `AbortSignal`, or `null` for none                                 |
 | Opaque types of two cells or more, including `ped`, `vehicle` and `entity` | a string of 16 hex digits a cell, 32 for an entity; `null` passes one that is all zero, and all zero comes back as `null` |
 | `blip`, `camera`, `inventoryId`, and every other type of one cell | a string of 16 hex digits                      |
 
@@ -221,7 +227,61 @@ For `in` and `inout`, `undefined` and `null` stand for a value that is all zero.
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a
-string that is optional, a managed object a script has no way to make (a cancellation token), a raw pointer.
+string that is optional, a managed object a script has no way to make, a raw pointer.
+
+### Async commands
+
+Fifty commands do their work over several frames and return a task: `CLONE_PED_ASYNC`, `CREATE_VEHICLE_ASYNC`,
+`REQUEST_MODEL_ASYNC`, `WAIT_FOR_CLOCK_DELAY_ASYNC`. Each takes a cancellation token and, last, the index of the
+type of the task to make. A script has each of them in two forms.
+
+**The command's own name gives a promise.** The script passes what the command takes but those two:
+
+```js
+const clone = await natives.clonePedAsync(natives.getLocalPlayerPed(), false, true, 0n, true);
+await natives.waitForClockDelayAsync(1, 20000);
+```
+
+The type of the task is the one the game's own scripts pass the command, worked out for the script. The promise
+gives the task's result as a script has a value of its kind: a `Ped`, a boolean, a number, a bigint. Three commands
+(`getVehicleRatingsAsync`, `selectWorldEventAsync`, `getInitialRespawnDataAsync`) give a struct nobody has laid
+out yet: its cells as an array of bigints, or `null` where the game gave none.
+
+An `AbortSignal` may be passed last, and cancels the task when it aborts:
+
+```js
+const controller = new AbortController();
+const waited = natives.waitForClockDelayAsync(1, 20000, controller.signal);
+controller.abort("no longer needed"); // the game ends the task as cancelled, and `waited` is rejected
+```
+
+- Aborting the signal cancels the task of every command it was passed to and that has not ended, and each promise
+  is rejected with the signal's reason. `AbortSignal.timeout(ms)` and `AbortSignal.any([…])` are signals like any
+  other.
+- A signal that has aborted already rejects the promise with its reason, and the command is not called.
+- A task the game ends as cancelled with no signal aborted rejects with an `AbortError`; one it ends as faulted,
+  with an `Error`.
+- The promise looks at its task once a tick: the script waits as it does in `wait`.
+
+**The name and `_raw` gives the task.** The script passes all the command takes, the signal (or `null`) in the
+token's place and the index of the task's type last, as a script of the game does:
+
+```js
+const task = natives.clonePedAsync_raw(ped, false, true, 0n, true, null, taskTypeIndex);
+// in a later tick
+if (task.status === 5) console.log(task.cells(2));
+```
+
+- `task.status` is .NET's `TaskStatus`: below 5 while the task has not ended, 5 once it has, 6 cancelled, 7
+  faulted; `null` once the task cannot be read.
+- `task.cells(count)` gives the first cells of the result as bigints, zero past what the task's type has room for.
+- The index is checked before the command is called, and a `TypeError` thrown for one that names no type of task,
+  or a task whose result is of another kind than the command gives (a reference where it writes a value, or the
+  other way round). The game itself checks nothing: given an index that names no type it stops, and given a type
+  that is no task's it writes past the object it made.
+- An index is the calling script's own number for a type, and the script here is the scripthook's: `-0x80000000 +
+  46` is the plain `Task`, which has no result. Unless a task of another type is wanted, the command's own name is
+  the one to call.
 
 ### When a call is wrong
 
@@ -259,11 +319,14 @@ functions of `natives`.
 | `declare` | How a command looks to a script, in TypeScript's notation: its name and its signature.               |
 | `console` | `console`, on `tracing` with the target `script`.                                                    |
 | `keys`    | `keys` and `mouse`, answered from the frame the host gives before each tick (`set_frame`), with the names of the keys the host knows (`set_namer`): the scripthook reads Windows, the engine none. |
-| `ui`      | `ui`: the scripts' documents, each known by a number given here, and what is asked of them handed to the host (`set_host`), which draws them. A script's documents are closed when its engine is dropped. |
+| `ui`      | `ui`: the scripts' documents, each known by a number given here, and what is asked of them handed to the host (`set_host`), which draws them, with the fonts a script brings. A script's documents are closed when its engine is dropped. |
 | `timers`  | `wait`, the timeouts, the intervals and `setTick`, written in JavaScript: the timers are kept on the scripts' side, and told the time each tick. |
+| `rejections` | The promises rejected with nothing to take it, kept on the scripts' side until the jobs have run, and what is left of them logged. |
 | `abort`   | `AbortController` and `AbortSignal`, written in JavaScript: the engine has no `EventTarget`, so a signal has the one event `abort`. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
 | `marshal` | Script values to VM cells and back, by kind.                                                         |
+| `token`   | An `AbortSignal` as an async command's cancellation token: the source made in the game for the call, which the signal's abort cancels. |
+| `tasks`   | The two forms of an async command: the promise of its task's result, with the task's type worked out, and `_raw`, which gives the task. |
 | `meter`   | What the scripts cost: each one's time in every tick and the commands it calls, measured while asked for. |
 
 **One call, in order.** `bridge::call` looks at the command's signature, which `vi-natives` carries as data
@@ -341,8 +404,17 @@ and stopped by its number.
 `tests/abort.rs` checks `AbortController` and `AbortSignal`: the listeners and their order, the reasons, the signals
 that follow others, and the timeout.
 
+`tests/tasks.rs` checks the async commands against a stand-in that holds the tasks, names their types and makes
+the sources of tokens: what a promise gives for each kind of result and when it is rejected, what the raw form
+gives and which indices it refuses, and what a signal cancels.
+
+`tests/rejections.rs` checks which rejected promises are logged: the ones nothing takes, once each, and not the
+ones taken in the same turn.
+
 ```text
 cargo test -p vi-js --test abort <filter>
+cargo test -p vi-js --test rejections <filter>
+cargo test -p vi-js --test tasks <filter>
 cargo test -p vi-js --test scripts <filter>
 cargo test -p vi-js --test modules <filter>
 cargo test -p vi-js --test declare <filter>

@@ -9,8 +9,8 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
 - What the commands are is vi-decompiler's to say, a repository checked out beside this one
   (`../vi-decompiler`): `native-prototypes.json`, what every command takes and returns, `native-names.tsv`, how
   sure each name is, `native-aliases.tsv`, the other names a command is known by (the one a GTA V native has, or
-  one an earlier version of the scripthook gave it), and `native-subtypes.tsv`, which types are another type with
-  more known of it (a ped is an entity).
+  one an earlier version of the scripthook gave it), `native-subtypes.tsv`, which types are another type with
+  more known of it (a ped is an entity), and `native-tasks.tsv`, what the task of each async command is of.
 - A fact about the game that the code relies on is noted beside that code, in a line or two (rules 14 and 17).
 - The wrappers of `crates/vi-natives` are generated from those prototypes and checked in
   (`crates/vi-natives/src/generated/`). Never edit them: change the prototypes or the generator, and run
@@ -43,21 +43,25 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
 - `crates/vi-natives-gen` (`vi-natives-gen`): turns vi-decompiler's native prototypes into Rust source — reads the
   prototypes and the tables of names and aliases (`prototypes`), knows how many cells and bytes each type of
   theirs takes (`layout`, a table copied from vi-decompiler into `types.tsv`), decides how each value is passed
-  (`kind`), which types are passed for which (`family`), names things (`names`) and writes one `unsafe fn` per command (`emit`), named `_0x…` where only the
+  (`kind`), which types are passed for which (`family`), what each async command's task is of (`tasks`), names things (`names`) and writes one `unsafe fn` per command (`emit`), named `_0x…` where only the
   hash is known. A type its table does not have stops the generation: the table is then brought up to date. So
   does an alias that is another command's name or alias. No game, no operating system.
 - `crates/vi-natives` (`vi-natives`): the generated wrappers, all in `commands::`, each alias of a command as a
   deprecated function that calls it, with what they need at run time:
-  the VM string (`text`), the invoker a host sets (`invoker`), and a type for every type of the prototypes that is
+  the VM string (`text`), the invoker a host sets (`invoker`), the token an async command takes and the source
+  it is of, which a host makes (`cancellation`), the task such a command returns as a host holds it and the index
+  that names the task's type (`tasks`), and a type for every type of the prototypes that is
   only carried from one command to another (`types::Ped`, `types::InventoryId`, made by the macro of `handles`); a
   type that extends another turns into it (`Subtype`), and a parameter of the wider type takes either. The
   wrappers are the files of `generated/`, one per first letter of the names, written by `cargo xtask natives`, whose
-  `mod.rs` also lists every command's signature as data (`signature`).
+  `mod.rs` also lists every command's signature as data (`signature`), with what an async command's task is of
+  and how its result is read.
 - `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` and the
-  timers (`timers`), `AbortController` and `AbortSignal` (`abort`), `keys` and `mouse`, a frame of what the host tells for each tick (`keys`), and `natives`, every
+  timers (`timers`), `AbortController` and `AbortSignal` (`abort`), the report of a promise rejected with nothing to take it (`rejections`), `keys` and `mouse`, a frame of what the host tells for each tick (`keys`), and `natives`, every
   wrapped command
   as a function (`bridge`), which passes script values as cells by the signatures `vi-natives` carries as data
-  (`marshal`). Each script runs in an engine of its own (`realm`): a
+  (`marshal`); an async command takes an `AbortSignal` for its token (`token`) and is there in two forms, one that
+  gives a promise of its task's result and one that gives the task (`tasks`). Each script runs in an engine of its own (`realm`): a
   `.js` file of the scripts folder, or a folder with a `main.js` that imports the files of its folder (`modules`);
   `scripts` loads them, in the order their imports of each other (`script:<name>`) ask for, and calls between scripts
   copy what crosses (`exchange`); the scripts come from one folder or several, the first to have a name keeping it
@@ -86,8 +90,11 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   and are reloaded on a key (`tick`), each tick told of the keyboard and the mouse (`controls`). The thread is
   started from a call made inside a thread of the game's pool, found by a MinHook hook on the function the VM's
   calls of its own methods go through (`pool`). It reads the game's script threads and which types their programs
-  can name (`context`), watches the managed tasks
-  the scripts' async commands return and writes what the game does with each to the log (`tasks`),
+  can name (`context`), holds objects of the game's VM so that its collector leaves them, and makes the sources of
+  cancellation tokens (`managed`), gives the wrappers those sources and finds the one a command was given the
+  token of (`sources`), holds the managed tasks the scripts' async commands return, each with the source of its
+  token, for the scripts to ask after (`tasks`), names the types of those tasks for its own script and checks an
+  index a script gives for one (`task_types`),
   draws the
   scripts' documents into the frames the game presents (`ui`, with `vi-rml`), and logs
   through `tracing` to `vi_scripthook.log` beside itself and to memory (`logging`). Its settings (the folders of scripts, the reload key, a script's budget, the log, the MCP
@@ -161,11 +168,12 @@ Hard requirements:
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
    of the game's handlers), `host.rs` (calls of the game's functions that place a script program, and the write of
-   its slot in the game's store), `own.rs` (a call of the game's function that finds a script thread) and
+   its slot in the game's store), `managed.rs` (calls of the game's functions that make an object of its VM and
+   take and give back a handle of one), `own.rs` (a call of the game's function that finds a script thread) and
    `tick.rs` (MinHook's hook, the detour and the function the game calls). Among the tests:
    `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs` and the `crates/vi-js/tests/` files
-   `scripts.rs`, `costs.rs`, `volume_component.rs` and `ped_interaction.rs`, and the `crates/vi-rml/tests/` files
-   `overlay.rs` and `in_frame.rs`, and the `crates/vi-scripthook/tests/` files `own.rs` and `host.rs`, and `crates/vi-process/tests/code.rs`.
+   `scripts.rs`, `costs.rs`, `tasks.rs`, `volume_component.rs`, `vector_reference.rs` and `ped_interaction.rs`, and the `crates/vi-rml/tests/` files
+   `overlay.rs` and `in_frame.rs`, and the `crates/vi-scripthook/tests/` files `support/vm.rs` and `support/game.rs`, and `crates/vi-process/tests/code.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.

@@ -33,6 +33,8 @@ pub enum Plain {
   ScopedPlacement,
   VolumeComponent30Data,
   PedInteractionTask,
+  /// The token an async command takes, which the wrappers have a type of their own for.
+  CancellationToken,
   /// A value the wrappers only carry: `name` is the type in the prototypes.
   Opaque {
     name: &'static str,
@@ -95,6 +97,8 @@ pub enum Problem {
   /// A reference that may be zero, to a value that is passed through a temporary.
   NullableReference,
   OutputOnly,
+  /// A value a command takes and none returns.
+  TakenOnly,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -113,6 +117,7 @@ impl fmt::Display for KindError {
       Problem::Reference => write!(f, "the generator does not pass a reference to `{ty}`"),
       Problem::NullableReference => write!(f, "the generator does not pass a reference to `{ty}` that may be zero"),
       Problem::OutputOnly => write!(f, "`{ty}` can only be used as an out reference"),
+      Problem::TakenOnly => write!(f, "`{ty}` is a value a command takes, and none returns"),
     }
   }
 }
@@ -152,6 +157,7 @@ fn shape(layout: Layout) -> Shape {
     "scopedPlacement" => Shape::Plain(Plain::ScopedPlacement),
     "volumeComponent30Data" => Shape::Plain(Plain::VolumeComponent30Data),
     "pedInteractionTask" => Shape::Plain(Plain::PedInteractionTask),
+    "managedCancellationToken" => Shape::Plain(Plain::CancellationToken),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -193,7 +199,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::ScopedPlacement => Some(&[48]),
     Plain::VolumeComponent30Data => Some(&[46]),
     Plain::PedInteractionTask => Some(&[40]),
-    Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Opaque { .. } => None,
+    Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::CancellationToken | Plain::Opaque { .. } => None,
   }
 }
 
@@ -220,7 +226,9 @@ fn reference(
   };
   match pointee {
     Plain::Opaque { .. } => {}
-    Plain::Vector2 | Plain::Vector4 | Plain::Raw => return Err(fail(Problem::Reference)),
+    Plain::Vector2 | Plain::Vector4 | Plain::Raw | Plain::CancellationToken => {
+      return Err(fail(Problem::Reference));
+    }
     _ if !pointee_bytes(pointee).is_some_and(|sizes| sizes.contains(&bytes)) => return Err(fail(Problem::Size)),
     Plain::Bool if nullable => return Err(fail(Problem::NullableReference)),
     _ => {}
@@ -260,6 +268,12 @@ pub fn param(layouts: &Layouts, parameter: &Parameter) -> Result<Param, KindErro
 pub fn ret(layouts: &Layouts, ty: &str) -> Result<Ret, KindError> {
   Ok(match known(layouts, ty)?.1 {
     Shape::Void => Ret::Void,
+    Shape::Plain(Plain::CancellationToken) => {
+      return Err(KindError {
+        ty: ty.to_owned(),
+        problem: Problem::TakenOnly,
+      });
+    }
     Shape::Plain(plain) => Ret::Plain(plain),
     // An address: the wrappers do not read what it points at.
     Shape::Text | Shape::Address => Ret::Plain(Plain::Raw),

@@ -5494,7 +5494,7 @@ pub unsafe fn clone_ped_async(
   copy_option_b: bool,
   reserved: u64,
   copy_option_c: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -5504,7 +5504,7 @@ pub unsafe fn clone_ped_async(
     u64::from(copy_option_b),
     reserved,
     u64::from(copy_option_c),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5526,7 +5526,7 @@ pub unsafe fn clone_ped_async_mode_0(
   copy_option_b: bool,
   reserved: u64,
   copy_option_c: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -5536,7 +5536,7 @@ pub unsafe fn clone_ped_async_mode_0(
     u64::from(copy_option_b),
     reserved,
     u64::from(copy_option_c),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -7656,14 +7656,14 @@ pub unsafe fn create_completed_true_task_with_reserved_args(
   reserved0: u64,
   reserved1: u64,
   reserved2: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     reserved0,
     reserved1,
     reserved2,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -7681,7 +7681,7 @@ pub unsafe fn create_completed_true_task_with_reserved_args(
 #[inline]
 pub unsafe fn create_context_ped_async(
   spawn_parameters: crate::types::ContextSpawnParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -7691,7 +7691,7 @@ pub unsafe fn create_context_ped_async(
     spawn_parameters.0[3],
     spawn_parameters.0[4],
     spawn_parameters.0[5],
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -7709,7 +7709,7 @@ pub unsafe fn create_context_ped_async(
 #[inline]
 pub unsafe fn create_context_vehicle_async(
   spawn_parameters: crate::types::ContextSpawnParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -7719,7 +7719,7 @@ pub unsafe fn create_context_vehicle_async(
     spawn_parameters.0[3],
     spawn_parameters.0[4],
     spawn_parameters.0[5],
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -8739,7 +8739,7 @@ pub unsafe fn create_object_async(
   creation_option_c: bool,
   creation_option_d: bool,
   creation_mode: i32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let __p1 = position.to_cells();
@@ -8753,7 +8753,7 @@ pub unsafe fn create_object_async(
     u64::from(creation_option_c),
     u64::from(creation_option_d),
     i64::from(creation_mode) as u64,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -8777,7 +8777,7 @@ pub unsafe fn create_object_async_v2(
   reserved: u64,
   creation_option_c: bool,
   creation_mode: i32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let __p1 = position.to_cells();
@@ -8790,7 +8790,7 @@ pub unsafe fn create_object_async_v2(
     reserved,
     u64::from(creation_option_c),
     i64::from(creation_mode) as u64,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -8857,7 +8857,7 @@ pub unsafe fn create_ped_async(
   creation_option_b: bool,
   creation_option_c: bool,
   reserved: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   creation_mode: i32,
   creation_option_d: bool,
   related_entity: impl Into<crate::types::Entity>,
@@ -8874,7 +8874,7 @@ pub unsafe fn create_ped_async(
     u64::from(creation_option_b),
     u64::from(creation_option_c),
     reserved,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(creation_mode) as u64,
     u64::from(creation_option_d),
     __p10.0[0],
@@ -8904,7 +8904,7 @@ pub unsafe fn create_ped_async_v2(
   creation_flags: crate::types::ManagedArray,
   creation_option_d: bool,
   placement_bits: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let __p1 = position.to_cells();
@@ -8919,7 +8919,7 @@ pub unsafe fn create_ped_async_v2(
     creation_flags.0[0],
     u64::from(creation_option_d),
     placement_bits,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -8945,7 +8945,7 @@ pub unsafe fn create_ped_async_v3(
   creation_flags: crate::types::ManagedArray,
   creation_option_d: bool,
   placement_bits: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let __p1 = position.to_cells();
@@ -8960,7 +8960,7 @@ pub unsafe fn create_ped_async_v3(
     creation_flags.0[0],
     u64::from(creation_option_d),
     placement_bits,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -8986,7 +8986,7 @@ pub unsafe fn create_ped_async_v4(
   creation_flags: crate::types::ManagedArray,
   creation_option_d: bool,
   placement_bits: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let __p1 = position.to_cells();
@@ -9001,7 +9001,7 @@ pub unsafe fn create_ped_async_v4(
     creation_flags.0[0],
     u64::from(creation_option_d),
     placement_bits,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -9025,7 +9025,7 @@ pub unsafe fn create_ped_from_model_async(
   creation_option_a: bool,
   creation_option_b: bool,
   reserved: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   creation_mode: i32,
   creation_option_c: bool,
   related_entity: impl Into<crate::types::Entity>,
@@ -9041,7 +9041,7 @@ pub unsafe fn create_ped_from_model_async(
     u64::from(creation_option_a),
     u64::from(creation_option_b),
     reserved,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(creation_mode) as u64,
     u64::from(creation_option_c),
     __p9.0[0],
@@ -9117,7 +9117,7 @@ pub unsafe fn create_ped_inside_vehicle_async(
   creation_option_a: bool,
   creation_option_b: bool,
   creation_option_c: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -9128,7 +9128,7 @@ pub unsafe fn create_ped_inside_vehicle_async(
     u64::from(creation_option_a),
     u64::from(creation_option_b),
     u64::from(creation_option_c),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -9235,7 +9235,7 @@ pub unsafe fn create_prop_async(
   position: crate::Vector3,
   rotation: crate::Vector3,
   creation_option: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let __p1 = position.to_cells();
@@ -9247,7 +9247,7 @@ pub unsafe fn create_prop_async(
     __p2[0],
     __p2[1],
     u64::from(creation_option),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -9265,7 +9265,7 @@ pub unsafe fn create_prop_async(
 #[inline]
 pub unsafe fn create_prop_from_parameters_async(
   spawn_parameters: crate::types::PropSpawnParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -9283,7 +9283,7 @@ pub unsafe fn create_prop_from_parameters_async(
     spawn_parameters.0[11],
     spawn_parameters.0[12],
     spawn_parameters.0[13],
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -9768,7 +9768,7 @@ pub unsafe fn create_ui_context_handle() -> crate::types::ManagedUiContextHandle
 #[inline]
 pub unsafe fn create_vehicle_async(
   parameters: crate::types::VehicleCreationParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -9784,7 +9784,7 @@ pub unsafe fn create_vehicle_async(
     parameters.0[9],
     parameters.0[10],
     parameters.0[11],
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -9802,7 +9802,7 @@ pub unsafe fn create_vehicle_async(
 #[inline]
 pub unsafe fn create_vehicle_from_parameters_async(
   spawn_parameters: crate::types::VehicleSpawnParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -9812,7 +9812,7 @@ pub unsafe fn create_vehicle_from_parameters_async(
     spawn_parameters.0[3],
     spawn_parameters.0[4],
     spawn_parameters.0[5],
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -9934,7 +9934,7 @@ pub unsafe fn create_volume_copy_with_params(
 #[inline]
 pub unsafe fn create_world_item_async(
   parameters: crate::types::WorldItemCreationParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -9956,7 +9956,7 @@ pub unsafe fn create_world_item_async(
     parameters.0[15],
     parameters.0[16],
     parameters.0[17],
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];

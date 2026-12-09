@@ -27,11 +27,12 @@ cargo xtask <command>
 
   natives   Regenerate the wrappers of vi-natives (crates/vi-natives/src/generated)
             from vi-decompiler's native prototypes and its tables of names,
-            aliases and subtypes.
+            aliases, subtypes and tasks.
               --prototypes <file>  default: ../vi-decompiler/native-prototypes.json
               --names <file>       default: native-names.tsv beside the prototypes
               --aliases <file>     default: native-aliases.tsv beside the prototypes
               --subtypes <file>    default: native-subtypes.tsv beside the prototypes
+              --tasks <file>       default: native-tasks.tsv beside the prototypes
 
   selftest  Load the loader and the scripthook into this process together
             with the game image, and check what they do. Does not start the

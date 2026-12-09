@@ -1,6 +1,6 @@
 //! `ui`: documents of RML and RCSS (RmlUi's HTML and CSS) shown in the game's picture. A script loads a document
 //! from a file of its own folder and changes its elements by their ids; the host lays the documents out and draws
-//! them.
+//! them. A script also brings the fonts its documents name, as files of its folder.
 //!
 //! What a script asks goes to the host and is done there before the next frame is drawn. Nothing here waits for
 //! it, so what fails there (a file that is no document, an id no element has) is said in the log and not thrown.
@@ -32,6 +32,8 @@ pub struct Host {
   pub set_class: fn(document: u32, id: &str, class: &str, on: bool),
   /// Sets one property of the element's own style, as a style sheet writes it.
   pub set_style: fn(document: u32, id: &str, property: &str, value: &str),
+  /// Makes the font of this file known to every document, by the family the file itself names.
+  pub load_font: fn(file: &Path),
 }
 
 static HOST: OnceLock<Host> = OnceLock::new();
@@ -103,8 +105,26 @@ fn owned<'a>(ctx: &Ctx<'_>, open: &Mutex<Vec<(u32, u32)>>, document: u32) -> rqu
   }
 }
 
-/// `folder` is the script's own, where its documents are; a script that has none names a document by its full
-/// path.
+/// The file a script names: one of its own folder, or any by its full path. It throws for a file that is not there.
+fn named(ctx: &Ctx<'_>, folder: Option<&Path>, name: &str) -> rquickjs::Result<PathBuf> {
+  let file = match (folder, Path::new(name).is_absolute()) {
+    (_, true) => PathBuf::from(name),
+    (Some(folder), false) => folder.join(name),
+    (None, false) => {
+      let why = format!("ui: \"{name}\": a script that is one file names a file by its full path");
+      return Err(Exception::throw_message(ctx, &why));
+    }
+  };
+  if file.is_file() {
+    Ok(file)
+  } else {
+    let why = format!("ui: there is no file {}", file.display());
+    Err(Exception::throw_message(ctx, &why))
+  }
+}
+
+/// `folder` is the script's own, where its documents and fonts are; a script that has none names a file by its
+/// full path.
 pub fn install(ctx: &Ctx<'_>, folder: Option<PathBuf>) -> rquickjs::Result<Documents> {
   let open: Open = Arc::new(Mutex::new(Vec::new()));
   let ui = Object::new(ctx.clone())?;
@@ -119,27 +139,24 @@ pub fn install(ctx: &Ctx<'_>, folder: Option<PathBuf>) -> rquickjs::Result<Docum
   let close = Function::new(ctx.clone(), move |owner: u32| close_where(&mine, |of| of == owner))?;
   ctx.globals().prop("__viCloseDocuments", Property::from(close))?;
 
-  let mine = open.clone();
+  let (mine, own) = (open.clone(), folder.clone());
   ui.set(
     "load",
     Function::new(ctx.clone(), move |ctx: Ctx<'_>, name: String| {
       let host = host(&ctx)?;
-      let file = match (&folder, Path::new(&name).is_absolute()) {
-        (_, true) => PathBuf::from(&name),
-        (Some(folder), false) => folder.join(&name),
-        (None, false) => {
-          let why = format!("ui: \"{name}\": a script that is one file names a document by its full path");
-          return Err(Exception::throw_message(&ctx, &why));
-        }
-      };
-      if !file.is_file() {
-        let why = format!("ui: there is no file {}", file.display());
-        return Err(Exception::throw_message(&ctx, &why));
-      }
+      let file = named(&ctx, own.as_deref(), &name)?;
       let document = LAST_DOCUMENT.fetch_add(1, Ordering::Relaxed) + 1;
       mine.lock().push((document, owner(&ctx)?));
       (host.load)(document, &file);
       Ok::<u32, rquickjs::Error>(document)
+    })?,
+  )?;
+
+  ui.set(
+    "loadFont",
+    Function::new(ctx.clone(), move |ctx: Ctx<'_>, name: String| {
+      (host(&ctx)?.load_font)(&named(&ctx, folder.as_deref(), &name)?);
+      Ok::<(), rquickjs::Error>(())
     })?,
   )?;
 

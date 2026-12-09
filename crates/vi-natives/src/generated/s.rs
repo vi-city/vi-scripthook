@@ -265,12 +265,12 @@ pub unsafe fn select_weighted_volume_component_entry(volume: crate::types::Volum
 #[inline]
 pub unsafe fn select_world_event_async(
   selection_mode: u8,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(selection_mode),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -13157,7 +13157,7 @@ pub unsafe fn set_ped_loadout_async(
   ped: crate::types::Ped,
   loadout_key: u32,
   collection_key: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -13165,7 +13165,7 @@ pub unsafe fn set_ped_loadout_async(
     ped.0[1],
     u64::from(loadout_key),
     u64::from(collection_key),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -23018,13 +23018,13 @@ pub unsafe fn slerp_quaternion(fraction: f32, from: crate::Vector4, to: crate::V
 #[inline]
 pub unsafe fn spawn_persistent_character_async(
   character: crate::types::Character,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     character.0[0],
     character.0[1],
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -25294,7 +25294,7 @@ pub unsafe fn switch_player_character_async(
   switch_option_a: bool,
   switch_option_b: bool,
   switch_option_c: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -25302,7 +25302,7 @@ pub unsafe fn switch_player_character_async(
     u64::from(switch_option_a),
     u64::from(switch_option_b),
     u64::from(switch_option_c),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];

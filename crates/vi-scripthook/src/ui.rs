@@ -7,7 +7,7 @@
 //! of it or none: an element moved by two properties is not shown with one of them.
 
 use std::{
-  collections::HashMap,
+  collections::{HashMap, HashSet},
   env,
   path::{Path, PathBuf},
   sync::OnceLock,
@@ -29,6 +29,8 @@ struct Drawn {
   documents: Mutex<HashMap<u32, Document>>,
   /// What the scripts asked since the last tick ended. Only the tick adds to it and takes it, one tick at a time.
   asked: Mutex<Vec<Work>>,
+  /// The files the scripts' fonts were loaded from. Touched on vi-rml's thread alone.
+  fonts: Mutex<HashSet<PathBuf>>,
 }
 
 static DRAWN: OnceLock<Drawn> = OnceLock::new();
@@ -47,6 +49,7 @@ pub fn start() {
     frames,
     documents: Mutex::new(HashMap::new()),
     asked: Mutex::new(Vec::new()),
+    fonts: Mutex::new(HashSet::new()),
   };
   if DRAWN.set(drawn).is_err() {
     return;
@@ -58,6 +61,7 @@ pub fn start() {
     set_content,
     set_class,
     set_style,
+    load_font,
   };
   if let Err(error) = vi_js::ui::set_host(host) {
     warn!(%error, "the scripts' documents are drawn as before");
@@ -103,6 +107,23 @@ fn with(
     };
     if let Err(error) = work(ui, document) {
       warn!(document = number, %error, "ui: {doing}");
+    }
+  });
+}
+
+/// A font stays for as long as the game runs: RmlUi has no way to let one go, and a script loaded again asks for
+/// its fonts again, so a file is loaded the first time only.
+fn load_font(file: &Path) {
+  let file = file.to_path_buf();
+  send(move |drawn, ui| {
+    if drawn.fonts.lock().contains(&file) {
+      return;
+    }
+    match ui.load_font(&file, false) {
+      Ok(()) => {
+        drawn.fonts.lock().insert(file);
+      }
+      Err(error) => warn!(file = %file.display(), %error, "ui: loading a font"),
     }
   });
 }

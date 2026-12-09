@@ -4977,14 +4977,14 @@ pub unsafe fn request_character_appearance_async(
   character_type: u8,
   appearance_key: u32,
   use_alternate_request: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(character_type),
     u64::from(appearance_key),
     u64::from(use_alternate_request),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5002,12 +5002,12 @@ pub unsafe fn request_character_appearance_async(
 #[inline]
 pub unsafe fn request_character_appearance_by_key_async(
   appearance_key: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(appearance_key),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5028,7 +5028,7 @@ pub unsafe fn request_character_appearance_variant_async(
   appearance_key: u32,
   variant_key: u32,
   use_alternate_request: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -5036,7 +5036,7 @@ pub unsafe fn request_character_appearance_variant_async(
     u64::from(appearance_key),
     u64::from(variant_key),
     u64::from(use_alternate_request),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5113,12 +5113,12 @@ pub unsafe fn request_collision_for_model(model_hash: u32) {
 #[inline]
 pub unsafe fn request_dynamic_outfit_from_item_async(
   item_id: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(item_id),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5174,12 +5174,12 @@ pub unsafe fn request_keyed_arcade_stage_context_entry(entry_key: u32) {
 #[inline]
 pub unsafe fn request_keyed_streaming_resource_async(
   resource_key: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(resource_key),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5210,10 +5210,10 @@ pub unsafe fn request_model(model_key: u64, reserved: u64) {
 #[inline]
 pub unsafe fn request_model_async(
   model_key: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
-  let mut __args = [model_key, cancellation_token.0[0], i64::from(task_type_index) as u64];
+  let mut __args = [model_key, cancellation_token.cell(), i64::from(task_type_index) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x8D3BF9249A7145EE, &mut __args, &mut __ret) };
@@ -5230,13 +5230,13 @@ pub unsafe fn request_model_async(
 pub unsafe fn request_model_outfit_async(
   model_key: u64,
   outfit_id: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     model_key,
     u64::from(outfit_id),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5325,7 +5325,7 @@ pub unsafe fn request_ped_appearance_variant_async(
   ped: crate::types::Ped,
   appearance_key: u32,
   variant_key: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -5333,7 +5333,7 @@ pub unsafe fn request_ped_appearance_variant_async(
     ped.0[1],
     u64::from(appearance_key),
     u64::from(variant_key),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5402,14 +5402,14 @@ pub unsafe fn request_ped_keyed_selection(
 pub unsafe fn request_ped_outfit_async(
   ped: crate::types::Ped,
   outfit_id: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     ped.0[0],
     ped.0[1],
     u64::from(outfit_id),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5467,12 +5467,12 @@ pub unsafe fn request_prop_set_2(prop_set_hash: u32) -> bool {
 #[inline]
 pub unsafe fn request_ptfx_asset_async(
   asset_key: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(asset_key),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -5509,12 +5509,12 @@ pub unsafe fn request_radio_instance_for_entity(
 #[inline]
 pub unsafe fn request_resource_group_async(
   resource_keys: crate::types::ManagedArray,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     resource_keys.0[0],
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];

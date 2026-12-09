@@ -1020,14 +1020,14 @@ pub unsafe fn add_interaction_prompt_manager_key(prompt_key: u32) {
 pub unsafe fn add_inventory_item_to_ped_async(
   ped: crate::types::Ped,
   item_id: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     ped.0[0],
     ped.0[1],
     u64::from(item_id),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];

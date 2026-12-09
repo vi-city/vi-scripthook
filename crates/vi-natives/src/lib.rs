@@ -17,17 +17,25 @@
 //!   makes the handler read cells that were not passed or write more than was reserved.
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
 
+mod cancellation;
 mod generated;
 mod handles;
 mod invoker;
 mod records;
 pub mod signature;
+mod tasks;
 mod text;
 
-pub use generated::{NATIVES, SUBTYPES, commands, types};
+pub use cancellation::{
+  CancellationSource, CancellationToken, MakeSource, Source, SourcesAlreadySet, WeakCancellationSource, set_sources,
+};
+pub use generated::{NATIVES, SUBTYPES, TASK_TYPES, commands, types};
 pub use handles::Subtype;
 pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
 pub use records::{KeyedRecordState, PedInteractionTask, ScopedPlacement, VolumeComponent30Data};
+pub use tasks::{
+  Boxed, HeldTask, PLAIN_TASK, TaskHost, TaskType, TasksAlreadySet, adopt, set_tasks, type_index, type_of,
+};
 pub use text::VmString;
 pub use vi_core::call::{Vector2, Vector3, Vector4};
 
@@ -44,6 +52,9 @@ pub struct NativeInfo {
   pub comment: &'static str,
   pub params: &'static [Parameter],
   pub ret: Option<signature::Value>,
+  /// What the command's task is of, for an async command: one that returns a task, and takes a token for it and,
+  /// last, the index of its type.
+  pub task: Option<signature::TaskOf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

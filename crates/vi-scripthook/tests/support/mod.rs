@@ -3,9 +3,14 @@
 // Each file of tests uses its own part of this.
 #![allow(dead_code)]
 
-use vi_scripthook::context::{TASK_OF_LONG, TASK_OF_PED};
+use vi_scripthook::context::Program;
 
 pub mod game;
+pub mod vm;
+
+/// `System.Threading.Tasks.Task`1<long>` and `Task`1<RSGS.Core.Ped>`, by the hashes of their names.
+pub const TASK_OF_LONG: u64 = 0x5FA2_66B6_8FCB_8861;
+pub const TASK_OF_PED: u64 = 0x50C4_00F3_3D4A_0D55;
 
 const TYPE: usize = 136;
 
@@ -14,7 +19,7 @@ const TYPE: usize = 136;
 /// address.
 pub struct Built {
   pub bytes: Vec<u64>,
-  _types: Vec<u64>,
+  types: Vec<u64>,
   pub rows: Vec<u64>,
 }
 
@@ -32,7 +37,7 @@ impl Built {
     bytes[0x30 / 8] = types.as_ptr() as u64;
     Self {
       bytes,
-      _types: types,
+      types,
       rows: Vec::new(),
     }
   }
@@ -41,11 +46,22 @@ impl Built {
     self.bytes.as_ptr() as usize
   }
 
+  /// Writes what the collector needs of the type at `index`, at +0x08 of it, and the address of the type it
+  /// extends, at +0x20.
+  pub fn describe(&mut self, index: usize, collected: u64, extends: usize) {
+    self.types[index * TYPE / 8 + 1] = collected;
+    self.types[index * TYPE / 8 + 4] = extends as u64;
+  }
+
   /// `imports` are a program's address and the first index its types have in this one, this program first.
   pub fn import(&mut self, imports: &[(usize, u32)]) {
     self.rows = imports
       .iter()
-      .flat_map(|(program, first)| [*program as u64, 0, u64::from(*first)])
+      .flat_map(|(program, first)| {
+        // The first and the end of the indices the program's types have here, in the halves of eight bytes.
+        let end = first + Program::at(*program).type_count().unwrap_or_default();
+        [*program as u64, 0, u64::from(*first) | u64::from(end) << 32]
+      })
       .collect();
     // The count is the upper half of the eight bytes at +0x140.
     self.bytes[0x140 / 8] = (imports.len() as u64) << 32;
