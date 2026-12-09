@@ -102,7 +102,7 @@ fn dispatch(category: u32, index: u32) -> Result<DispatchResult, ReadError> {
     };
     // SAFETY: this is the event's vtable slot +0x38 and its verified build-specific writer.
     let target = unsafe { mem::transmute::<usize, Serialize>(events.base + writer.rva as usize) };
-    crate::native_scope::with_native_roots(|| serialize(events, object, target, layout))
+    crate::native_scope::with_native_roots(|| serialize(events, object, target, layout, vtable))
       .ok_or(ReadError::Unavailable)?
   })
 }
@@ -126,7 +126,13 @@ fn event_layout(category: u32, id: u32, hash: u32, vtable: u32, writer: Writer) 
   writer.matches(layout).then_some(layout)
 }
 
-fn serialize(events: &Events, object: usize, target: Serialize, layout: Layout) -> Result<DispatchResult, ReadError> {
+fn serialize(
+  events: &Events,
+  object: usize,
+  target: Serialize,
+  layout: Layout,
+  vtable: u32,
+) -> Result<DispatchResult, ReadError> {
   let mut buffer = Output([0; payload::MAX_BYTES]);
   let bytes = buffer
     .0
@@ -153,7 +159,10 @@ fn serialize(events: &Events, object: usize, target: Serialize, layout: Layout) 
   // SAFETY: both event locks and the native read scope are held. The writer's byte count was checked.
   let status = unsafe { target(object, bytes.as_mut_ptr(), u32::from(layout.bytes)) };
   let payload = (status == 0)
-    .then(|| copy_payload(events.base, bytes, layout, text))
+    .then(|| {
+      payload::clear_inline_text_padding(vtable, bytes).ok_or(ReadError::InvalidPayload)?;
+      copy_payload(events.base, bytes, layout, text)
+    })
     .transpose()?;
   Ok(DispatchResult { status, payload })
 }

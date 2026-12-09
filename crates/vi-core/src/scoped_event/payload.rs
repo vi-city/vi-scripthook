@@ -73,6 +73,16 @@ pub fn direct_layout(event_hash: u32, vtable: u32, writer: u32) -> Option<Layout
   (event_hash == hash && writer == target).then_some(Layout { bytes, reference: None })
 }
 
+pub fn clear_inline_text_padding(vtable: u32, bytes: &mut [u8]) -> Option<()> {
+  // 0x14323AE80 copies at most 127 text bytes plus NUL. Its clone copies all 128 bytes.
+  if vtable == 0x063D_C2D0 {
+    let text = bytes.get_mut(12..140)?;
+    let end = text.iter().position(|&byte| byte == 0)?;
+    text[end..].fill(0);
+  }
+  Some(())
+}
+
 /// Category 4 queues an untraced record by the script type's hash.
 pub fn queued_layout(event_hash: u32, vtable: u32, writer: u32) -> Option<Layout> {
   if vtable != QUEUED_EVENT_VTABLE || writer != QUEUED_EVENT_WRITER {

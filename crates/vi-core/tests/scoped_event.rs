@@ -6,10 +6,12 @@ fn direct_event_snapshots_include_network_records_and_check_the_writer() {
 
   for (hash, vtable, writer, bytes) in [
     (0x1A42_1B89, 0x0618_7370, 0x0220_7B30, 12),
+    (0x29C8_C2A6, 0x0618_74C0, 0x0220_8A50, 4),
     (0xB9E4_3EC4, 0x0624_6D70, 0x0220_C860, 8),
     (0xFD51_37A4, 0x0622_42F0, 0x026F_3CB0, 36),
     (0xD72D_7FF2, 0x063A_6980, 0x02F5_93E0, 140),
     (0x545C_9E04, 0x063D_C260, 0x0323_C1F0, 272),
+    (0x70B0_3D99, 0x063D_C2D0, 0x02F5_93E0, 140),
   ] {
     assert_eq!(
       direct_layout(hash, vtable, writer),
@@ -18,6 +20,21 @@ fn direct_event_snapshots_include_network_records_and_check_the_writer() {
     assert_eq!(direct_layout(hash ^ 1, vtable, writer), None);
     assert_eq!(direct_layout(hash, vtable, writer ^ 1), None);
   }
+}
+
+#[test]
+fn scoped_event_inline_text_preserves_content_and_clears_the_unused_tail() {
+  use vi_core::scoped_event::payload::clear_inline_text_padding;
+
+  let mut bytes = [0xAB; 140];
+  bytes[12..16].copy_from_slice(b"abc\0");
+  assert_eq!(clear_inline_text_padding(0x063A_6980, &mut bytes), Some(()));
+  assert_eq!(bytes[139], 0xAB);
+  assert_eq!(clear_inline_text_padding(0x063D_C2D0, &mut bytes), Some(()));
+  assert_eq!(&bytes[..12], &[0xAB; 12]);
+  assert_eq!(&bytes[12..15], b"abc");
+  assert_eq!(&bytes[15..], &[0; 125]);
+  assert_eq!(clear_inline_text_padding(0x063D_C2D0, &mut [0xAB; 140]), None);
 }
 
 #[test]
