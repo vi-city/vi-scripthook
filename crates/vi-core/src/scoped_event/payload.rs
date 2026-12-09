@@ -74,12 +74,22 @@ pub fn direct_layout(event_hash: u32, vtable: u32, writer: u32) -> Option<Layout
 }
 
 pub fn clear_inline_text_padding(vtable: u32, bytes: &mut [u8]) -> Option<()> {
-  // 0x14323AE80 copies at most 127 text bytes plus NUL. Its clone copies all 128 bytes.
-  if vtable == 0x063D_C2D0 {
-    let text = bytes.get_mut(12..140)?;
-    let end = text.iter().position(|&byte| byte == 0)?;
-    text[end..].fill(0);
+  match vtable {
+    // 0x145D229A0 initializes byte 12 to NUL. 0x14323AE80 copies up to 127 characters plus NUL.
+    0x063A_6980 | 0x063A_69F0 | 0x063D_C2D0 => clear_text_tail(bytes.get_mut(12..140)?)?,
+    // The copies at 0x14323C0B8/0x14323C132 and 0x14323C15F terminate each field separately.
+    0x063D_C260 => {
+      clear_text_tail(bytes.get_mut(4..132)?)?;
+      clear_text_tail(bytes.get_mut(144..272)?)?;
+    }
+    _ => {}
   }
+  Some(())
+}
+
+fn clear_text_tail(text: &mut [u8]) -> Option<()> {
+  let end = text.iter().position(|&byte| byte == 0)?;
+  text[end..].fill(0);
   Some(())
 }
 

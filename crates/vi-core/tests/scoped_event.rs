@@ -28,13 +28,30 @@ fn scoped_event_inline_text_preserves_content_and_clears_the_unused_tail() {
 
   let mut bytes = [0xAB; 140];
   bytes[12..16].copy_from_slice(b"abc\0");
-  assert_eq!(clear_inline_text_padding(0x063A_6980, &mut bytes), Some(()));
+  assert_eq!(clear_inline_text_padding(0x0618_7370, &mut bytes), Some(()));
   assert_eq!(bytes[139], 0xAB);
   assert_eq!(clear_inline_text_padding(0x063D_C2D0, &mut bytes), Some(()));
   assert_eq!(&bytes[..12], &[0xAB; 12]);
   assert_eq!(&bytes[12..15], b"abc");
   assert_eq!(&bytes[15..], &[0; 125]);
   assert_eq!(clear_inline_text_padding(0x063D_C2D0, &mut [0xAB; 140]), None);
+
+  let mut cloud = [0xAB; 140];
+  cloud[12] = 0;
+  assert_eq!(clear_inline_text_padding(0x063A_6980, &mut cloud), Some(()));
+  assert_eq!(&cloud[..12], &[0xAB; 12]);
+  assert_eq!(&cloud[12..], &[0; 128]);
+
+  let mut presence = [0xAB; 272];
+  presence[4..8].copy_from_slice(b"abc\0");
+  presence[144..146].copy_from_slice(b"d\0");
+  assert_eq!(clear_inline_text_padding(0x063D_C260, &mut presence), Some(()));
+  assert_eq!(&presence[..4], &[0xAB; 4]);
+  assert_eq!(&presence[4..7], b"abc");
+  assert_eq!(&presence[7..132], &[0; 125]);
+  assert_eq!(&presence[132..144], &[0xAB; 12]);
+  assert_eq!(presence[144], b'd');
+  assert_eq!(&presence[145..], &[0; 127]);
 }
 
 #[test]
