@@ -2,6 +2,7 @@
 // called, and which script of a name two folders have is the one the game loads.
 
 import type { Folder, Place, PlaceInfo } from "./backend";
+import { isCode } from "./kinds";
 
 export type Folders = Record<Place, Folder | null>;
 
@@ -20,7 +21,7 @@ export const whereOf = (info: PlaceInfo) => info.dir?.replace(/[\\/]+[^\\/]+[\\/
 export function scriptsOf(folder: Folder | null): string[] {
   const names = folder?.names ?? [];
   return [
-    ...names.filter((name) => !name.includes("/")),
+    ...names.filter((name) => !name.includes("/") && isCode(name)),
     ...names.filter((name) => /^[^/]+\/main\.js$/.test(name)).map((name) => name.slice(0, name.indexOf("/"))),
   ];
 }

@@ -1619,3 +1619,44 @@ body.dragging-row * {
 .tree .row.left-out > :not(.marks) {
   opacity: 0.55;
 }
+
+/* A file that is not text, in place of the editor. */
+
+#file-other {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  background: var(--bg-editor);
+}
+
+#file-other[hidden] {
+  display: none;
+}
+
+#file-other svg.icon {
+  color: var(--text-faint);
+}
+
+#file-other .title {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#file-other .facts {
+  color: var(--text-muted);
+  font: 12px var(--font-mono);
+}
+
+#file-other .body {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+#file-other .action {
+  margin-top: 4px;
+}

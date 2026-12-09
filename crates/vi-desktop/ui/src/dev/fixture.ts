@@ -161,11 +161,19 @@ const scripts = new Map<string, string>([
 /** A second folder of scripts, as a cloned repository: the game takes `noclip` and `hud` from it, not `weather.js`. */
 const more = new Map<string, string>([
   ["noclip/main.js", "export function toggle() {\n  return 'noclip on';\n}\n"],
+  ["menu/main.js", 'ui.loadFont("fonts/Mono-Regular.ttf");\nconst menu = ui.load("menu.rml");\n'],
+  ["menu/menu.rml", '<rml>\n<head>\n\t<link type="text/rcss" href="menu.rcss"/>\n</head>\n<body>\n\t<div id="title">vi menu</div>\n</body>\n</rml>\n'],
+  ["menu/menu.rcss", 'body {\n\tfont-family: "JetBrains Mono";\n\tcolor: #f1f2f5;\n}\n#title { font-size: 26dp; }\n'],
+  ["menu/fonts/OFL.txt", "SIL Open Font License, Version 1.1\n"],
   ["hud/main.js", "// The first folder has a hud too: that one is loaded.\n"],
   ["weather.js", "// Not among the folder's `only`: the game leaves it.\n"],
 ]);
 const MORE_DIR = "E:\\gta6\\projects\\vi-scripts";
 const files: Record<Place, Map<string, string>> = { snippets, scripts, "scripts.1": more };
+/** Files that are not text, by place and name: how many bytes each is. */
+const sizes = new Map<string, number>([["scripts.1/menu/fonts/Mono-Regular.ttf", 270_224]]);
+const sizedIn = (place: Place) =>
+  [...sizes.keys()].filter((path) => path.startsWith(`${place}/`)).map((path) => path.slice(place.length + 1));
 /** Folders with no file in them. */
 const emptyFolders: Record<Place, Set<string>> = {
   snippets: new Set(),
@@ -313,7 +321,8 @@ export const fixture: Backend = {
   },
   async folder(place) {
     const dir = place === "scripts.1" ? MORE_DIR : `E:\\gta6\\Larp\\mods\\${place}`;
-    return { dir, names: [...files[place].keys()].sort(), folders: foldersOf(place), off: place === "snippets" ? [] : [...off] };
+    const names = [...files[place].keys(), ...sizedIn(place)].sort();
+    return { dir, names, folders: foldersOf(place), off: place === "snippets" ? [] : [...off] };
   },
   async createFolder(place, folder) {
     if (foldersOf(place).includes(folder)) throw new Error(`there is a ${folder} already`);
@@ -342,8 +351,14 @@ export const fixture: Backend = {
     return loaded();
   },
   async read(place, name) {
+    if (sizes.has(`${place}/${name}`)) throw new Error(`${name} is not a text file`);
     return files[place].get(name) ?? "";
   },
+  async content(place, name) {
+    const bytes = sizes.get(`${place}/${name}`);
+    return bytes === undefined ? { text: files[place].get(name) ?? "" } : { bytes };
+  },
+  async reveal() {},
   async write(place, name, content) {
     files[place].set(name, content);
     told(place, [name]);

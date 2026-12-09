@@ -3,6 +3,7 @@
 
 import type { FilesChanged, Place } from "./backend";
 import { h } from "./dom";
+import { isCode } from "./kinds";
 import type { FileRef } from "./sidebar";
 
 /** How an open file stands with its copy on disk, when they part. */
@@ -155,7 +156,7 @@ export function createDisk(needs: DiskNeeds): Disk {
         ? []
         : change.names
             .map((name): FileRef => ({ place: change.place, name }))
-            .filter((file) => file.name.endsWith(".js") && needs.listed(file))
+            .filter((file) => isCode(file.name) && needs.listed(file))
             .filter((file) => !open.some((candidate) => keyOf(candidate) === keyOf(file)));
       await Promise.all([
         ...open.map((file) => (needs.listed(file) ? takeIn(file) : missing(file))),
@@ -194,6 +195,14 @@ export function createDisk(needs: DiskNeeds): Disk {
           ],
         };
       }
+      const close = button("Close it", false, () => {
+        states.delete(key);
+        needs.close(file);
+      });
+      // A file the editor does not show, as a font: there is nothing of it left to save again.
+      if (states.get(key) === "deleted" && needs.inEditor(key) === null) {
+        return { message: `${file.name} was deleted on disk.`, state: "deleted", buttons: [close] };
+      }
       if (states.get(key) === "deleted") {
         return {
           message: `${file.name} was deleted on disk. What the editor shows is all there is of it now.`,
@@ -205,10 +214,7 @@ export function createDisk(needs: DiskNeeds): Disk {
               settle(file);
               await needs.reloadFolders();
             }),
-            button("Close it", false, () => {
-              states.delete(key);
-              needs.close(file);
-            }),
+            close,
           ],
         };
       }

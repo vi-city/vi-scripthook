@@ -101,6 +101,9 @@ export type Monitor = {
   detail: CostDetail | null;
 };
 
+/** What a file holds: its text, or how many bytes it is when it is none the editor shows (a font, a picture). */
+export type Content = { text: string } | { bytes: number };
+
 export interface Backend {
   gameState(): Promise<GameState>;
   /**
@@ -122,7 +125,11 @@ export interface Backend {
   /** Every place: the snippets, then the folders of scripts in the scripthook's order. */
   places(): Promise<PlaceInfo[]>;
   folder(place: Place): Promise<Folder>;
+  /** The file's text. It rejects for a file that is not text. */
   read(place: Place, name: string): Promise<string>;
+  content(place: Place, name: string): Promise<Content>;
+  /** Shows the file in its folder, in Windows' own file manager. */
+  reveal(place: Place, name: string): Promise<void>;
   write(place: Place, name: string, content: string): Promise<void>;
   create(place: Place, name: string): Promise<void>;
   rename(place: Place, from: string, to: string): Promise<void>;
@@ -164,7 +171,12 @@ const tauri: Backend = {
   reload: () => invoke("reload"),
   places: () => invoke("places"),
   folder: (place) => invoke("folder", { place }),
-  read: (place, name) => invoke("file_read", { place, name }),
+  read: (place, name) =>
+    invoke<Content>("file_read", { place, name }).then((content) =>
+      "text" in content ? content.text : Promise.reject(new Error(`${name} is not a text file`)),
+    ),
+  content: (place, name) => invoke("file_read", { place, name }),
+  reveal: (place, name) => invoke("file_reveal", { place, name }),
   write: (place, name, content) => invoke("file_write", { place, name, content }),
   create: (place, name) => invoke("file_create", { place, name }),
   rename: (place, from, to) => invoke("file_rename", { place, from, to }),

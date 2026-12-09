@@ -2,6 +2,7 @@ import type { Folder, GameState, Place, PlaceInfo } from "./backend";
 import { ask } from "./dialog";
 import { type Child, fill, h, icon } from "./dom";
 import { type Dragged, destination, treeDragging } from "./drag";
+import { glyphOf, isCode, stemLength, withEnding } from "./kinds";
 import { type MenuItem, showMenu } from "./menu";
 import { type Folders, isScripts, leftOut, titleOf, whereOf } from "./places";
 
@@ -55,11 +56,6 @@ const NO_MAIN_WARNING = "vi-desktop.no-main-warning";
 /** Set once the person has asked not to be warned before a script of one file is moved into another script. */
 const NO_JOIN_WARNING = "vi-desktop.no-join-warning";
 
-/** `name`, with the ending a file here has if the person left it out. */
-function asFileName(typed: string): string {
-  const name = typed.trim().replace(/\\/g, "/");
-  return name === "" || name.toLowerCase().endsWith(".js") ? name : `${name}.js`;
-}
 
 const asFolderName = (typed: string) => typed.trim().replace(/\\/g, "/").replace(/\/+$/, "");
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
@@ -151,7 +147,8 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     }
     const file = { place, name: path };
     if (isMain(file) && !(await mainMayGo(path.split("/")[0] ?? "", "Move"))) return;
-    if (isScripts(place) && !path.includes("/") && into !== "" && !(await scriptMayJoin(path, into))) return;
+    const script = isScripts(place) && !path.includes("/") && isCode(path);
+    if (script && into !== "" && !(await scriptMayJoin(path, into))) return;
     await attempt(place, events.rename(file, to));
   }
 
@@ -197,8 +194,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     });
     queueMicrotask(() => {
       input.focus();
-      const stem = start.replace(/\.js$/i, "");
-      input.setSelectionRange(stem.lastIndexOf("/") + 1, stem.length);
+      input.setSelectionRange(start.lastIndexOf("/") + 1, stemLength(start));
     });
     return indented(h("div", { class: "row file" }, noChevron(), icon(glyph, 14), input), depth);
   }
@@ -289,7 +285,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     const { place, name } = file;
     if (editing?.kind === "rename" && !editing.folder && editing.place === place && editing.path === name) {
       // The name alone is typed; a `/` in it still moves the file, from the folder it is in.
-      return nameInput(place, depth, "file", baseName(name), "", (to) => events.rename(file, parentOf(name) + asFileName(to)));
+      return nameInput(place, depth, "file", baseName(name), "", (to) => events.rename(file, parentOf(name) + withEnding(to)));
     }
     if (editing?.kind === "delete" && editing.file.place === place && editing.file.name === name) {
       return indented(
@@ -305,8 +301,8 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
       );
     }
     const isActive = view.active?.place === place && view.active.name === name;
-    // A file at the top of a folder of scripts is a script of its own.
-    const isScript = isScripts(place) && !name.includes("/");
+    // A `.js` file at the top of a folder of scripts is a script of its own.
+    const isScript = isScripts(place) && !name.includes("/") && isCode(name);
     const out = isScript ? leftOut(view.places, view.folders, place, name) : null;
     const row = h(
       "div",
@@ -316,7 +312,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
         onclick: () => events.open(file),
       },
       noChevron(),
-      icon("file"),
+      icon(glyphOf(name)),
       h("span", { class: "name" }, baseName(name)),
       marks(
         isScript && scriptCost(name),
@@ -404,7 +400,7 @@ export function createSidebar(host: HTMLElement, events: SidebarEvents): Sidebar
     if (!editing || (editing.kind !== "file" && editing.kind !== "folder")) return [];
     if (editing.place !== place || editing.inside !== inside) return [];
     if (editing.kind === "file") {
-      const make = (typed: string) => events.createFile({ place, name: inside + asFileName(typed) });
+      const make = (typed: string) => events.createFile({ place, name: inside + withEnding(typed) });
       return [nameInput(place, depth, "file", "", "file name", make)];
     }
     const make = (typed: string) => events.createFolder(place, inside + asFolderName(typed));

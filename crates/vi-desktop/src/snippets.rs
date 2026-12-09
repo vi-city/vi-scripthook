@@ -3,25 +3,38 @@ use std::{
   path::{Path, PathBuf},
 };
 
-const EXTENSION: &str = ".js";
 const LONGEST_NAME: usize = 100;
+/// A file larger than this is not opened as text, whatever it holds.
+const LARGEST_TEXT: u64 = 2 << 20;
 const LONGEST_PATH: usize = 240;
 /// What Windows does not take in a file name, with the separators of a path among them.
 const FORBIDDEN: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 /// Below this, a folder is not looked into: a tree that deep is no script's.
 const DEEPEST: usize = 8;
 
-/// One folder of `.js` files, and of folders of them: the snippets, or the game's scripts. A file is named by its
-/// path from the folder, with `/`: `racing/track/layout.js`.
+/// One folder of files, and of folders of them: the snippets, or the game's scripts with whatever else they are
+/// made of (documents, style sheets, fonts). A file is named by its path from the folder, with `/`:
+/// `racing/track/layout.js`.
 pub struct Snippets {
   dir: PathBuf,
 }
 
+/// What a file holds, as the editor can take it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Content {
+  Text(String),
+  /// Not text the editor shows (a font, a picture, or text too long for it): how many bytes it is.
+  Bytes(u64),
+}
+
 #[derive(Debug)]
 pub enum SnippetError {
-  /// Not a name a snippet may have, and why.
+  /// Not a name a file may have, and why.
   Name(&'static str),
   Exists(String),
+  /// The file is none the editor shows as text.
+  NotText(String),
   Io(io::Error),
 }
 
@@ -30,6 +43,7 @@ impl fmt::Display for SnippetError {
     match self {
       SnippetError::Name(problem) => write!(f, "the name {problem}"),
       SnippetError::Exists(name) => write!(f, "there is a {name} already"),
+      SnippetError::NotText(name) => write!(f, "{name} is not a text file"),
       SnippetError::Io(error) => error.fmt(f),
     }
   }
@@ -52,7 +66,8 @@ impl Snippets {
     &self.dir
   }
 
-  /// The `.js` files of the folder and of the folders in it, in name order. The folder is made if it is not there.
+  /// The files of the folder and of the folders in it, in name order: all but those a dot hides. The folder is made
+  /// if it is not there.
   pub fn list(&self) -> Result<Vec<String>, SnippetError> {
     Ok(self.tree()?.0)
   }
@@ -104,8 +119,26 @@ impl Snippets {
     Ok(self.path(name)?.exists())
   }
 
+  /// The file's text; an error for one that is not text.
   pub fn read(&self, name: &str) -> Result<String, SnippetError> {
-    Ok(fs::read_to_string(self.path(name)?)?)
+    match self.content(name)? {
+      Content::Text(text) => Ok(text),
+      Content::Bytes(_) => Err(SnippetError::NotText(name.to_owned())),
+    }
+  }
+
+  pub fn content(&self, name: &str) -> Result<Content, SnippetError> {
+    let path = self.path(name)?;
+    let bytes = fs::metadata(&path)?.len();
+    if bytes > LARGEST_TEXT {
+      return Ok(Content::Bytes(bytes));
+    }
+    Ok(String::from_utf8(fs::read(path)?).map_or(Content::Bytes(bytes), Content::Text))
+  }
+
+  /// Where the file is on the disk.
+  pub fn place_of(&self, name: &str) -> Result<PathBuf, SnippetError> {
+    self.path(name)
   }
 
   pub fn write(&self, name: &str, text: &str) -> Result<(), SnippetError> {
@@ -187,7 +220,7 @@ fn collect(
   Ok(())
 }
 
-/// A name is a path inside the folder: folders, then a `.js` file, by `/`, none of them leading out.
+/// A name is a path inside the folder: folders, then a file, by `/`, none of them leading out.
 fn checked_path(name: &str) -> Result<&str, SnippetError> {
   if name.len() > LONGEST_PATH {
     return Err(SnippetError::Name("is too long"));
@@ -219,12 +252,9 @@ fn checked_folder(name: &str) -> Result<(), SnippetError> {
 
 /// One file's name, with no folder in it.
 fn checked(name: &str) -> Result<&str, SnippetError> {
-  let stem = name
-    .strip_suffix(EXTENSION)
-    .ok_or(SnippetError::Name("must end in .js"))?;
-  if stem.is_empty() || stem.trim() != stem || stem.ends_with('.') {
+  if name.is_empty() || name.trim() != name || name.starts_with('.') || name.ends_with('.') || name.contains("..") {
     return Err(SnippetError::Name(
-      "must be more than an ending, without spaces or dots around it",
+      "must be more than an ending, without spaces or dots around it or two dots in a row",
     ));
   }
   if name.len() > LONGEST_NAME {

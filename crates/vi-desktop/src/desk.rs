@@ -11,7 +11,7 @@ use crate::{
   game::{Game, GameState, Lasting, Log, Run},
   places::Places,
   resources::{History, Monitor},
-  snippets::{SnippetError, Snippets},
+  snippets::{Content, SnippetError, Snippets},
 };
 
 pub struct Desk {
@@ -223,6 +223,16 @@ impl Desk {
 
   pub fn read(&self, place: Place, name: &str) -> Result<String, DeskError> {
     Ok(self.files(place)?.read(name)?)
+  }
+
+  /// What the file holds: its text, or how large it is when it is none the editor shows.
+  pub fn content(&self, place: Place, name: &str) -> Result<Content, DeskError> {
+    Ok(self.files(place)?.content(name)?)
+  }
+
+  /// Where the file is on the disk, for Windows to show it in its folder.
+  pub fn place_of(&self, place: Place, name: &str) -> Result<PathBuf, DeskError> {
+    Ok(self.files(place)?.place_of(name)?)
   }
 
   pub fn write(&self, place: Place, name: &str, text: &str) -> Result<(), DeskError> {

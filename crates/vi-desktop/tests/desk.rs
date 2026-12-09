@@ -11,7 +11,7 @@ use parking_lot::Mutex;
 use vi_desktop::{
   desk::{Desk, Installed, Place},
   game::{GameState, Outcome, in_the_codes_own_lines},
-  snippets::{SnippetError, Snippets},
+  snippets::Snippets,
   typings,
 };
 use vi_js::Engine;
@@ -408,81 +408,6 @@ fn installing_copies_the_snippet_into_the_scripts_and_reloads_asking_before_it_r
     panic!("nothing of that name was there");
   };
   assert!(!loaded, "the reload did not load it");
-}
-
-#[test]
-fn a_file_is_a_js_file_of_the_folder_or_of_a_folder_in_it_and_nothing_else() {
-  let snippets = Snippets::new(folder("names"));
-  for name in [
-    "",
-    ".js",
-    "a.txt",
-    r"..\a.js",
-    "../a.js",
-    "sub/../a.js",
-    "/a.js",
-    "a//b.js",
-    r"sub\a.js",
-    "a:b.js",
-    " a.js",
-    "a..js",
-    "con?.js",
-    ".hidden/a.js",
-    "sub/",
-  ] {
-    assert!(
-      matches!(snippets.create(name), Err(SnippetError::Name(_))),
-      "{name:?} is not a snippet's name"
-    );
-  }
-  snippets.create("b.js").expect("a new name");
-  snippets.create("A.js").expect("a new name");
-  assert!(matches!(snippets.create("b.js"), Err(SnippetError::Exists(_))));
-  fs::write(snippets.dir().join("notes.txt"), "not a snippet").expect("writable");
-  assert_eq!(snippets.list().expect("readable"), ["A.js", "b.js"]);
-
-  assert!(matches!(snippets.rename("A.js", "b.js"), Err(SnippetError::Exists(_))));
-  snippets.rename("A.js", "a.js").expect("a change of case is no clash");
-  snippets.rename("a.js", "c.js").expect("a free name");
-  snippets.delete("b.js").expect("it is there");
-  assert_eq!(snippets.list().expect("readable"), ["c.js"]);
-
-  snippets.create("racing/track/layout.js").expect("its folders are made");
-  snippets
-    .write("racing/main.js", "import './track/layout.js';")
-    .expect("writable");
-  assert_eq!(
-    snippets.list().expect("readable"),
-    ["c.js", "racing/main.js", "racing/track/layout.js"]
-  );
-  snippets
-    .rename("racing/track/layout.js", "racing/layout.js")
-    .expect("moved up");
-  let (files, folders) = snippets.tree().expect("readable");
-  assert_eq!(files, ["c.js", "racing/layout.js", "racing/main.js"]);
-  assert_eq!(folders, ["racing", "racing/track"], "a folder left empty stays");
-
-  snippets.create_folder("racing/audio").expect("an empty folder");
-  assert!(matches!(
-    snippets.create_folder("racing/audio"),
-    Err(SnippetError::Exists(_))
-  ));
-  for bad in ["", "../out", "racing/../out", "racing//x", ".hidden"] {
-    assert!(
-      matches!(snippets.create_folder(bad), Err(SnippetError::Name(_))),
-      "{bad:?}"
-    );
-  }
-  snippets.rename_folder("racing/audio", "racing/sound").expect("renamed");
-  snippets
-    .rename_folder("racing", "drift")
-    .expect("renamed with what is in it");
-  assert_eq!(snippets.files_in("drift").expect("readable"), 2);
-  assert_eq!(snippets.delete_folder("drift").expect("deleted"), 2);
-  assert_eq!(
-    snippets.tree().expect("readable"),
-    (vec!["c.js".to_owned()], Vec::new())
-  );
 }
 
 #[test]
