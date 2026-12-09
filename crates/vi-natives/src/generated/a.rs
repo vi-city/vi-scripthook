@@ -6452,7 +6452,8 @@ pub unsafe fn attach_entity_to_entity(
   unsafe { crate::invoke(0x54F86920946442C7, &mut __args, &mut []) };
 }
 
-/// `ATTACH_ENTITY_TO_ENTITY_PHYSICALLY` (`0x5E9BCB7E49D65BC3`), name confidence 97 of 100. No return value.
+/// `ATTACH_ENTITY_TO_ENTITY_PHYSICALLY` (`0x5E9BCB7E49D65BC3`), name confidence 97 of 100. Attaches the entity with a
+/// physical constraint using the supplied parent, offsets and rotation. A null parent anchors the entity to the world.
 ///
 /// # Safety
 ///
@@ -6460,10 +6461,12 @@ pub unsafe fn attach_entity_to_entity(
 #[inline]
 pub unsafe fn attach_entity_to_entity_physically(
   entity: impl Into<crate::types::Entity>,
-  parameters: *const ::core::ffi::c_void,
+  parameters: &crate::PhysicalAttachmentParameters,
 ) {
   let __p0: crate::types::Entity = entity.into();
-  let mut __args = [__p0.0[0], __p0.0[1], parameters as u64];
+  let __p1 = parameters.prepare();
+  let __p1_cells = __p1.cells();
+  let mut __args = [__p0.0[0], __p0.0[1], __p1_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5E9BCB7E49D65BC3, &mut __args, &mut []) };
 }

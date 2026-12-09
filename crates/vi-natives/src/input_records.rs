@@ -36,16 +36,20 @@ enum Nested<'a> {
 
 pub struct PreparedInputRecord<'a> {
   cells: [u64; RECORD_CELLS],
+  start: usize,
   nested: [Option<(usize, Nested<'a>)>; 3],
 }
 
 // Task-slot and spatial requests include aligned vectors (build 1.0.2.1, 0x14450FEE0 and 0x141D5B2D0).
 #[repr(C, align(16))]
-pub struct InputRecordCells([u64; RECORD_CELLS]);
+pub struct InputRecordCells {
+  cells: [u64; RECORD_CELLS],
+  start: usize,
+}
 
 impl InputRecordCells {
   pub fn as_ptr(&self) -> *const u64 {
-    self.0.as_ptr()
+    self.cells.as_ptr().wrapping_add(self.start)
   }
 }
 
@@ -54,21 +58,29 @@ impl PreparedInputRecord<'_> {
   pub fn cells(&self) -> InputRecordCells {
     let mut cells = self.cells;
     for (index, nested) in self.nested.iter().flatten() {
-      cells[*index] = match nested {
+      cells[self.start + index] = match nested {
         Nested::Text(text) => text.as_cell(),
         Nested::Dwords(words) => words.as_ptr() as u64,
       };
     }
-    InputRecordCells(cells)
+    InputRecordCells {
+      cells,
+      start: self.start,
+    }
   }
 }
 
 impl PreparedInputRecord<'static> {
   pub(crate) fn plain<const N: usize>(prefix: [u64; N]) -> Self {
+    Self::plain_at(prefix, 0)
+  }
+
+  pub(crate) fn plain_at<const N: usize>(prefix: [u64; N], start: usize) -> Self {
     let mut cells = [0; RECORD_CELLS];
-    cells[..N].copy_from_slice(&prefix);
+    cells[start..start + N].copy_from_slice(&prefix);
     Self {
       cells,
+      start,
       nested: [None, None, None],
     }
   }
@@ -83,6 +95,7 @@ impl PreparedInputRecord<'static> {
   pub(crate) fn with_text(self, texts: [(usize, Option<&CStr>); 3]) -> PreparedInputRecord<'_> {
     PreparedInputRecord {
       cells: self.cells,
+      start: self.start,
       nested: texts.map(|(index, text)| text.map(|text| (index, Nested::Text(VmString::new(text))))),
     }
   }

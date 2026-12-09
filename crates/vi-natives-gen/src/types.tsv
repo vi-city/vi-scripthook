@@ -261,6 +261,7 @@ pedVehicleTaskRequest	7	56
 pedWaypointConfiguration	16	128
 pedWeaponRequest	12	96
 photoModeCameraSettings	4	32
+physicalAttachmentParameters	12	96
 pickup	2	16
 playerControllerActionRequest	1	8
 playerEntityCommandOptions	5	40

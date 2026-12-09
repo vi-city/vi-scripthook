@@ -29,6 +29,7 @@ mod handles;
 mod hash32_array;
 mod input_records;
 mod invoker;
+mod physical_attachment;
 mod records;
 mod render_record;
 mod scoped_options;
@@ -54,6 +55,7 @@ pub use input_records::{
   InputRecordCells, InteractionActionSettings, PreparedInputRecord, UiStateEventData, VehicleManagementEventData,
 };
 pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
+pub use physical_attachment::{AttachmentBone, AttachmentRotationOrder, PhysicalAttachmentParameters};
 pub use records::{
   CameraStateRecord, EventStartData, InteractionTargetState, KeyCodeInfo, KeyedRecordData, KeyedRecordState,
   PedInteractionTask, ScopedPlacement, SharedState24, SkyCameraSwitchParameters, SpatialContextPositions,

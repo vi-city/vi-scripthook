@@ -23,6 +23,7 @@ mod descriptors;
 mod hash32_array;
 mod input_records;
 mod packed_records;
+mod physical_attachment;
 mod render_record;
 mod scoped_options;
 mod script_context;

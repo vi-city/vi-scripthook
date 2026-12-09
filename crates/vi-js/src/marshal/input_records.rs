@@ -3,14 +3,15 @@ use std::ffi::CString;
 use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
   DescriptorQueueRequest, EntityOrPositionSpatialRequest, IkPointAtParameters, InteractionActionSettings,
-  LinkedEntriesDescriptor, MeleeTaskParameters, PreparedInputRecord, RenderRecordParameters, ScopedRecordOptions,
-  SpatialCollectionRequest, SpecialAbilityParameters, TaskSlotTarget, TrackedLookupRecord, TransportEntryParameters,
-  UiStateEventData, VehicleManagementEventData, VolumeLockRequest, signature::InputRecord,
+  LinkedEntriesDescriptor, MeleeTaskParameters, PhysicalAttachmentParameters, PreparedInputRecord,
+  RenderRecordParameters, ScopedRecordOptions, SpatialCollectionRequest, SpecialAbilityParameters, TaskSlotTarget,
+  TrackedLookupRecord, TransportEntryParameters, UiStateEventData, VehicleManagementEventData, VolumeLockRequest,
+  signature::InputRecord,
 };
 
 use super::{
-  descriptors, dword_tuple, packed_records::word_field, render_record, scoped_options, spatial_requests, task_requests,
-  transport, wide, words, wrong,
+  descriptors, dword_tuple, packed_records::word_field, physical_attachment, render_record, scoped_options,
+  spatial_requests, task_requests, transport, wide, words, wrong,
 };
 
 pub(crate) enum ParsedInputRecord {
@@ -27,6 +28,7 @@ pub(crate) enum ParsedInputRecord {
   IkPointAt(IkPointAtParameters),
   TrackedLookup(TrackedLookupRecord),
   Render(RenderRecordParameters),
+  PhysicalAttachment(PhysicalAttachmentParameters),
   SpecialAbility(SpecialAbilityParameters),
   Transport(TransportEntryParameters<CString>),
   ScopedOptions(ScopedRecordOptions),
@@ -85,6 +87,7 @@ impl ParsedInputRecord {
       InputRecord::IkPointAtParameters => Self::IkPointAt(task_requests::point_at(record)?),
       InputRecord::TrackedLookupRecord => Self::TrackedLookup(descriptors::tracked_lookup(record)?),
       InputRecord::RenderRecordParameters => Self::Render(render_record::parse(record)?),
+      InputRecord::PhysicalAttachmentParameters => Self::PhysicalAttachment(physical_attachment::parse(record)?),
       InputRecord::SpecialAbilityParameters => Self::SpecialAbility(task_requests::special_ability(record)?),
       InputRecord::TransportEntryParameters => Self::Transport(transport::parse(record)?),
       InputRecord::ScopedRecordOptions => Self::ScopedOptions(scoped_options::parse(record)?),
@@ -106,6 +109,7 @@ impl ParsedInputRecord {
       Self::IkPointAt(record) => record.prepare(),
       Self::TrackedLookup(record) => record.prepare(),
       Self::Render(record) => record.prepare(),
+      Self::PhysicalAttachment(record) => record.prepare(),
       Self::SpecialAbility(record) => record.prepare(),
       Self::Transport(record) => record.prepare(),
       Self::ScopedOptions(record) => record.prepare(),

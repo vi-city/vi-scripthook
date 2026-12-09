@@ -208,7 +208,8 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
     | InputRecord::SpatialCollectionRequest
     | InputRecord::VolumeLockRequest
     | InputRecord::IkPointAtParameters
-    | InputRecord::RenderRecordParameters => &[ENTITY],
+    | InputRecord::RenderRecordParameters
+    | InputRecord::PhysicalAttachmentParameters => &[ENTITY],
     InputRecord::MeleeTaskParameters => &[ENTITY, Value::Opaque { name: "ped", cells: 2 }],
     InputRecord::TransportEntryParameters => &[
       ENTITY,
@@ -229,6 +230,11 @@ fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>)
   if records.contains(&InputRecord::RenderRecordParameters) {
     text.push_str(
       "type RenderRecordParameters = {\n  renderKey: number; entity: Entity | null;\n  position: Vector3; direction: Vector3; up: Vector3; size: Vector3;\n  color: readonly [red: number, green: number, blue: number, alpha: number];\n  float6c: number; float70: number; flag74: boolean; flag75: boolean; flag76: boolean; flag77: boolean;\n  byte79: number; byte7a: number;\n};\n",
+    );
+  }
+  if records.contains(&InputRecord::PhysicalAttachmentParameters) {
+    text.push_str(
+      "type PhysicalAttachmentParameters = {\n  parent: Entity | null; parentOffset: Vector3; rotation: Vector3; entityOffset: Vector3;\n  parentBone: number; rotationOrder: 0 | 1 | 2 | 3 | 4 | 5; entityBone: number;\n  float54: number; word58: number; word5c: number;\n};\n",
     );
   }
   if records.contains(&InputRecord::SpecialAbilityParameters) {

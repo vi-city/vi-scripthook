@@ -120,6 +120,7 @@ pub enum InputRecord {
   IkPointAtParameters,
   TrackedLookupRecord,
   RenderRecordParameters,
+  PhysicalAttachmentParameters,
   SpecialAbilityParameters,
   TransportEntryParameters,
   ScopedRecordOptions,
