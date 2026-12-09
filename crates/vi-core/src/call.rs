@@ -46,7 +46,8 @@ impl EntityRef {
 
 /// A vector as the game lays one out: four floats, of which a position uses three. A handler reads and writes all 16
 /// bytes behind a reference to one, so a reference to this is passed to it as it is.
-#[repr(C)]
+// Build 1.0.2.1, 0x141C87C56 writes a position to the caller's storage with aligned vmovaps.
+#[repr(C, align(16))]
 #[derive(Clone, Copy, Default)]
 pub struct Vector3 {
   pub x: f32,
@@ -57,6 +58,7 @@ pub struct Vector3 {
 }
 
 const _: () = assert!(size_of::<Vector3>() == 16);
+const _: () = assert!(align_of::<Vector3>() == 16);
 
 impl Vector3 {
   pub const fn new(x: f32, y: f32, z: f32) -> Self {

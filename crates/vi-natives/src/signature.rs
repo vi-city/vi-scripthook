@@ -65,6 +65,7 @@ impl Value {
 
   pub fn reference_alignment(self) -> usize {
     match self {
+      Value::Vector3 => align_of::<crate::Vector3>(),
       Value::VolumeComponent30Data => align_of::<crate::VolumeComponent30Data>(),
       Value::InteractionTargetState => align_of::<crate::InteractionTargetState>(),
       Value::SpatialContextPositions => align_of::<crate::SpatialContextPositions>(),

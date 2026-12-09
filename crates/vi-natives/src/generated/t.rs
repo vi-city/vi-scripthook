@@ -9503,26 +9503,46 @@ pub unsafe fn try_get_shop_secondary_record_packed_flags(shop_key: u32, flags: &
   __ret[0] != 0
 }
 
-/// `TRY_GET_SPATIAL_MATCH_KEY` (`0xDDEDEFC91E014B73`), name confidence 98 of 100. True when the position query finds a
-/// matching result.
+/// `TRY_GET_SPATIAL_MATCH_KEY`: another name for
+/// [`try_get_spatial_match_pose`](crate::commands::try_get_spatial_match_pose), the same command.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[deprecated(note = "another name for `try_get_spatial_match_pose`: use that")]
+#[inline]
+pub unsafe fn try_get_spatial_match_key(
+  position: crate::Vector3,
+  heading_radians: f32,
+  matched_position: &mut crate::Vector3,
+  matched_heading_degrees: &mut f32,
+) -> bool {
+  // SAFETY: the caller's, by this function's contract.
+  unsafe {
+    crate::commands::try_get_spatial_match_pose(position, heading_radians, matched_position, matched_heading_degrees)
+  }
+}
+
+/// `TRY_GET_SPATIAL_MATCH_POSE` (`0xDDEDEFC91E014B73`), name confidence 99 of 100. Also `TRY_GET_SPATIAL_MATCH_KEY`.
+/// True when the search finds a matching pose and writes its position and heading in degrees.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_get_spatial_match_key(
+pub unsafe fn try_get_spatial_match_pose(
   position: crate::Vector3,
-  value: f32,
-  query_context: *const ::core::ffi::c_void,
-  result_key: &mut u32,
+  heading_radians: f32,
+  matched_position: &mut crate::Vector3,
+  matched_heading_degrees: &mut f32,
 ) -> bool {
   let __p0 = position.to_cells();
   let mut __args = [
     __p0[0],
     __p0[1],
-    u64::from(value.to_bits()),
-    query_context as u64,
-    ::core::ptr::from_mut(result_key) as u64,
+    u64::from(heading_radians.to_bits()),
+    ::core::ptr::from_mut(matched_position) as u64,
+    ::core::ptr::from_mut(matched_heading_degrees) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.

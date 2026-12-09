@@ -1,4 +1,4 @@
-// The mock reads the inputs through the pointers used by the generated wrappers and QuickJS.
+// The mock checks the record pointers supplied by the generated wrappers and QuickJS.
 #![allow(unsafe_code)]
 
 use std::time::{Duration, Instant};
@@ -35,6 +35,18 @@ unsafe fn input_handler(hash: u64, args: &mut [u64], ret: &mut [u64]) {
       assert_eq!(unsafe { *(input as *const [u64; 4]) }, POSITIONS.to_cells());
       ret[0] = 1;
     }
+    0xDDED_EFC9_1E01_4B73 => {
+      assert_eq!(args.len(), 5);
+      assert_eq!(args[..2], POSITIONS.primary.to_cells());
+      assert_eq!(args[2], u64::from(0.75f32.to_bits()));
+      assert_eq!(args[3] % 16, 0);
+      // SAFETY: both entry points provide a writable vector and float32.
+      unsafe {
+        *(args[3] as *mut Vector3) = POSITIONS.secondary;
+        *(args[4] as *mut f32) = -37.5;
+      }
+      ret[0] = 1;
+    }
     0xAA93_83B0_DA81_FB6C => {
       assert_eq!(args.len(), 1);
       // SAFETY: this command takes a reference to the two-cell object handle.
@@ -58,6 +70,16 @@ fn native_input_records_pass_checked_layouts_and_alignment() {
   unsafe {
     assert_eq!(commands::get_scoped_descriptor_hash(&Guid128(GUID)), 0xABCD);
     assert!(commands::try_set_spatial_context_position_pair(&POSITIONS));
+    let mut position = Vector3::default();
+    let mut heading = 0.0;
+    assert!(commands::try_get_spatial_match_pose(
+      POSITIONS.primary,
+      0.75,
+      &mut position,
+      &mut heading
+    ));
+    assert_eq!(position, POSITIONS.secondary);
+    assert_eq!(heading.to_bits(), (-37.5f32).to_bits());
   }
 
   let engine = Engine::new(Duration::from_millis(200)).expect("the engine starts");
@@ -69,12 +91,15 @@ fn native_input_records_pass_checked_layouts_and_alignment() {
        natives.applyStatValueWithKeyTriple('00000002000000010000000000000003', 4);
        const primary = { x: 1.25, y: -2.5, z: 3.75 };
        const secondary = { x: 4.5, y: 5, z: -6.25 };
+       const [matched, position, heading] = natives.tryGetSpatialMatchPose(primary, 0.75);
        let rejected = false;
        try { natives.trySetSpatialContextPositionPair({ primary }); }
        catch (error) { rejected = error instanceof TypeError; }
        return rejected && found && entity === '000000000000000C0000000000000022' &&
          natives.getScopedDescriptorHash(guid) === 0xABCDn &&
          natives.getObjectReferenceLinkedDword8('000000000000002A0000000000000013') === 37 &&
+         matched && position.x === secondary.x && position.y === secondary.y && position.z === secondary.z &&
+         heading === -37.5 &&
          natives.trySetSpatialContextPositionPair({ primary, secondary });",
       None,
       Instant::now(),

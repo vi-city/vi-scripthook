@@ -148,6 +148,10 @@ fn native_input_records_have_typed_parameters() {
     declared("APPLY_STAT_VALUE_WITH_KEY_TRIPLE"),
     "applyStatValueWithKeyTriple(statId: StatId | null, value: number): void"
   );
+  assert_eq!(
+    declared("TRY_GET_SPATIAL_MATCH_POSE"),
+    "tryGetSpatialMatchPose(position: Vector3, headingRadians: number): [boolean, Vector3, number]"
+  );
 }
 
 #[test]
