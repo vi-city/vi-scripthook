@@ -220,6 +220,8 @@ pub fn costs(costs: vi_js::Costs) -> Answer {
   Answer::Costs(Costs {
     series: costs.series,
     budget_ms: u64::try_from(costs.budget.as_millis()).unwrap_or(u64::MAX),
+    memory_limit: costs.memory_limit,
+    runs_memory: costs.runs_memory,
     first_tick: costs.first_tick,
     frames: costs.frames,
     totals: costs.totals,

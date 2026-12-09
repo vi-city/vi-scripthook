@@ -230,6 +230,7 @@ functions of `natives`.
 | `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)`, `tick(now)`, `eval(source, name, now)` with `eval_result(id)`, `runs()` and `stop_run(id)`, and `costs(series, after, detail, now)`. |
 | `scripts` | The scripts as found in the folder, the registry of those loaded, loading in the order imports ask for, and calls between scripts. |
 | `realm`   | One script's engine: its runtime and context, its time budget, its memory limit.                      |
+| `heap`    | The allocator an engine is given: Rust's own, counting the bytes it has handed out, which is what the engine holds. |
 | `modules` | What a script may import: the resolver and loader, and the module `script:<name>` made for each script imported. |
 | `turned_off` | The scripts turned off: the file `.turned-off`, read and written.                                |
 | `folders` | Where the scripts are taken from: the folders in order, what each gives, and which script of a name two folders have is the one loaded. |
@@ -295,8 +296,12 @@ for the script whose turn it is; a function of another script is on the bill of 
 of code on request that lasts is measured like a script, apart from the others, and what every turn of a tick took
 together is kept beside them, so that a run that is over, or a script that is gone, still counts in the frame it
 ran in. The last 512 ticks are kept, and who asks says which tick it has already, so only the newer ones are told.
-The timers are counted by kind when they are asked for, and the bytes an engine holds are counted for one script at
-a time, the one asked about: counting them walks everything it holds, about a seventh of a millisecond.
+The timers are counted by kind when they are asked for. The bytes an engine holds are told for every script: each
+engine's allocator (`heap`) counts what it hands out and takes back, whether anything is measured or not, so the
+number is there to read and nothing is walked for it. It is what the engine has taken from the heap, which is near
+what the memory limit counts and not the same: QuickJS cuts small values from blocks of 4 KB, whose free room is
+held here and not counted there. The runs of code on request share an engine, whose bytes are told once, apart
+from theirs, beside how many bytes an engine may hold.
 
 ## Tests
 

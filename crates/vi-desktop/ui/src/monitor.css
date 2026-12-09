@@ -143,9 +143,9 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   width: 176px;
-  padding-bottom: 18px;
+  padding-bottom: 2px;
 }
 
 .total-row {
@@ -378,10 +378,6 @@
   white-space: nowrap;
 }
 
-.detail-head .memory {
-  color: var(--text-faint);
-  font: 11px var(--font-mono);
-}
 
 .detail-section {
   display: flex;
@@ -422,6 +418,23 @@
   align-items: center;
   gap: 8px;
   color: var(--text-muted);
+}
+
+.gauge {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.gauge .part {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.gauge.nearly-full .part {
+  background: var(--warn);
 }
 
 .legend .swatch {

@@ -70,6 +70,10 @@ export type CostRow = {
   slowest_ago_s: number;
   commands: number;
   timers: Timers;
+  /** The bytes its engine holds; for code run on request, the engine all such code shares. */
+  memory: number;
+  /** How many more bytes than when the stretch began: fewer, when below zero. */
+  memory_grew: number;
   history: number[];
   /** How long ago the engine stopped a turn of it at the budget. */
   stopped_ago_s: number | null;
@@ -79,7 +83,6 @@ export type CostDetail = {
   name: string;
   in_commands_ms: number;
   commands: { name: string; calls: number; ms: number }[];
-  memory: number | null;
 };
 
 /** What the scripts cost (`resources.rs`). `frames` is none until the game has told of some. */
@@ -90,6 +93,9 @@ export type Monitor = {
   slowest_ms: number;
   commands: number;
   budget_ms: number;
+  /** The bytes every engine holds together, and how many one engine may. */
+  memory: number;
+  memory_limit: number;
   chart: number[];
   scripts: CostRow[];
   detail: CostDetail | null;

@@ -265,11 +265,13 @@ fn the_costs_are_asked_for_from_where_the_last_answer_ended_and_kept_between() {
       command_micros: 0,
       by_command: Vec::new(),
       timers: Timers::default(),
-      memory: None,
+      memory: Some(1 << 20),
     };
     Answer::Costs(Costs {
       series: 7,
       budget_ms: 200,
+      memory_limit: 64 << 20,
+      runs_memory: 1 << 20,
       first_tick: after + 1,
       frames: vec![10_000; 4],
       totals: vec![2000; 4],

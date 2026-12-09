@@ -87,7 +87,49 @@ fn a_script_is_billed_for_the_commands_it_calls_and_the_one_asked_about_for_each
   assert!(caller.memory.is_some_and(|bytes| bytes > 0));
 
   let quiet = of(&costs, "quiet.js");
-  assert_eq!((quiet.commands, quiet.by_command.len(), quiet.memory), (0, 0, None));
+  assert_eq!((quiet.commands, quiet.by_command.len()), (0, 0));
+}
+
+#[test]
+fn each_script_is_told_with_the_bytes_its_engine_holds() {
+  let start = Instant::now();
+  let big = "const kept = new Uint8Array(4 << 20); setInterval(() => kept.length, 1000);";
+  let engine = engine(&[("big.js", big), ("small.js", "setInterval(() => {}, 1000);")], start);
+  let costs = engine.costs(0, 0, None, start);
+  let held = |name: &str| of(&costs, name).memory.expect("a script has an engine of its own");
+  assert!(held("small.js") > 0);
+  assert!(
+    held("big.js") >= held("small.js") + (4 << 20),
+    "four megabytes more: {} and {}",
+    held("big.js"),
+    held("small.js")
+  );
+  assert_eq!(costs.memory_limit, 64 << 20);
+}
+
+#[test]
+fn what_an_engine_lets_go_of_is_counted_no_longer() {
+  let start = Instant::now();
+  let engine = engine(&[], start);
+  let held = || engine.costs(0, 0, None, start).runs_memory;
+  let before = held();
+  assert!(before > 0);
+  let run = |source: &str| {
+    let id = engine.eval(source, None, start).expect("the code compiles");
+    assert_eq!(engine.eval_result(id), Some(Ok("undefined".to_owned())));
+  };
+  run("globalThis.kept = new Uint8Array(4 << 20);");
+  assert!(
+    held() >= before + (4 << 20),
+    "four megabytes more than {before}: {}",
+    held()
+  );
+  run("globalThis.kept = null;");
+  assert!(
+    held() < before + (1 << 20),
+    "the four megabytes are given back: {} after {before}",
+    held()
+  );
 }
 
 #[test]
@@ -184,7 +226,8 @@ fn each_run_of_code_on_request_has_a_bill_of_its_own_under_its_number_and_name()
   assert_eq!(unnamed.run, Some(Run { id: second, name: None }));
   assert_eq!((unnamed.commands, unnamed.timers.intervals), (6, 1));
   assert_eq!(unnamed.by_command[0].calls, 6);
-  assert!(unnamed.memory.is_some());
+  assert_eq!(unnamed.memory, None, "the runs share an engine");
+  assert!(costs.runs_memory > 0);
 }
 
 #[test]

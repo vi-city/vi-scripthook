@@ -63,7 +63,8 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   copy what crosses (`exchange`); the scripts come from one folder or several, the first to have a name keeping it
   (`folders`); a script named in `.turned-off` is not loaded (`turned_off`). It also runs code on
   request and gives its value back as text (`eval`), says how a command looks to a script, in TypeScript's
-  notation (`declare`), measures what each script costs while that is asked for (`meter`), and hands what a
+  notation (`declare`), measures what each script costs while that is asked for (`meter`), counts the bytes each
+  engine holds (`heap`), and hands what a
   script asks of its documents (`ui`: RML and RCSS shown in the game's picture) to the host. It knows nothing of
   Windows or the process, and its tests run scripts against a stand-in for the game.
 - `crates/vi-link` (`vi-link`): the link between the scripthook in the game and the programs that drive it — the
@@ -155,7 +156,7 @@ Hard requirements:
    `child.rs` (the job object that ends a started program);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
    `crates/vi-natives/src/generated/` (the generated wrappers) and `invoker.rs` (the host's function pointer);
-   `crates/vi-js/src/bridge.rs` (a script's call of a command);
+   `crates/vi-js/src/bridge.rs` (a script's call of a command) and `heap.rs` (the allocator QuickJS is given);
    `crates/vi-rml/src/ffi.rs` and `ui.rs` (the C++ layer over RmlUi), `window.rs` (Windows' windows) and
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
