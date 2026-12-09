@@ -128,6 +128,7 @@ fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Set
     game.base,
     &game.view,
     natives.get(&vi_natives::scoped_event::ADVANCE_EVENT_CURSOR).copied(),
+    natives.get(&vi_natives::scoped_event::DISPATCH_SCOPED_EVENT).copied(),
   );
   script_table::register(
     game.base,

@@ -357,6 +357,14 @@ checks whether there is more data and leaves the cursor in place. Read each list
 script tick and prepare a new list after switching categories. An unavailable registry or stale
 list throws. Rust callers use `vi_natives::scoped_event::advance_cursor`.
 
+`natives.dispatchScopedScriptOperation(eventCategory, eventIndex)` reads a slot from the same
+prepared list. It returns `[status, payload]`. A missing slot gives `[5, null]`. For a verified
+layout with status zero, `payload.bytes` is an owned `Uint8Array`. If the record has a managed
+field, `payload.reference` gives its byte offset and its value as a string, `Uint32Array`,
+`BigUint64Array`, or `null`. The corresponding eight bytes in `payload.bytes` are zeroed.
+The stock host currently handles verified category-0 event layouts. It throws for an unsupported
+layout before invoking its serializer. The Rust entry point is `vi_natives::scoped_event::dispatch`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

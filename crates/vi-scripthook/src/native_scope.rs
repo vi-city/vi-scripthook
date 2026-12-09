@@ -108,6 +108,15 @@ pub(crate) fn with_gps_types<T>(destination: &GpsDestination, call: impl FnOnce(
   Some(call(descriptors))
 }
 
+pub(crate) fn with_native_roots<T>(call: impl FnOnce() -> T) -> Option<T> {
+  if !in_tick() || SCRIPT_TYPES.get().is_none() {
+    return None;
+  }
+  // SAFETY: registration verified the root scanner and the active tick has the VM's TLS.
+  let (_depth, ()) = unsafe { NativeDepth::enter(|_| Some(())) }?;
+  Some(call())
+}
+
 struct NativeDepth {
   counter: *mut i32,
   previous: i32,

@@ -474,7 +474,7 @@ fn resolve_entity_references(ctx: &Ctx<'_>, handles: &[Entity]) -> rquickjs::Res
 
 fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
   if scoped_event::handles(native.hash) {
-    return scoped_event::call(ctx, args);
+    return scoped_event::call(ctx, native.hash, args);
   }
   if script_table::handles(native.hash) {
     return script_table::call(ctx, native.hash, args);

@@ -1,5 +1,7 @@
 //! The current script's event list and category registries in build 1.0.2.1.
 
+pub mod payload;
+
 use std::ops::Range;
 
 use crate::{pe::ImageView, vm::verified_rva};

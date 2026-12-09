@@ -41,6 +41,12 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
       .ok_or(vm::VmError::NotFound),
   );
   println!("events    scoped event list and category registries {event_list}");
+  let writers = vi_core::scoped_event::payload::verified_writers(&image);
+  let dispatch = place(vi_core::scoped_event::payload::dispatch_rva(&image).ok_or(vm::VmError::NotFound));
+  println!(
+    "events    scoped payload dispatch {dispatch}, {} verified serializers",
+    writers.len()
+  );
 
   if !prototypes.exists() {
     println!("prototypes {} not found: nothing to compare with", prototypes.display());

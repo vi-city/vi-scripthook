@@ -57,3 +57,59 @@ fn scoped_event_cursor_returns_only_written_hashes_and_rejects_bad_arguments() {
   let id = engine.eval(script, None, Instant::now()).expect("run script");
   assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
 }
+
+#[test]
+fn scoped_event_dispatch_returns_owned_bytes_and_typed_references() {
+  use vi_natives::scoped_event::{DispatchResult, EventPayload, EventReference, ReferenceValue, set_dispatcher};
+
+  set_dispatcher(|category, index| {
+    if category != 0 {
+      return Err(ReadError::UnsupportedPayload);
+    }
+    let payload = match index {
+      0 => Some(EventPayload {
+        bytes: vec![0xAB; 4],
+        reference: None,
+      }),
+      1 => Some(EventPayload {
+        bytes: vec![0; 24],
+        reference: Some(EventReference {
+          offset: 16,
+          value: Some(ReferenceValue::Qwords(vec![u64::MAX, 42])),
+        }),
+      }),
+      2 => Some(EventPayload {
+        bytes: vec![0; 8],
+        reference: Some(EventReference {
+          offset: 0,
+          value: Some(ReferenceValue::Text("Objective".into())),
+        }),
+      }),
+      _ => None,
+    };
+    Ok(DispatchResult {
+      status: if payload.is_some() { 0 } else { 5 },
+      payload,
+    })
+  })
+  .expect("test serializer");
+  let engine = Engine::new(Duration::from_millis(200)).expect("test engine");
+  let script = r"
+    const read = natives.dispatchScopedScriptOperation;
+    const [ok, data] = read(0, 0);
+    if (ok !== 0 || !(data.bytes instanceof Uint8Array) || data.bytes.join(',') !== '171,171,171,171' ||
+        data.reference !== null) return false;
+    const [packet, fields] = read(0, 1);
+    if (packet !== 0 || fields.reference.offset !== 16 ||
+        !(fields.reference.value instanceof BigUint64Array) || fields.reference.value[0] !== 18446744073709551615n ||
+        fields.reference.value[1] !== 42n || fields.bytes.some(byte => byte !== 0)) return false;
+    const [printed, text] = read(0, 2);
+    if (printed !== 0 || text.reference.value !== 'Objective') return false;
+    const [missing, absent] = read(0, 3);
+    if (missing !== 5 || absent !== null) return false;
+    try { read(1, 0); } catch (error) { return error.message.includes('layout'); }
+    return false;
+  ";
+  let id = engine.eval(script, None, Instant::now()).expect("run script");
+  assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
+}

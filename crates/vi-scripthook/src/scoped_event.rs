@@ -2,6 +2,8 @@
 
 #![allow(unsafe_code)]
 
+mod payload;
+
 use std::{mem, sync::OnceLock};
 
 use vi_core::{
@@ -27,7 +29,7 @@ struct Events {
 
 static EVENTS: OnceLock<Events> = OnceLock::new();
 
-pub(crate) fn register(base: usize, image: &ImageView<'_>, handler: Option<u32>) {
+pub(crate) fn register(base: usize, image: &ImageView<'_>, handler: Option<u32>, dispatch: Option<u32>) {
   let Some(events) = Events::from_image(base, image, handler) else {
     tracing::warn!("scoped event lookup is unavailable on this image");
     return;
@@ -39,6 +41,7 @@ pub(crate) fn register(base: usize, image: &ImageView<'_>, handler: Option<u32>)
   if let Err(error) = api::set_reader(read_types) {
     tracing::warn!(%error, "scoped event reader registration rejected");
   }
+  payload::register(image, dispatch);
 }
 
 impl Events {
@@ -74,8 +77,7 @@ impl Events {
     (thread != 0).then(|| thread + SCRIPT_EVENTS)
   }
 
-  fn event_hash(&self, category: u32, layout: Registry, object: usize) -> Option<u32> {
-    let id = read(object.checked_add(layout.event_id)?).map(u32::from_le_bytes)?;
+  fn event_hash(&self, category: u32, id: u32) -> Option<u32> {
     if category != 0 {
       return Some(id);
     }
@@ -86,7 +88,56 @@ impl Events {
   }
 }
 
-fn read_types(category: u32, cursor: u32, capacity: u32) -> Result<EventTypes, ReadError> {
+struct EventList {
+  layout: Registry,
+  count: u32,
+  context: usize,
+}
+
+struct EventPool {
+  layout: Registry,
+  registry: usize,
+  indices: usize,
+  active: u32,
+}
+
+impl EventPool {
+  fn object(&self, index: u32) -> Result<usize, ReadError> {
+    event_object(self.layout, self.registry, self.indices, index, self.active).ok_or(ReadError::StaleList)
+  }
+}
+
+impl EventList {
+  fn pool(&self, base: usize) -> Result<EventPool, ReadError> {
+    let layout = self.layout;
+    let registry = pointer(base + layout.global as usize).ok_or(ReadError::StaleList)?;
+    let indices = pointer(self.context + EVENT_INDICES).ok_or(ReadError::StaleList)?;
+    let active = read(
+      registry
+        .checked_add(layout.count_offset())
+        .ok_or(ReadError::StaleList)?,
+    )
+    .map(u32::from_le_bytes)
+    .ok_or(ReadError::StaleList)?;
+    Ok(EventPool {
+      layout,
+      registry,
+      indices,
+      active,
+    })
+  }
+
+  fn event_id(&self, object: usize) -> Result<u32, ReadError> {
+    read(object.checked_add(self.layout.event_id).ok_or(ReadError::StaleList)?)
+      .map(u32::from_le_bytes)
+      .ok_or(ReadError::StaleList)
+  }
+}
+
+fn with_event_list<T>(
+  category: u32,
+  f: impl FnOnce(&Events, &EventList) -> Result<T, ReadError>,
+) -> Result<T, ReadError> {
   let layout = Registry::for_category(category).ok_or(ReadError::InvalidCategory)?;
   let events = EVENTS.get().ok_or(ReadError::Unavailable)?;
   let _script = events.scripts.try_acquire().ok_or(ReadError::Unavailable)?;
@@ -98,29 +149,35 @@ fn read_types(category: u32, cursor: u32, capacity: u32) -> Result<EventTypes, R
   if count > u32::from(layout.slots) {
     return Err(ReadError::StaleList);
   }
-  let range = scoped_event::batch(cursor, capacity, count);
-  let mut result = EventTypes {
-    has_more: range.end < count,
-    cursor: range.end,
-    hashes: Vec::with_capacity(range.len()),
-  };
-  if range.is_empty() {
-    return Ok(result);
+  f(events, &EventList { layout, count, context })
+}
+
+fn read_types(category: u32, cursor: u32, capacity: u32) -> Result<EventTypes, ReadError> {
+  with_event_list(category, |events, list| list.types(events, category, cursor, capacity))
+}
+
+impl EventList {
+  fn types(&self, events: &Events, category: u32, cursor: u32, capacity: u32) -> Result<EventTypes, ReadError> {
+    let count = self.count;
+    let range = scoped_event::batch(cursor, capacity, count);
+    let mut result = EventTypes {
+      has_more: range.end < count,
+      cursor: range.end,
+      hashes: Vec::with_capacity(range.len()),
+    };
+    if range.is_empty() {
+      return Ok(result);
+    }
+    let pool = self.pool(events.base)?;
+    for index in range {
+      let object = pool.object(index)?;
+      let id = self.event_id(object)?;
+      result
+        .hashes
+        .push(events.event_hash(category, id).ok_or(ReadError::StaleList)?);
+    }
+    Ok(result)
   }
-  let global = pointer(events.base + layout.global as usize).ok_or(ReadError::StaleList)?;
-  let indices = pointer(context + EVENT_INDICES).ok_or(ReadError::StaleList)?;
-  let active = read(global.checked_add(layout.count_offset()).ok_or(ReadError::StaleList)?)
-    .map(u32::from_le_bytes)
-    .ok_or(ReadError::StaleList)?;
-  for index in range {
-    let object = event_object(layout, global, indices, index, active).ok_or(ReadError::StaleList)?;
-    result.hashes.push(
-      events
-        .event_hash(category, layout, object)
-        .ok_or(ReadError::StaleList)?,
-    );
-  }
-  Ok(result)
 }
 
 fn event_object(layout: Registry, registry: usize, indices: usize, index: u32, active: u32) -> Option<usize> {
