@@ -184,11 +184,20 @@ pub struct GpsRequestRvas {
   pub apply: u32,
   pub reset: u32,
   pub merge_flags: u32,
+  pub manager: u32,
 }
 
 /// Checks the request and its two constructor binders. Each takes the same reentrant script lock
 /// and passes the address of the caller's object reference slot to its worker.
 pub fn gps_request_routines(image: &ImageView<'_>) -> Option<GpsRequestRvas> {
+  // The worker calls 0x140936F40 for the manager, then 0x142A780B0. Its callee takes manager+0x10.
+  verified_rva(image, 0x0093_6F40, "48 8B 15 41 0F 29 07 48 89 C8 48 89 10 C3")?;
+  verified_rva(image, 0x02A7_80B0, "56 48 83 EC 20 48 89 D6 E8 23 00 00 00 48 8B 4E 48")?;
+  verified_rva(
+    image,
+    0x02A7_8114,
+    "4C 8D 7F 10 4C 89 F9 E8 20 CA 58 FD 48 0F BE 03 8A 53 02",
+  )?;
   Some(GpsRequestRvas {
     apply: verified_rva(
       image,
@@ -208,6 +217,70 @@ pub fn gps_request_routines(image: &ImageView<'_>) -> Option<GpsRequestRvas> {
       "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 28 48 8D 3D 2A 6F EC 06 48 89 F9 \
        E8 82 75 3F FC 48 8B 06 48 8B 08 E8 D7 F7 01 00",
     )?,
+    manager: 0x07BC_7E88,
+  })
+}
+
+pub struct GpsRecordingRvas {
+  pub provider: u32,
+  pub vtable: u32,
+  pub find_recording: u32,
+  pub find_slot: u32,
+  pub slots: u32,
+}
+
+/// Build 1.0.2.1. GPS mode 1 finds a waypoint recording through provider slot +0x58.
+/// The streaming update and unload routines use the lock at recording slot +0x28.
+pub fn gps_recording_routines(image: &ImageView<'_>) -> Option<GpsRecordingRvas> {
+  for (rva, code) in [
+    (
+      0x02A7_8424,
+      "48 8B 0D 65 A3 1B 05 41 8B 52 18 48 8B 01 FF 50 58 48 85 C0 0F 84 E7 03 00 00 0F B7 50 08",
+    ),
+    (
+      0x02A7_86E0,
+      "4C 8B 08 49 FF C0 C4 C1 78 28 04 11 4D 8B 8E F8 F9 02 00 48 83 C2 50",
+    ),
+    (
+      0x059F_5680,
+      "48 83 EC 38 C5 F8 29 74 24 20 48 8D 05 1F F2 7A 00 48 8D 0D C0 BC AE 01",
+    ),
+    (0x022A_D120, "89 D1 E9 99 7A 9F FF"),
+    (0x01CA_4BC0, "E9 9B FB FF FF"),
+    (
+      0x01CA_4760,
+      "48 83 EC 28 E8 17 A8 CA 00 66 83 F8 FF 74 16 48 0F BF C0 48 8D 0D 46 0C F1 05 48 8D 04 C0 48 8B 44 C1 08",
+    ),
+    (
+      0x01CA_47AD,
+      "48 8D 0C C0 48 83 7C CA 08 00 41 0F 94 C0 0F 95 C0 41 08 D8 75 0F 48 8D 04 CA 83 78 14 00 0F 95",
+    ),
+    (
+      0x01A3_6BF0,
+      "56 48 83 EC 20 31 C0 48 89 CE 89 01 C7 41 18 FF FF FF 0F B9 7F 00 00 00 48 89 4E 30 48 B9 00 00 00 00 FF FF FF FF 48 89 4E 28",
+    ),
+    (
+      0x0294_EE90,
+      "48 8D 79 28 48 89 CE 48 89 F9 E8 A1 5C 6B FD 48 8B 46 08 48 85 C0 74 1C",
+    ),
+    (
+      0x0294_F164,
+      "48 89 D9 E8 D4 59 6B FD 48 8D 4E 18 48 89 FA E8 C8 77 5C 02 8B 44 24 2C",
+    ),
+  ] {
+    verified_rva(image, rva, code)?;
+  }
+  let find_slot = verified_rva(
+    image,
+    0x0294_EF80,
+    "48 8D 15 39 64 26 05 31 C0 39 0A 74 13 48 FF C0 48 83 C2 48 48 3D 96 00 00 00 75 ED 66 B8 FF FF C3",
+  )?;
+  Some(GpsRecordingRvas {
+    provider: 0x07C3_2790,
+    vtable: 0x061A_48B0,
+    find_recording: 0x022A_D120,
+    find_slot,
+    slots: 0x07BB_53C0,
   })
 }
 

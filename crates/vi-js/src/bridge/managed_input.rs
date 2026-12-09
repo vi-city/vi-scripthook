@@ -48,7 +48,9 @@ impl ManagedInput {
         .ok_or_else(|| Exception::throw_message(ctx, "AnimationData is unavailable on this script thread"))?,
       Self::Gps(request) => {
         vi_natives::with_gps_request(request, |reference| invoke(reference.as_cell())).map_err(|error| match error {
-          GpsRequestError::Unavailable => Exception::throw_message(ctx, &error.to_string()),
+          GpsRequestError::Unavailable | GpsRequestError::RecordingUnavailable(_) => {
+            Exception::throw_message(ctx, &error.to_string())
+          }
           _ => Exception::throw_type(ctx, &error.to_string()),
         })?
       }

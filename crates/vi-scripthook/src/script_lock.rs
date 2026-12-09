@@ -39,6 +39,16 @@ impl ScriptLock {
     }
     Some(Guard(self))
   }
+
+  /// # Safety
+  /// The address is a live instance of the game's lock type with the same ABI.
+  pub(crate) unsafe fn at(&self, address: usize) -> Self {
+    Self {
+      address,
+      try_lock: self.try_lock,
+      unlock: self.unlock,
+    }
+  }
 }
 
 impl Drop for Guard<'_> {

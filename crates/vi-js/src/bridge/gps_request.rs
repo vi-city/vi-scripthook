@@ -47,9 +47,18 @@ fn destination<'js>(ctx: &Ctx<'js>, value: &Value<'js>) -> rquickjs::Result<GpsD
       Ok(GpsDestination::Blip { blip })
     }
     "points" => points(ctx, object),
+    "waypointRecording" => {
+      let recording_key = unsigned(object, "recordingKey")?
+        .ok_or_else(|| Exception::throw_type(ctx, &GpsRequestError::RecordingKey.to_string()))?;
+      let route_option = object.get::<_, Option<bool>>("routeOption")?.unwrap_or(true);
+      Ok(GpsDestination::WaypointRecording {
+        recording_key,
+        route_option,
+      })
+    }
     _ => Err(Exception::throw_type(
       ctx,
-      "GPS destination kind must be position, blip or points",
+      "GPS destination kind must be position, blip, points or waypointRecording",
     )),
   }
 }

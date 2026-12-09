@@ -17,6 +17,8 @@ pub enum GpsDestination {
   Blip { blip: u32 },
   /// Use the supplied points. The native reads the final point, so the array must be nonempty.
   Points { points: Vec<Vector3>, route_option: bool },
+  /// Use every point of a waypoint recording already loaded in the game.
+  WaypointRecording { recording_key: u32, route_option: bool },
 }
 
 /// Inputs to the game's managed GpsRequest constructor. Unspecified settings use the native defaults.
@@ -44,6 +46,7 @@ impl GpsRequest {
         Err(GpsRequestError::PointCount)
       }
       GpsDestination::Points { points, .. } if !points.iter().all(finite) => Err(GpsRequestError::Point),
+      GpsDestination::WaypointRecording { recording_key: 0, .. } => Err(GpsRequestError::RecordingKey),
       _ => Ok(()),
     }
   }
@@ -55,6 +58,8 @@ pub enum GpsRequestError {
   Blip,
   Point,
   PointCount,
+  RecordingKey,
+  RecordingUnavailable(u32),
   Unavailable,
 }
 
@@ -65,6 +70,8 @@ impl fmt::Display for GpsRequestError {
       Self::Blip => f.write_str("GPS blip must be a positive signed 32-bit handle"),
       Self::Point => f.write_str("GPS coordinates must be finite float32 values"),
       Self::PointCount => write!(f, "GPS route requires 1 through {} points", GpsRequest::MAX_POINTS),
+      Self::RecordingKey => f.write_str("GPS recording key must be a nonzero unsigned 32-bit hash"),
+      Self::RecordingUnavailable(key) => write!(f, "GPS recording {key:#010X} is unavailable or empty"),
       Self::Unavailable => f.write_str("GPS requests are unavailable on this script thread"),
     }
   }

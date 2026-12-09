@@ -32,6 +32,16 @@ fn host(request: &GpsRequest, call: &mut dyn FnMut(u64)) -> Result<(), GpsReques
       assert_eq!(*position, Vector3::new(1.0, 2.0, 3.0));
       assert!(entity.is_none());
     }
+    GpsDestination::WaypointRecording { recording_key: 30, .. } => {
+      return Err(GpsRequestError::RecordingUnavailable(30));
+    }
+    GpsDestination::WaypointRecording {
+      recording_key,
+      route_option,
+    } => {
+      assert_eq!(*recording_key, 29);
+      assert!(*route_option);
+    }
   }
   let root = OBJECT;
   SLOT.set(&raw const root as u64);
@@ -77,11 +87,17 @@ fn gps_uses_a_root_slot_and_validates_before_invocation() {
      if (call({slot: 2, destination: points, style: 7, flags}) !== undefined) return false;
      call({ slot: 2, destination: { kind: 'position', position } });
      call({ slot: 2, destination: { kind: 'blip', blip: 17 } });
+     call({ slot: 2, destination: { kind: 'waypointRecording', recordingKey: 29 } });
+     try { call({ slot: 2, destination: { kind: 'waypointRecording', recordingKey: 30 } }); return false; }
+     catch (error) {
+       if (error instanceof TypeError || !error.message.includes('GPS recording')) return false;
+     }
      for (const request of [undefined, { slot: 4, destination: points },
          { slot: 2, destination: { ...points, points: [] } },
          { slot: 2, destination: { ...points, points: [{ ...position, x: 1e50 }] } },
          { slot: 2, destination: { kind: 'blip', blip: -1 } },
-         { slot: 2, destination: { kind: 'blip', blip: 0.5 } }]) {
+         { slot: 2, destination: { kind: 'blip', blip: 0.5 } },
+         { slot: 2, destination: { kind: 'waypointRecording', recordingKey: 0 } }]) {
        try { call(request); return false; } catch (error) {
          if (!(error instanceof TypeError)) return false;
        }
@@ -106,6 +122,6 @@ fn gps_uses_a_root_slot_and_validates_before_invocation() {
     unsafe { vi_natives::commands::apply_script_context_slot_parameters(&reference) };
   })
   .expect("stand-in could allocate");
-  assert_eq!(CALLS.get(), 4);
+  assert_eq!(CALLS.get(), 5);
   assert_eq!(SLOT.get(), 0);
 }

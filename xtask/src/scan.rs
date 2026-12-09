@@ -164,6 +164,12 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
       .ok_or(vm::VmError::NotFound),
   );
   println!("gps       request binder and constructor {gps}");
+  let recordings = place(
+    vm::gps_recording_routines(image)
+      .map(|rvas| rvas.find_slot)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("gps       waypoint recording lookup {recordings}");
   let emergent_table = place(
     vm::indexed_emergent_table(image)
       .map(|rvas| rvas.lookup)

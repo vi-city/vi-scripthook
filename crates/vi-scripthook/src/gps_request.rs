@@ -2,6 +2,8 @@
 
 #![allow(unsafe_code)]
 
+mod recording;
+
 use std::{cell::UnsafeCell, hint::black_box, mem, ptr, sync::OnceLock};
 
 use vi_core::{
@@ -10,6 +12,7 @@ use vi_core::{
   vm,
 };
 use vi_natives::{GpsDestination, GpsRequest, GpsRequestError, Vector3};
+use vi_process::memory;
 
 use crate::{
   native_scope::{self, GpsTypes},
@@ -22,6 +25,8 @@ type StoreRef = unsafe extern "win64" fn(*mut usize, usize) -> u8;
 
 struct Vm {
   lock: ScriptLock,
+  manager: usize,
+  recordings: Option<recording::Registry>,
   new_object: NewObject,
   new_array: NewArray,
   store_ref: StoreRef,
@@ -57,6 +62,8 @@ impl Vm {
     Some(unsafe {
       Self {
         lock: ScriptLock::new(at(vm::SCRIPT_LOCK), at(try_lock), at(unlock)),
+        manager: at(commands.manager),
+        recordings: recording::Registry::from_image(base, image),
         new_object: mem::transmute::<usize, NewObject>(at(allocate)),
         new_array: mem::transmute::<usize, NewArray>(at(array.allocate)),
         store_ref: mem::transmute::<usize, StoreRef>(at(array.store_ref)),
@@ -138,9 +145,33 @@ impl Vm {
       }
       (self.store_ref)(root.get().add(0x30).cast(), destination.get() as usize);
     }
-    call(root.slot());
+    // SAFETY: the game publishes the GPS manager and its lock before running the script VM.
+    let manager_lock = unsafe { self.manager_lock() }.ok_or(GpsRequestError::Unavailable)?;
+    let _manager = manager_lock.try_acquire().ok_or(GpsRequestError::Unavailable)?;
+    if let GpsDestination::WaypointRecording { recording_key, .. } = request.destination {
+      let registry = self.recordings.as_ref().ok_or(GpsRequestError::Unavailable)?;
+      // SAFETY: the surrounding scope holds the script and manager locks in that order and keeps the request rooted.
+      unsafe { registry.with_recording(recording_key, &self.lock, || call(root.slot())) }?;
+    } else {
+      call(root.slot());
+    }
     black_box((&root, &flags, &destination));
     Ok(())
+  }
+
+  /// # Safety
+  /// The mapped build owns the active GPS manager through the current script tick.
+  unsafe fn manager_lock(&self) -> Option<ScriptLock> {
+    let mut manager = [0; size_of::<usize>()];
+    if !memory::read(self.manager, &mut manager) {
+      return None;
+    }
+    let manager = usize::from_le_bytes(manager);
+    if manager == 0 {
+      return None;
+    }
+    // SAFETY: 0x142A78114 takes this same lock in the live manager the script tick uses.
+    Some(unsafe { self.lock.at(manager + 0x10) })
   }
 
   /// # Safety
@@ -180,6 +211,16 @@ impl Vm {
           }
           root.get().add(0x0C).cast::<u32>().write(u32::from(*route_option));
           (self.store_ref)(root.get().add(0x18).cast(), array as usize);
+        }
+        GpsDestination::WaypointRecording {
+          recording_key,
+          route_option,
+        } => {
+          root
+            .get()
+            .add(8)
+            .cast::<[u32; 3]>()
+            .write([1, u32::from(*route_option), *recording_key]);
         }
       }
     }
