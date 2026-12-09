@@ -1666,18 +1666,19 @@ pub unsafe fn dispatch_scoped_script_operation(
   __ret[0] as i32
 }
 
-/// `DISPATCH_TYPED_EVENT_TO_TARGET` (`0x9B712EB409038D31`), name confidence 97 of 100. No return value.
+/// `DISPATCH_TYPED_EVENT_TO_TARGET` (`0x9B712EB409038D31`), name confidence 97 of 100. Copies the typed payload into
+/// the script event queue. The live type supplies its byte size and event hash.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn dispatch_typed_event_to_target(
-  target: *const ::core::ffi::c_void,
+  payload: *const ::core::ffi::c_void,
   event_type: crate::types::ManagedType,
-  event_code: u16,
+  scope_hint: u32,
 ) {
-  let mut __args = [target as u64, event_type.0[0], u64::from(event_code)];
+  let mut __args = [payload as u64, event_type.0[0], u64::from(scope_hint)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9B712EB409038D31, &mut __args, &mut []) };
 }

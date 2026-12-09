@@ -29,7 +29,13 @@ struct Events {
 
 static EVENTS: OnceLock<Events> = OnceLock::new();
 
-pub(crate) fn register(base: usize, image: &ImageView<'_>, handler: Option<u32>, dispatch: Option<u32>) {
+pub(crate) fn register(
+  base: usize,
+  image: &ImageView<'_>,
+  handler: Option<u32>,
+  dispatch: Option<u32>,
+  enqueue: Option<u32>,
+) {
   let Some(events) = Events::from_image(base, image, handler) else {
     tracing::warn!("scoped event lookup is unavailable on this image");
     return;
@@ -42,6 +48,7 @@ pub(crate) fn register(base: usize, image: &ImageView<'_>, handler: Option<u32>,
     tracing::warn!(%error, "scoped event reader registration rejected");
   }
   payload::register(image, dispatch);
+  payload::register_enqueue(base, image, enqueue);
 }
 
 impl Events {

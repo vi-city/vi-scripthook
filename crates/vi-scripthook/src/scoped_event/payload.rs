@@ -12,7 +12,9 @@ use vi_core::{
 use vi_natives::scoped_event::{self as api, DispatchResult, EventPayload, EventReference, ReadError, ReferenceValue};
 use vi_process::memory;
 
-use super::{EventList, Events, pointer, read, with_event_list};
+use super::{EVENTS, Events, pointer, read, with_event_list};
+
+type Enqueue = unsafe extern "win64" fn(u32, *const u8, u32);
 
 type Serialize = unsafe extern "win64" fn(usize, *mut u8, u32) -> i32;
 
@@ -20,6 +22,32 @@ type Serialize = unsafe extern "win64" fn(usize, *mut u8, u32) -> i32;
 struct Output([u8; payload::MAX_BYTES]);
 
 static WRITERS: OnceLock<Vec<Writer>> = OnceLock::new();
+static ENQUEUER: OnceLock<Enqueue> = OnceLock::new();
+
+pub(super) fn register_enqueue(base: usize, image: &ImageView<'_>, handler: Option<u32>) {
+  let Some((_, rva)) = payload::typed_enqueue_rvas(image).filter(|(binder, _)| Some(*binder) == handler) else {
+    tracing::warn!("typed script event enqueue is unavailable on this image");
+    return;
+  };
+  // SAFETY: the matched worker takes the script hash, bytes and an unsigned length.
+  let enqueue = unsafe { mem::transmute::<usize, Enqueue>(base + rva as usize) };
+  if ENQUEUER.set(enqueue).is_err() {
+    return;
+  }
+  if let Err(error) = api::set_enqueuer(enqueue_event) {
+    tracing::warn!(%error, "typed script event enqueuer registration rejected");
+  }
+}
+
+fn enqueue_event(hash: u32, record: &[u8]) -> Result<(), ReadError> {
+  let events = EVENTS.get().ok_or(ReadError::Unavailable)?;
+  let _script = events.scripts.try_acquire().ok_or(ReadError::Unavailable)?;
+  let enqueue = ENQUEUER.get().ok_or(ReadError::Unavailable)?;
+  // SAFETY: vi-natives checked that the byte count exactly matches the untraced record type.
+  // The worker copies those bytes synchronously under the same script lock as its native binder.
+  unsafe { enqueue(hash, record.as_ptr(), record.len() as u32) };
+  Ok(())
+}
 
 pub(super) fn register(image: &ImageView<'_>, handler: Option<u32>) {
   if payload::dispatch_rva(image).is_none_or(|verified| Some(verified) != handler)
@@ -46,29 +74,36 @@ fn dispatch(category: u32, index: u32) -> Result<DispatchResult, ReadError> {
       });
     }
     let object = list.pool(events.base)?.object(index)?;
-    let layout = event_layout(category, events, list, object)?;
-    let target = serializer(events, object, layout).ok_or(ReadError::UnsupportedPayload)?;
+    let id = list.event_id(object)?;
+    let hash = events.event_hash(category, id).ok_or(ReadError::StaleList)?;
+    let (target, layout) = serializer(events.base, object, category, id, hash).ok_or(ReadError::UnsupportedPayload)?;
     crate::native_scope::with_native_roots(|| serialize(events, object, target, layout))
       .ok_or(ReadError::Unavailable)?
   })
 }
 
-fn event_layout(category: u32, events: &Events, list: &EventList, object: usize) -> Result<Layout, ReadError> {
-  let id = list.event_id(object)?;
-  let hash = events.event_hash(category, id).ok_or(ReadError::StaleList)?;
-  payload::layout(category, id, hash).ok_or(ReadError::UnsupportedPayload)
-}
-
-fn serializer(events: &Events, object: usize, layout: Layout) -> Option<Serialize> {
-  let target = pointer(pointer(object)?.checked_add(payload::WRITER_SLOT)?)?;
-  let rva = u32::try_from(target.checked_sub(events.base)?).ok()?;
+fn serializer(base: usize, object: usize, category: u32, id: u32, hash: u32) -> Option<(Serialize, Layout)> {
+  let vtable = pointer(object)?;
+  let target = pointer(vtable.checked_add(payload::WRITER_SLOT)?)?;
+  let rva = u32::try_from(target.checked_sub(base)?).ok()?;
+  let layout = if category == 0 {
+    payload::indexed_layout(id, hash)?
+  } else {
+    let vtable = u32::try_from(vtable.checked_sub(base)?).ok()?;
+    if category == 4 {
+      payload::queued_layout(hash, vtable, rva).or_else(|| payload::direct_layout(hash, vtable, rva))?
+    } else {
+      payload::direct_layout(hash, vtable, rva)?
+    }
+  };
   let writers = WRITERS.get()?;
   let index = writers.binary_search_by_key(&rva, |writer| writer.rva).ok()?;
   if !writers[index].matches(layout) {
     return None;
   }
   // SAFETY: this is the event's vtable slot +0x38 and its verified build-specific writer.
-  Some(unsafe { mem::transmute::<usize, Serialize>(target) })
+  let target = unsafe { mem::transmute::<usize, Serialize>(target) };
+  Some((target, layout))
 }
 
 fn serialize(events: &Events, object: usize, target: Serialize, layout: Layout) -> Result<DispatchResult, ReadError> {

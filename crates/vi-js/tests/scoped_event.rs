@@ -113,3 +113,52 @@ fn scoped_event_dispatch_returns_owned_bytes_and_typed_references() {
   let id = engine.eval(script, None, Instant::now()).expect("run script");
   assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
 }
+
+#[test]
+fn scoped_event_enqueue_checks_the_exact_untraced_record_before_crossing_the_host() {
+  use std::sync::atomic::{AtomicUsize, Ordering};
+
+  use vi_natives::scoped_event::{ENQUEUE_TYPED_EVENT, set_enqueuer};
+
+  static CALLS: AtomicUsize = AtomicUsize::new(0);
+  set_enqueuer(|hash, bytes| {
+    assert_eq!(bytes[0], 42);
+    match hash {
+      0xA50E_1864 => assert_eq!(bytes.len(), 8),
+      0xF803_9F1E => assert_eq!(bytes.len(), 28),
+      _ => panic!("unexpected event type"),
+    }
+    assert_eq!(bytes[bytes.len() - 1], 73);
+    CALLS.fetch_add(1, Ordering::Relaxed);
+    Ok(())
+  })
+  .expect("test event queue");
+  let info = vi_natives::NATIVES
+    .iter()
+    .find(|entry| entry.hash == ENQUEUE_TYPED_EVENT)
+    .expect("typed event prototype");
+  assert_eq!(
+    declare::signature(info).as_deref(),
+    Some("(eventTypeHash: number, payload: Uint8Array): void")
+  );
+  let engine = Engine::new(Duration::from_millis(200)).expect("test engine");
+  let script = r"
+    const queue = natives.dispatchTypedEventToTarget;
+    for (const [type, length] of [[0xA50E1864, 8], [0xF8039F1E, 28]]) {
+      const payload = new Uint8Array(length);
+      payload[0] = 42;
+      payload[length - 1] = 73;
+      if (queue(type, payload) !== undefined) return false;
+    }
+    for (const [type, bytes] of [[0xA50E1864, new Uint8Array(7)], [0xF8039F1E, new Uint8Array(29)],
+        [0x9844A6ED, new Uint8Array(16)], [0xA50E1864, new Uint32Array(2)], [0xA50E1864, []]]) {
+      try { queue(type, bytes); return false; } catch (e) {
+        if (!e.message) return false;
+      }
+    }
+    return true;
+  ";
+  let id = engine.eval(script, None, Instant::now()).expect("run script");
+  assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
+  assert_eq!(CALLS.load(Ordering::Relaxed), 2);
+}

@@ -1,5 +1,6 @@
 use std::{fmt, sync::OnceLock};
 
+pub const ENQUEUE_TYPED_EVENT: u64 = 0x9B71_2EB4_0903_8D31;
 pub const DISPATCH_SCOPED_EVENT: u64 = 0xB43C_5282_0BB9_31FC;
 
 pub const ADVANCE_EVENT_CURSOR: u64 = 0x5C58_35CC_943D_0D9B;
@@ -89,4 +90,21 @@ pub fn dispatch(category: u32, index: u32) -> Result<DispatchResult, ReadError> 
     return Err(ReadError::InvalidCategory);
   }
   DISPATCH.get().ok_or(ReadError::Unavailable)?(category, index)
+}
+
+pub type Enqueuer = fn(event_hash: u32, record: &[u8]) -> Result<(), ReadError>;
+
+static ENQUEUE: OnceLock<Enqueuer> = OnceLock::new();
+
+pub fn set_enqueuer(enqueue: Enqueuer) -> Result<(), crate::InvokerAlreadySet> {
+  ENQUEUE.set(enqueue).map_err(|_| crate::InvokerAlreadySet)
+}
+
+/// Queues a typed script event. The record must match the known untraced layout at this type hash.
+pub fn enqueue(event_hash: u32, record: &[u8]) -> Result<(), ReadError> {
+  let bytes = vi_core::scoped_event::payload::queued_payload_bytes(event_hash).ok_or(ReadError::UnsupportedPayload)?;
+  if usize::from(bytes) != record.len() {
+    return Err(ReadError::InvalidPayload);
+  }
+  ENQUEUE.get().ok_or(ReadError::Unavailable)?(event_hash, record)
 }

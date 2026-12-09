@@ -1,6 +1,7 @@
 use rquickjs::{Array, Ctx, Exception, Object, TypedArray, Value};
 use vi_natives::scoped_event::{
-  ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, EventPayload, ReferenceValue, advance_cursor, dispatch,
+  ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT, EventPayload, ReferenceValue, advance_cursor,
+  dispatch, enqueue,
 };
 
 use crate::marshal;
@@ -13,16 +14,20 @@ pub(crate) fn signature(hash: u64) -> Option<String> {
     DISPATCH_SCOPED_EVENT => {
       "(eventCategory: number, eventIndex: number): [status: number, payload: { bytes: Uint8Array; reference: { offset: number; value: string | Uint32Array | BigUint64Array | null } | null } | null]"
     }
+    ENQUEUE_TYPED_EVENT => "(eventTypeHash: number, payload: Uint8Array): void",
     _ => return None,
   };
   Some(signature.to_owned())
 }
 
 pub(super) fn handles(hash: u64) -> bool {
-  matches!(hash, ADVANCE_EVENT_CURSOR | DISPATCH_SCOPED_EVENT)
+  matches!(hash, ADVANCE_EVENT_CURSOR | DISPATCH_SCOPED_EVENT | ENQUEUE_TYPED_EVENT)
 }
 
 pub(super) fn call<'js>(ctx: &Ctx<'js>, hash: u64, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
+  if hash == ENQUEUE_TYPED_EVENT {
+    return enqueue_event(ctx, args);
+  }
   if hash == DISPATCH_SCOPED_EVENT {
     return dispatch_event(ctx, args);
   }
@@ -43,6 +48,27 @@ pub(super) fn call<'js>(ctx: &Ctx<'js>, hash: u64, args: &[Value<'js>]) -> rquic
   tuple.set(1, result.cursor)?;
   tuple.set(2, TypedArray::new(ctx.clone(), result.hashes)?)?;
   Ok(tuple.into_value())
+}
+
+fn enqueue_event<'js>(ctx: &Ctx<'js>, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
+  let [hash, payload] = args else {
+    return Err(Exception::throw_type(ctx, "Expected an event type hash and payload"));
+  };
+  let hash = integer(ctx, "eventTypeHash", hash)?;
+  let payload = TypedArray::<u8>::from_value(payload.clone())
+    .map_err(|_| Exception::throw_type(ctx, "payload must be a Uint8Array"))?;
+  let mut record = [0; vi_core::scoped_event::payload::MAX_BYTES];
+  // SAFETY: we copy the typed array before calling the host or running any JavaScript.
+  let bytes = unsafe { payload.as_bytes() }.ok_or_else(|| Exception::throw_type(ctx, "payload is detached"))?;
+  let Some(record) = record.get_mut(..bytes.len()) else {
+    return Err(Exception::throw_range(
+      ctx,
+      "payload exceeds the script event queue's capacity",
+    ));
+  };
+  record.copy_from_slice(bytes);
+  enqueue(hash, record).map_err(|error| Exception::throw_message(ctx, &error.to_string()))?;
+  Ok(Value::new_undefined(ctx.clone()))
 }
 
 fn dispatch_event<'js>(ctx: &Ctx<'js>, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {

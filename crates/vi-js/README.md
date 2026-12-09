@@ -362,8 +362,14 @@ prepared list. It returns `[status, payload]`. A missing slot gives `[5, null]`.
 layout with status zero, `payload.bytes` is an owned `Uint8Array`. If the record has a managed
 field, `payload.reference` gives its byte offset and its value as a string, `Uint32Array`,
 `BigUint64Array`, or `null`. The corresponding eight bytes in `payload.bytes` are zeroed.
-The stock host currently handles verified category-0 event layouts. It throws for an unsupported
-layout before invoking its serializer. The Rust entry point is `vi_natives::scoped_event::dispatch`.
+The stock host handles verified layouts from the category-0 name table, verified classes
+that store their event hash directly, and category-4 queued events with known untraced VM types. It throws for an unsupported layout before invoking its
+serializer. The Rust entry point is `vi_natives::scoped_event::dispatch`.
+
+`natives.dispatchTypedEventToTarget(eventTypeHash, payload)` queues an event in the game's
+script event registry. Pass the hash of a known untraced VM record and a `Uint8Array` of exactly
+that record's size. The engine copies the bytes during the call. Unsupported types and wrong
+sizes throw before enqueueing. Rust callers use `vi_natives::scoped_event::enqueue`.
 
 ### Null
 

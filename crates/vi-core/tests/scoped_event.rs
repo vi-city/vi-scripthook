@@ -25,20 +25,26 @@ fn scoped_event_registry_checks_active_indices_and_physical_slots() {
 
 #[test]
 fn scoped_event_payload_requires_both_the_vm_type_and_the_live_serializers_size() {
-  use vi_core::scoped_event::payload::{ReferenceKind, Writer, layout};
+  use vi_core::scoped_event::payload::{ReferenceKind, Span, Writer, indexed_layout};
 
-  let layout = layout(0, 637, 0x00FF_FB9C).expect("heat trace payload");
+  let layout = indexed_layout(637, 0x00FF_FB9C).expect("heat trace payload");
   let reference = layout.reference.expect("array field");
   assert_eq!(layout.bytes, 24);
   assert_eq!(reference.offset, 16);
   assert_eq!(reference.kind, ReferenceKind::Array64);
   let writer = Writer {
     rva: 0x0270_7540,
-    bytes: 24,
+    span: Span::Exact(24),
     reference: Some(ReferenceKind::Array64),
   };
   assert!(writer.matches(layout));
-  assert!(!Writer { bytes: 32, ..writer }.matches(layout));
+  assert!(
+    !Writer {
+      span: Span::Exact(32),
+      ..writer
+    }
+    .matches(layout)
+  );
   assert!(
     !Writer {
       rva: 0x0261_DA80,
@@ -69,4 +75,33 @@ fn scoped_event_array_span_validates_width_and_descriptor() {
   assert_eq!(array_span(&header, 8, 0x8877), None);
   header[12..16].copy_from_slice(&2u32.to_le_bytes());
   assert_eq!(array_span(&header, 8, 0x9988), None);
+}
+
+#[test]
+fn scoped_event_direct_hash_also_requires_the_constructed_class_and_writer() {
+  use vi_core::scoped_event::payload::direct_layout;
+
+  let layout = direct_layout(0xE760_0E05, 0x0622_58D0, 0x026F_40D0).expect("outside range payload");
+  assert_eq!(layout.bytes, 20);
+  assert!(layout.reference.is_none());
+  assert!(direct_layout(0xE760_0E05, 0x0622_5470, 0x026F_40D0).is_none());
+  assert!(direct_layout(0xE760_0E04, 0x0622_58D0, 0x026F_40D0).is_none());
+  assert!(direct_layout(0xE760_0E05, 0x0622_58D0, 0x026F_4090).is_none());
+}
+
+#[test]
+fn scoped_event_queue_uses_the_verified_script_type_size_inside_the_live_limit() {
+  use vi_core::scoped_event::payload::{Layout, Span, Writer, queued_layout};
+
+  let writer = Writer {
+    rva: 0x026E_6B70,
+    span: Span::AtMost(432),
+    reference: None,
+  };
+  let joining = queued_layout(0x88B9_994B, 0x0620_DFE0, writer.rva).expect("player join event");
+  assert_eq!(joining.bytes, 240);
+  assert!(writer.matches(joining));
+  assert!(!writer.matches(Layout { bytes: 433, ..joining }));
+  assert!(queued_layout(0x9844_A6ED, 0x0620_DFE0, writer.rva).is_none());
+  assert!(queued_layout(0x88B9_994B, 0x0620_DFE0, 0x0261_DA80).is_none());
 }

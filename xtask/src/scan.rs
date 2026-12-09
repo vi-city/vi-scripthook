@@ -48,6 +48,13 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     writers.len()
   );
 
+  let queue = place(
+    vi_core::scoped_event::payload::typed_enqueue_rvas(&image)
+      .map(|(_, worker)| worker)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("events    typed script event queue {queue}");
+
   if !prototypes.exists() {
     println!("prototypes {} not found: nothing to compare with", prototypes.display());
     return Ok(());
