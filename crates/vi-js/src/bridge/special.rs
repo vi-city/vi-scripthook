@@ -1,0 +1,29 @@
+use rquickjs::{Ctx, Function, Value, function::Rest};
+
+use super::{animation_record, scoped_event, script_table};
+
+pub(crate) fn signature(hash: u64) -> Option<String> {
+  if animation_record::handles(hash) {
+    return Some(animation_record::SIGNATURE.to_owned());
+  }
+  script_table::signature(hash).or_else(|| scoped_event::signature(hash))
+}
+
+pub(super) fn function<'js>(ctx: &Ctx<'js>, hash: u64) -> rquickjs::Result<Option<Function<'js>>> {
+  let func = if animation_record::handles(hash) {
+    Function::new(ctx.clone(), |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
+      animation_record::call(&ctx, &args.0)
+    })?
+  } else if scoped_event::handles(hash) {
+    Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
+      scoped_event::call(&ctx, hash, &args.0)
+    })?
+  } else if script_table::handles(hash) {
+    Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
+      script_table::call(&ctx, hash, &args.0)
+    })?
+  } else {
+    return Ok(None);
+  };
+  Ok(Some(func))
+}

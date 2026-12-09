@@ -8,6 +8,14 @@ type GpsRequest = {
   slot: 0 | 1 | 2 | 3; destination: GpsDestination;
   style?: number; options?: number; flags?: ScriptContextSlotFlags;
 };
+type AnimationRecordEntry = {
+  targetHash: number;
+  parameterHash: number;
+  kind: 0 | 1 | 2 | 3 | 4;
+};
+interface AnimationRecord {
+  isValid(): boolean;
+}
 type AnimationData = {
   dictionary: number; clip: number; startPhase?: number; scalar14?: number; scalar18?: number;
   tag1C?: number; blendIn?: number; blendOut?: number; duration?: number; options34?: number;

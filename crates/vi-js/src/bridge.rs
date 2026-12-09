@@ -13,6 +13,7 @@
 #![allow(unsafe_code)]
 
 mod animation;
+mod animation_record;
 mod emergent_entry;
 mod faction_trace;
 mod gamer_details;
@@ -23,9 +24,10 @@ mod network_entry_group_details;
 mod network_record_details;
 mod outfit_counts;
 mod result;
-pub(crate) mod scoped_event;
-pub(crate) mod script_table;
+mod scoped_event;
+mod script_table;
 mod spatial_record_query;
+pub(crate) mod special;
 
 use std::ffi::CString;
 
@@ -61,10 +63,13 @@ pub fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
         let (promised, raw) = forms.of(ctx, native, of)?;
         (promised, Some(raw))
       }
-      None => {
-        let call = move |ctx: Ctx<'js>, args: Rest<Value<'js>>| call(&ctx, native, &args.0);
-        (Function::new(ctx.clone(), call)?, None)
-      }
+      None => match special::function(ctx, native.hash)? {
+        Some(function) => (function, None),
+        None => {
+          let call = move |ctx: Ctx<'js>, args: Rest<Value<'js>>| call(&ctx, native, &args.0);
+          (Function::new(ctx.clone(), call)?, None)
+        }
+      },
     };
     // A command is there under its name and under every other name it is known by: one function.
     for name in std::iter::once(native.name).chain(native.aliases.iter().copied()) {
@@ -473,12 +478,6 @@ fn resolve_entity_references(ctx: &Ctx<'_>, handles: &[Entity]) -> rquickjs::Res
 }
 
 fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
-  if scoped_event::handles(native.hash) {
-    return scoped_event::call(ctx, native.hash, args);
-  }
-  if script_table::handles(native.hash) {
-    return script_table::call(ctx, native.hash, args);
-  }
   run(ctx, native, args, |ret, left| {
     let result = native.ret.map(|kind| marshal::from_cells(ctx, kind, ret)).transpose()?;
     finish(ctx, result, left)

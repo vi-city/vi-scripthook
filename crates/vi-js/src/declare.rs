@@ -477,9 +477,7 @@ pub fn task_type(of: TaskOf) -> String {
 /// `(entity: Entity | null, alive: boolean): Vector3`. `None` for a command that takes a raw pointer, which a
 /// script cannot call. An async command takes a signal after its own values, and gives a promise.
 pub fn signature(native: &NativeInfo) -> Option<String> {
-  if let Some(signature) =
-    bridge::script_table::signature(native.hash).or_else(|| bridge::scoped_event::signature(native.hash))
-  {
+  if let Some(signature) = bridge::special::signature(native.hash) {
     return Some(signature);
   }
   let (mut taken, written) = passed(own_parameters(native))?;

@@ -59,6 +59,12 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
       .ok_or(vm::VmError::NotFound),
   );
   println!("events    typed script event queue {queue}");
+  let animation_record = place(
+    vi_core::animation_record::routines(&image)
+      .map(|rvas| rvas.handler)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("animation managed record constructor {animation_record}");
 
   if !prototypes.exists() {
     println!("prototypes {} not found: nothing to compare with", prototypes.display());

@@ -436,6 +436,13 @@ script event registry. Pass the hash of a known untraced VM record and a `Uint8A
 that record's size. The engine copies the bytes during the call. Unsupported types and wrong
 sizes throw before enqueueing. Rust callers use `vi_natives::scoped_event::enqueue`.
 
+`natives.createManagedAnimationRecordFromEntries(entries)` takes an array of
+`{ targetHash, parameterHash, kind }` and returns an `AnimationRecord`. Each hash is an
+unsigned 32-bit number and `kind` ranges from 0 through 4. The host holds the record in
+the game VM while the JavaScript instance is alive. `record.isValid()` checks that its
+VM reference still resolves on the script thread. Rust callers use
+`vi_natives::animation_record::create`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

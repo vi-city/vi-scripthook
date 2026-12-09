@@ -99,7 +99,7 @@ fn vector<'js>(ctx: &Ctx<'js>, object: &Object<'js>, name: &str, default: Vector
   }
 }
 
-fn unsigned32(value: &Value<'_>) -> Option<u32> {
+pub(super) fn unsigned32(value: &Value<'_>) -> Option<u32> {
   let value = marshal::number(value)?;
   (value.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&value)).then_some(value as u32)
 }

@@ -384,6 +384,7 @@ fn a_command_has_its_aliases_as_other_names() {
 #[test]
 fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supported() {
   use vi_natives::{
+    animation_record::CREATE_ANIMATION_RECORD,
     scoped_event::{ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT},
     script_table::{COPY_SCRIPT_TABLE_ENTRY, COPY_SCRIPT_TABLE_ENTRY_IF_AVAILABLE},
   };
@@ -399,7 +400,8 @@ fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supporte
       .any(|parameter| parameter.param == Param::Pointer && !parameter.nullable);
     let typed_adapter = matches!(
       native.hash,
-      ADVANCE_EVENT_CURSOR
+      CREATE_ANIMATION_RECORD
+        | ADVANCE_EVENT_CURSOR
         | DISPATCH_SCOPED_EVENT
         | ENQUEUE_TYPED_EVENT
         | COPY_SCRIPT_TABLE_ENTRY

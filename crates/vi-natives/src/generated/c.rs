@@ -8324,8 +8324,8 @@ pub unsafe fn create_letterbox_interface() -> crate::types::ManagedLetterboxInte
   crate::types::ManagedLetterboxInterface(__ret)
 }
 
-/// `CREATE_MANAGED_ANIMATION_RECORD_FROM_ENTRIES` (`0x62B782D3EC007F84`), name confidence 97 of 100. A managed object
-/// wrapping the constructed record, or null when its source context cannot be resolved.
+/// `CREATE_MANAGED_ANIMATION_RECORD_FROM_ENTRIES` (`0x62B782D3EC007F84`), name confidence 97 of 100. Returns a VM
+/// object holding the constructed animation record. The returned object has a 32-byte payload.
 ///
 /// # Safety
 ///

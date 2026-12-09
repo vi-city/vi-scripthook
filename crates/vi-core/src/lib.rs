@@ -1,3 +1,4 @@
+pub mod animation_record;
 pub mod builds;
 #[cfg(target_arch = "x86_64")]
 pub mod call;
