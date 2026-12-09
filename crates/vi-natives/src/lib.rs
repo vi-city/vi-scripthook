@@ -32,6 +32,7 @@ mod invoker;
 mod records;
 mod render_record;
 mod scoped_options;
+mod script_context;
 mod shape_tests;
 pub mod signature;
 mod spatial_requests;
@@ -60,6 +61,7 @@ pub use records::{
 };
 pub use render_record::RenderRecordParameters;
 pub use scoped_options::{ScopedMarkerVariant, ScopedRecordOptions, ScopedRecordSlot, ScopedRecordTarget};
+pub use script_context::{ScriptContextFlagGroup, ScriptContextSlotFlags};
 pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
 pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
 pub use task_requests::{

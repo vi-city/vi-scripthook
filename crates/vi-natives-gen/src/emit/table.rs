@@ -20,6 +20,7 @@ fn value(plain: Plain) -> String {
     Plain::InteractionTargetState => "V::InteractionTargetState".to_owned(),
     Plain::KeyedRecordData => "V::KeyedRecordData".to_owned(),
     Plain::KeyCodeInfo => "V::KeyCodeInfo".to_owned(),
+    Plain::ScriptContextSlotFlags => "V::ScriptContextSlotFlags".to_owned(),
     Plain::UiQueueMessage => "V::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "V::SharedState24".to_owned(),
     Plain::SpatialContextPositions => "V::SpatialContextPositions".to_owned(),

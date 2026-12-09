@@ -36,6 +36,7 @@ pub enum Plain {
   InteractionTargetState,
   KeyedRecordData,
   KeyCodeInfo,
+  ScriptContextSlotFlags,
   UiQueueMessage,
   SharedState24,
   SpatialContextPositions,
@@ -60,6 +61,7 @@ impl Plain {
     match self {
       Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState => 2,
       Plain::ScopedPlacement | Plain::VolumeComponent30Data | Plain::KeyCodeInfo => 6,
+      Plain::ScriptContextSlotFlags => 8,
       Plain::PedInteractionTask => 5,
       Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => 8,
       Plain::ItemInteractionStartParameters => 9,
@@ -164,6 +166,7 @@ pub enum Problem {
   /// A reference that may be zero, to a value that is passed through a temporary.
   NullableReference,
   OutputOnly,
+  InOutOnly,
   InputRecordReference,
   InputCell,
   BufferLengthParameter,
@@ -185,6 +188,7 @@ impl fmt::Display for KindError {
       Problem::Reference => write!(f, "the generator does not pass a reference to `{ty}`"),
       Problem::NullableReference => write!(f, "the generator does not pass a reference to `{ty}` that may be zero"),
       Problem::OutputOnly => write!(f, "`{ty}` can only be used as an out reference"),
+      Problem::InOutOnly => write!(f, "`{ty}` requires a non-null inout reference"),
       Problem::InputRecordReference => write!(f, "`{ty}` requires a non-null input reference"),
       Problem::InputCell => write!(f, "`{ty}` requires a non-null input cell"),
       Problem::BufferLengthParameter => write!(
@@ -242,6 +246,7 @@ fn shape(layout: Layout) -> Shape {
     "interactionTargetState" => Shape::Plain(Plain::InteractionTargetState),
     "keyedRecordData" => Shape::Plain(Plain::KeyedRecordData),
     "keyCodeInfo" => Shape::Plain(Plain::KeyCodeInfo),
+    "scriptContextSlotFlags" => Shape::Plain(Plain::ScriptContextSlotFlags),
     "uiQueueMessage" => Shape::Plain(Plain::UiQueueMessage),
     "sharedState24" => Shape::Plain(Plain::SharedState24),
     "spatialContextPositions" => Shape::Plain(Plain::SpatialContextPositions),
@@ -320,7 +325,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::ScopedPlacement | Plain::KeyCodeInfo => Some(&[48]),
     Plain::VolumeComponent30Data => Some(&[46]),
     Plain::PedInteractionTask => Some(&[40]),
-    Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => Some(&[64]),
+    Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters | Plain::ScriptContextSlotFlags => Some(&[64]),
     Plain::KeyedRecordData | Plain::EventStartData => Some(&[52]),
     Plain::WorldSample => Some(&[28]),
     Plain::ItemInteractionStartParameters => Some(&[67]),
@@ -361,6 +366,27 @@ fn reference(
   Ok(Param::Reference { pointee, bytes, access })
 }
 
+fn sized_output_buffer(parameter: &Parameter, parameters: &[Parameter], length: &str) -> Result<Param, KindError> {
+  let ty = parameter.ty.as_str();
+  let index = parameters.iter().position(|candidate| {
+    candidate.name == length
+      && matches!(candidate.ty.as_str(), "int32" | "uint32")
+      && candidate.direction.is_none()
+      && !candidate.nullable
+  });
+  match index {
+    Some(length_parameter)
+      if ty == "nativeDataPointer" && parameter.direction == Some(Direction::Out) && !parameter.nullable =>
+    {
+      Ok(Param::ByteBufferOut { length_parameter })
+    }
+    _ => Err(KindError {
+      ty: ty.to_owned(),
+      problem: Problem::BufferLengthParameter,
+    }),
+  }
+}
+
 pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter]) -> Result<Param, KindError> {
   let ty = parameter.ty.as_str();
   let (layout, shape) = known(layouts, ty)?;
@@ -375,23 +401,7 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
     };
   }
   if let Some(length) = &parameter.byte_length_parameter {
-    let index = parameters.iter().position(|candidate| {
-      candidate.name == *length
-        && matches!(candidate.ty.as_str(), "int32" | "uint32")
-        && candidate.direction.is_none()
-        && !candidate.nullable
-    });
-    return match index {
-      Some(length_parameter)
-        if ty == "nativeDataPointer" && parameter.direction == Some(Direction::Out) && !parameter.nullable =>
-      {
-        Ok(Param::ByteBufferOut { length_parameter })
-      }
-      _ => Err(KindError {
-        ty: ty.to_owned(),
-        problem: Problem::BufferLengthParameter,
-      }),
-    };
+    return sized_output_buffer(parameter, parameters, length);
   }
   if matches!(
     shape,
@@ -411,6 +421,14 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
     return Err(KindError {
       ty: ty.to_owned(),
       problem: Problem::OutputOnly,
+    });
+  }
+  if matches!(shape, Shape::Plain(Plain::ScriptContextSlotFlags))
+    && (parameter.direction != Some(Direction::InOut) || parameter.nullable)
+  {
+    return Err(KindError {
+      ty: ty.to_owned(),
+      problem: Problem::InOutOnly,
     });
   }
   if let Some(direction) = parameter.direction {

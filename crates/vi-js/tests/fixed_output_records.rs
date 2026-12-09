@@ -1,15 +1,21 @@
-// The mock copies each native's fixed output record into the bridge's destination.
+// The mock reads and writes native records through the pointers laid out by the bridge.
 #![allow(unsafe_code)]
 
 use std::time::{Duration, Instant};
 
 use vi_js::Engine;
-use vi_natives::{KeyCodeInfo, Vector3, WorldSample, commands, types::Guid128};
+use vi_natives::{
+  KeyCodeInfo, ScriptContextFlagGroup, ScriptContextSlotFlags, Vector3, WorldSample, commands, types::Guid128,
+};
 
 const KEY_CODE: u32 = 0xFA11_0BAD;
 const CODES: [i32; 8] = [7, -4, 0, 11, 99, i32::MIN, -1, 42];
 
 unsafe fn record_handler(hash: u64, args: &mut [u64], ret: &mut [u64]) {
+  if hash == 0x5163_68F7_6EA0_F2D6 {
+    write_context_flags(args, ret);
+    return;
+  }
   match hash {
     0xE888_11CD_02DE_54CE => {
       assert_eq!(args.len(), 2);
@@ -93,6 +99,69 @@ unsafe fn record_handler(hash: u64, args: &mut [u64], ret: &mut [u64]) {
   ret[0] = 1;
 }
 
+fn write_context_flags(args: &[u64], ret: &[u64]) {
+  assert_eq!(args.len(), 1);
+  assert!(ret.is_empty());
+  // SAFETY: both the generated wrapper and the bridge pass a live pointer cell aimed at the 64-byte record.
+  let cells = unsafe { &mut **(args[0] as *const *mut [u64; 8]) };
+  assert_eq!(*cells, [0, 1, 0x1_0000_0000, 4, 2, 8, 16, (32 << 32) | 64]);
+  cells[1] |= 0x8000_0000;
+  cells[2] |= 2;
+  cells[3] |= 1;
+  cells[4] |= 4;
+  cells[5] |= 2;
+  cells[6] |= 1 << 50;
+  cells[7] |= (128 << 32) | 1;
+}
+
+fn check_context_flags(engine: &Engine) {
+  let mut flags = ScriptContextSlotFlags::new(
+    1,
+    [
+      ScriptContextFlagGroup {
+        flags64: 0x1_0000_0000,
+        flags32: 4,
+      },
+      ScriptContextFlagGroup { flags64: 2, flags32: 8 },
+      ScriptContextFlagGroup {
+        flags64: 16,
+        flags32: 64,
+      },
+    ],
+    32,
+  );
+  // SAFETY: the test's mock inspects and writes this record in the same call.
+  unsafe { commands::apply_script_context_slot_parameters_2(&mut flags) };
+  assert_eq!(flags.flags(), 0x8000_0001);
+  assert_eq!(
+    flags.groups().map(|group| group.flags64),
+    [0x1_0000_0002, 6, (1 << 50) | 16]
+  );
+  assert_eq!(flags.groups().map(|group| group.flags32), [5, 10, 65]);
+  assert_eq!(flags.extra_flags(), 160);
+
+  let id = engine.eval(
+    "const input = { flags: 1, extraFlags: 32, groups: [
+       { flags64: 0x100000000n, flags32: 4 }, { flags64: 2n, flags32: 8 }, { flags64: 16n, flags32: 64 }
+     ] };
+     const actual = natives.applyScriptContextSlotParameters2(input);
+     let invalid = 0;
+     for (const value of [null, 42, {...input, groups: []}, {...input, groups: [{...input.groups[0], flags64: 1}, ...input.groups.slice(1)]}]) {
+       try { natives.applyScriptContextSlotParameters2(value); } catch (error) { if (error instanceof TypeError) ++invalid; }
+     }
+     const observed = [invalid, actual.flags, actual.extraFlags, actual.groups.map(g => [String(g.flags64), g.flags32]), input.flags, input.groups[0].flags32];
+     const passes = invalid === 4 && actual.flags === 0x80000001 && actual.extraFlags === 160 &&
+       actual.groups[0].flags64 === 0x100000002n && actual.groups[0].flags32 === 5 &&
+       actual.groups[1].flags64 === 6n && actual.groups[1].flags32 === 10 &&
+       actual.groups[2].flags64 === ((1n << 50n) | 16n) && actual.groups[2].flags32 === 65 &&
+       input.flags === 1 && input.groups[0].flags32 === 4;
+     return passes || JSON.stringify(observed);",
+    None,
+    Instant::now(),
+  ).expect("the code compiles");
+  assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
+}
+
 #[test]
 fn fixed_output_records_decode_checked_fields_and_config_guid() {
   vi_natives::set_invoker(record_handler).expect("the mock is installed");
@@ -150,4 +219,5 @@ fn fixed_output_records_decode_checked_fields_and_config_guid() {
     )
     .expect("the code compiles");
   assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
+  check_context_flags(&engine);
 }

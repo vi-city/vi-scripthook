@@ -25,6 +25,7 @@ mod input_records;
 mod packed_records;
 mod render_record;
 mod scoped_options;
+mod script_context;
 mod shape_tests;
 mod spatial_requests;
 mod task_requests;
@@ -165,6 +166,7 @@ pub fn push_cells<'js>(
     Kind::SkyCameraSwitchParameters => packed_records::push_sky_camera_switch(ctx, name, value, cells),
     Kind::EventStartData => packed_records::push_event_start(ctx, name, value, cells),
     Kind::ItemInteractionStartParameters => task_requests::push_item_interaction(ctx, name, value, cells),
+    Kind::ScriptContextSlotFlags => script_context::push_flags(ctx, name, value, cells),
     Kind::ScopedPlacement
     | Kind::VolumeComponent30Data
     | Kind::PedInteractionTask
@@ -250,6 +252,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::InteractionTargetState => interaction_target_from_cells(ctx, cells)?,
     Kind::KeyedRecordData => keyed_record_from_cells(ctx, cells)?,
     Kind::KeyCodeInfo => key_code_info_from_cells(ctx, cells)?,
+    Kind::ScriptContextSlotFlags => script_context::flags_from_cells(ctx, cells)?,
     Kind::UiQueueMessage => ui_queue_message_from_cells(ctx, cells)?,
     Kind::SharedState24 => shared_state_from_cells(ctx, cells)?,
     Kind::SpatialContextPositions => spatial_positions_from_cells(ctx, cells)?,

@@ -5497,14 +5497,16 @@ pub unsafe fn apply_script_context_slot_parameters(parameters: *const ::core::ff
   unsafe { crate::invoke(0x4099BB3CF947ADCE, &mut __args, &mut []) };
 }
 
-/// `APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS_2` (`0x516368F76EA0F2D6`), name confidence 95 of 100. No return value.
+/// `APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS_2` (`0x516368F76EA0F2D6`), name confidence 95 of 100. Merges the current
+/// script context flags into the supplied record.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_script_context_slot_parameters_2(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn apply_script_context_slot_parameters_2(flags: &mut crate::ScriptContextSlotFlags) {
+  let __p0 = ::core::ptr::from_mut(flags);
+  let mut __args = [::core::ptr::from_ref(&__p0) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x516368F76EA0F2D6, &mut __args, &mut []) };
 }

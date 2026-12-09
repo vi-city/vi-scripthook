@@ -60,6 +60,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::InteractionTargetState => "crate::InteractionTargetState".to_owned(),
     Plain::KeyedRecordData => "crate::KeyedRecordData".to_owned(),
     Plain::KeyCodeInfo => "crate::KeyCodeInfo".to_owned(),
+    Plain::ScriptContextSlotFlags => "crate::ScriptContextSlotFlags".to_owned(),
     Plain::UiQueueMessage => "crate::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "crate::SharedState24".to_owned(),
     Plain::SpatialContextPositions => "crate::SpatialContextPositions".to_owned(),
@@ -135,6 +136,7 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::PedInteractionTask
     | Plain::InteractionTargetState
     | Plain::KeyedRecordData
+    | Plain::ScriptContextSlotFlags
     | Plain::KeyCodeInfo
     | Plain::UiQueueMessage
     | Plain::SharedState24
@@ -173,8 +175,15 @@ fn pass_text(name: &str, local: &str, nullable: bool) -> Passing {
 }
 
 /// A boolean goes through a temporary of the 1 or 4 bytes the handler reads and writes: whatever it writes there
-/// must not land in a `bool`, which holds 0 or 1 only. Every other value is passed by its own address.
+/// must not land in a `bool`, which holds 0 or 1 only. Script context flags use a temporary pointer cell.
 fn pass_temporary(name: &str, local: &str, pointee: Plain, bytes: u32, access: Access) -> Option<Passing> {
+  if pointee == Plain::ScriptContextSlotFlags {
+    return Some(Passing {
+      before: vec![format!("let {local} = ::core::ptr::from_mut({name});")],
+      cells: vec![format!("::core::ptr::from_ref(&{local}) as u64")],
+      after: Vec::new(),
+    });
+  }
   if pointee != Plain::Bool {
     return None;
   }
@@ -284,6 +293,7 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::PedInteractionTask
     | Plain::InteractionTargetState
     | Plain::KeyedRecordData
+    | Plain::ScriptContextSlotFlags
     | Plain::KeyCodeInfo
     | Plain::UiQueueMessage
     | Plain::SharedState24

@@ -306,6 +306,7 @@ scriptCollectionQuery	4	32
 scriptContextAssociationOptions	1	6
 scriptContextEntryData	6	48
 scriptContextEntryOptions	1	7
+scriptContextSlotFlags	8	64
 scriptEventPayload	2	16
 scriptGuid	2	16
 scriptIndexedDescriptor	2	12

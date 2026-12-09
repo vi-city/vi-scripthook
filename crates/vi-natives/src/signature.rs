@@ -29,6 +29,7 @@ pub enum Value {
   InteractionTargetState,
   KeyedRecordData,
   KeyCodeInfo,
+  ScriptContextSlotFlags,
   UiQueueMessage,
   SharedState24,
   SpatialContextPositions,
@@ -55,6 +56,7 @@ impl Value {
     match self {
       Value::Vector3 | Value::Vector4 | Value::KeyedRecordState => 2,
       Value::ScopedPlacement | Value::VolumeComponent30Data | Value::KeyCodeInfo => 6,
+      Value::ScriptContextSlotFlags => 8,
       Value::PedInteractionTask => 5,
       Value::InteractionTargetState | Value::SkyCameraSwitchParameters => 8,
       Value::ItemInteractionStartParameters => 9,

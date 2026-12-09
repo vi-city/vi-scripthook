@@ -75,6 +75,10 @@ enum Passed {
   PackedHash32Array(usize),
   /// The address of a cell of the slots.
   Slot(usize),
+  IndirectSlot {
+    pointer: usize,
+    target: usize,
+  },
   ByteBuffer(usize),
   Zero,
 }
@@ -111,6 +115,7 @@ pub(crate) fn requires_reference_input(kind: Kind) -> bool {
       | Kind::SkyCameraSwitchParameters
       | Kind::EventStartData
       | Kind::ItemInteractionStartParameters
+      | Kind::ScriptContextSlotFlags
   )
 }
 
@@ -271,6 +276,45 @@ fn lay_hash32_array<'js>(
   Ok(Passed::PackedHash32Array(at))
 }
 
+fn lay_reference<'js>(
+  ctx: &Ctx<'js>,
+  native: &NativeInfo,
+  name: &str,
+  (pointee, bytes, access): (Kind, u16, Access),
+  given: Option<&Value<'js>>,
+  laid: &mut Laid<'js>,
+) -> rquickjs::Result<Passed> {
+  if requires_reference_input(pointee) && access != Access::Out && given.is_none() {
+    return Err(Exception::throw_type(
+      ctx,
+      &format!("{}: {name} is missing", native.name),
+    ));
+  }
+  let alignment = pointee.reference_alignment();
+  let offset = pointee.reference_alignment_offset() / size_of::<u64>();
+  let at = (laid.slots.len() + offset).next_multiple_of(alignment / size_of::<u64>()) - offset;
+  laid.slots.resize(at, 0);
+  laid.slot_alignment = laid.slot_alignment.max(alignment);
+  if let Some(given) = given.filter(|_| access != Access::Out) {
+    marshal::push_cells(ctx, name, pointee, given, &mut laid.slots)?;
+  }
+  laid.slots.resize(at + slot_cells(pointee, bytes), 0);
+  if access != Access::In {
+    laid.written.push(Written::Slot {
+      kind: pointee,
+      bytes,
+      at,
+    });
+  }
+  if pointee == Kind::ScriptContextSlotFlags {
+    // The worker takes the address of a pointer cell. Both slots stay live through the call.
+    let pointer = laid.slots.len();
+    laid.slots.push(0);
+    return Ok(Passed::IndirectSlot { pointer, target: at });
+  }
+  Ok(Passed::Slot(at))
+}
+
 fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Laid<'js>> {
   let fail = |message: String| Exception::throw_type(ctx, &message);
   let mut arguments = args.iter();
@@ -285,26 +329,7 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
       (Param::Reference { pointee, bytes, access }, given)
         if given.is_some() || !parameter.nullable || access != Access::In =>
       {
-        if requires_reference_input(pointee) && access != Access::Out && given.is_none() {
-          return Err(fail(format!("{}: {name} is missing", native.name)));
-        }
-        let alignment = pointee.reference_alignment();
-        let offset = pointee.reference_alignment_offset() / size_of::<u64>();
-        let at = (laid.slots.len() + offset).next_multiple_of(alignment / size_of::<u64>()) - offset;
-        laid.slots.resize(at, 0);
-        laid.slot_alignment = laid.slot_alignment.max(alignment);
-        if let Some(given) = given.filter(|_| access != Access::Out) {
-          marshal::push_cells(ctx, name, pointee, given, &mut laid.slots)?;
-        }
-        laid.slots.resize(at + slot_cells(pointee, bytes), 0);
-        if access != Access::In {
-          laid.written.push(Written::Slot {
-            kind: pointee,
-            bytes,
-            at,
-          });
-        }
-        Passed::Slot(at)
+        lay_reference(ctx, native, name, (pointee, bytes, access), given, &mut laid)?
       }
       (Param::ByteBufferOut { length_parameter }, _) => {
         let index = laid.byte_buffers.len();
@@ -393,6 +418,10 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
       Passed::EntityReference(index) => cells.push(entity_references[index].as_ptr() as u64),
       Passed::PackedHash32Array(index) => cells.push(laid.hash_arrays[index].as_ptr() as u64),
       Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
+      Passed::IndirectSlot { pointer, target } => {
+        slots[pointer] = slot_base.wrapping_add(target) as u64;
+        cells.push(slot_base.wrapping_add(pointer) as u64);
+      }
       Passed::ByteBuffer(index) => {
         let bytes = laid.byte_buffers[index]
           .as_raw()
