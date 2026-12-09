@@ -25,11 +25,12 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
 Workspace layout. A crate appears with the work that fills it; no empty placeholder crates.
 
 - `crates/vi-core` (`vi-core`): what needs no operating system — reading PE images (`pe`), the scan that finds every
-  native handler and the hash it answers to (`natives`), the builds the scripthook is checked against, with where
-  each keeps its script programs (`builds`), and
-  the call of a handler with the values that cross it (`call`), byte patterns with wildcards (`pattern`), and the
+  native handler and the hash it answers to (`natives`), the builds the scripthook is checked against (`builds`), and
+  the call of a handler with the values that cross it (`call`), byte patterns with wildcards (`pattern`), a place
+  of the game told by the code at it or the code that refers to it, with where the game keeps its script programs
+  and what makes objects of its VM (`places`), the
   places in the script VM found by their code: the function a script's calls of the VM's own methods go through,
-  and the frame counter (`vm`), and the file of a script program of the scripthook's own, whose thread calls the
+  the frame counter, and the code that shows how a script thread's TLS is laid out and read (`vm`), and the file of a script program of the scripthook's own, whose thread calls the
   scripthook once a frame (`program`). It works on byte slices and function pointers, so the same code runs on the executable file and on the
   image in the game's process.
 - `crates/vi-process` (`vi-process`): the process the scripthook runs in, from inside — its memory regions, and a

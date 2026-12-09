@@ -4,5 +4,6 @@ pub mod call;
 pub mod natives;
 pub mod pattern;
 pub mod pe;
+pub mod places;
 pub mod program;
 pub mod vm;

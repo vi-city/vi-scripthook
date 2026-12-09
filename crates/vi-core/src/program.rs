@@ -263,7 +263,7 @@ pub fn host(name: &str, library: &Library, calls: Calls) -> Vec<u8> {
 }
 
 /// The file as the game keeps a program in memory at `at`, short of the last step, which is the game's own
-/// (`builds::Programs::finish`): the pointers made real, and `vtable` where a program's table of functions goes.
+/// (`places::Programs::finish`): the pointers made real, and `vtable` where a program's table of functions goes.
 /// The map of blocks is left out: the game frees what it lists when the program goes, and this memory is not the
 /// game's to free (0x4FAF870).
 pub fn placed(mut file: Vec<u8>, at: u64, vtable: u64) -> Vec<u8> {

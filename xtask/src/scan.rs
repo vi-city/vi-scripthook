@@ -1,6 +1,11 @@
 use std::{collections::HashMap, fs, path::Path};
 
-use vi_core::{builds, natives, pe::ImageView, vm};
+use vi_core::{
+  builds, natives,
+  pe::ImageView,
+  places::{Managed, PlaceError, Programs},
+  vm,
+};
 
 use crate::Options;
 
@@ -140,12 +145,24 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
     place(vm::dispatch(image)),
     place(counter)
   );
-  let roots = if vm::supports_native_stack_roots(image) {
-    "verified"
-  } else {
-    "unavailable"
-  };
-  println!("vm roots  native stack capture {roots}");
-  let types = place(vm::script_type_lookup(image).ok_or(vm::VmError::NotFound));
-  println!("vm types  program type descriptor lookup {types}");
+  let found =
+    |found: Result<u32, PlaceError>| found.map_or_else(|error| error.to_string(), |rva| format!("{rva:#010X}"));
+  println!(
+    "vm roots  native stack capture: the dispatcher reads the TLS array at {}",
+    found(vm::native_stack_roots(image))
+  );
+  println!(
+    "vm types  program type lookup {}, thread functions {}, entity resolver {}",
+    found(vm::script_type_lookup(image)),
+    found(vm::thread_vtable(image)),
+    found(vm::entity_resolver(image)),
+  );
+  match Programs::find(image) {
+    Ok(programs) => println!("programs  {programs:#010X?}"),
+    Err(error) => println!("programs  {error}"),
+  }
+  match Managed::find(image) {
+    Ok(managed) => println!("managed   {managed:#010X?}"),
+    Err(error) => println!("managed   {error}"),
+  }
 }

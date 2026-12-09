@@ -118,3 +118,53 @@ fn a_reader_that_is_not_one_gives_no_counter() {
   let text = frame_count_code(&[0x8B, 0x0D, 0x00, 0x01, 0x00, 0x00, 0xC3]);
   assert_eq!(vm::frame_counter(&image(&text), TEXT), Err(VmError::NotFound));
 }
+
+#[test]
+fn a_tls_read_is_the_teb_s_own_or_a_call_a_loader_put_in_its_place() {
+  // mov rax, gs:[0x58]
+  let teb = [0x65, 0x48, 0x8B, 0x04, 0x25, 0x58, 0x00, 0x00, 0x00];
+  assert_eq!(vm::TlsRead::at(&teb, 0x2000), Some(vm::TlsRead::Teb));
+
+  // call -0x12005 ; nop dword ptr [rax]: from 0x2000, the call ends at 0x2005 and leads 0x10000 before the image.
+  let mut call = vec![0xE8];
+  call.extend((-0x1_2005i32).to_le_bytes());
+  call.extend([0x0F, 0x1F, 0x40, 0x00]);
+  assert_eq!(
+    vm::TlsRead::at(&call, 0x2000),
+    Some(vm::TlsRead::Call { target: -0x1_0000 })
+  );
+
+  // A call with other bytes after it is no read replaced, nor is a read through another register.
+  call[5] = 0x90;
+  assert_eq!(vm::TlsRead::at(&call, 0x2000), None);
+  assert_eq!(
+    vm::TlsRead::at(&[0x65, 0x48, 0x8B, 0x0C, 0x25, 0x58, 0, 0, 0], 0x2000),
+    None
+  );
+  assert_eq!(vm::TlsRead::at(&teb[..8], 0x2000), None);
+}
+
+#[test]
+fn a_loader_s_function_says_how_far_the_game_s_tls_array_is_from_the_teb_s() {
+  // mov rax, gs:[0x58] ; lea rax, [rax + 0xB0] ; ret
+  let mut function = vec![0x65, 0x48, 0x8B, 0x04, 0x25, 0x58, 0x00, 0x00, 0x00, 0x48, 0x8D, 0x80];
+  function.extend(0xB0i32.to_le_bytes());
+  function.push(0xC3);
+  assert_eq!(function.len(), vm::TLS_FUNCTION_LEN);
+  assert_eq!(vm::tls_array_offset(&function), Some(0xB0));
+  // What follows the function is not looked at.
+  function.extend([0xCC; 15]);
+  assert_eq!(vm::tls_array_offset(&function), Some(0xB0));
+
+  // Before the array, in the middle of a pointer, cut short, or not ending where it should: not that function.
+  let with = |offset: i32, last: u8| {
+    let mut other = function[..12].to_vec();
+    other.extend(offset.to_le_bytes());
+    other.push(last);
+    other
+  };
+  assert_eq!(vm::tls_array_offset(&with(-8, 0xC3)), None);
+  assert_eq!(vm::tls_array_offset(&with(0xB4, 0xC3)), None);
+  assert_eq!(vm::tls_array_offset(&with(0xB0, 0x90)), None);
+  assert_eq!(vm::tls_array_offset(&function[..16]), None);
+}

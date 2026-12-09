@@ -26,8 +26,8 @@
 use std::{mem, sync::OnceLock};
 
 use vi_core::{
-  builds::Managed,
   call::{self, Handler},
+  places::Managed,
 };
 use vi_process::memory;
 

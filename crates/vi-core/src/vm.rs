@@ -3,23 +3,29 @@
 use std::fmt;
 
 use crate::{
-  builds,
   pattern::Pattern,
   pe::{ImageView, SECTION_EXECUTE},
+  places::{At, Place, PlaceError, Why},
 };
 
-/// Resolves a two-cell Entity handle to the engine object after checking its runtime type. Build 1.0.2.1,
-/// IDA 0x140350170. Check the code at the known RVA before making this internal entry point available.
-pub fn entity_resolver(image: &ImageView<'_>) -> Result<u32, VmError> {
-  const RVA: u32 = 0x0035_0170;
-  const BODY: &str = "56 48 83 EC 20 E8 56 71 0E 00 48 85 C0 74 1E 48 89 C6 48 8B 00 BA 14 96 38 B1 \
-                      48 89 F1 FF 50 08 84 C0 74 09 48 89 F0 48 83 C4 20 5E C3";
-  if builds::identify(image.headers()).is_none_or(|build| build.version != "1.0.2.1") {
-    return Err(VmError::NotFound);
-  }
-  let pattern = Pattern::parse(BODY).expect("the entity resolver pattern is well formed");
-  let code = image.slice(RVA, pattern.len()).ok_or(VmError::NotFound)?;
-  pattern.matches(code).then_some(RVA).ok_or(VmError::NotFound)
+/// The function that resolves a two-cell Entity handle to the engine's object, after checking its runtime type
+/// (`engine_object* (handle*)`). Build 1.0.2.1, IDA 0x140350170: found where 0x140350100 calls it, since another
+/// function has the same code but for the call it makes (0x14026ADB0), and its code is then checked.
+pub fn entity_resolver(image: &ImageView<'_>) -> Result<u32, PlaceError> {
+  const CALLED: Place = Place {
+    name: "the entity resolver",
+    pattern: "E8 ?? ?? ?? ?? 48 89 F1 48 89 C2 41 89 D8 48 83 C4 38",
+    at: At::Target { operand: 1, end: 5 },
+  };
+  const BODY: &str = "56 48 83 EC 20 E8 ?? ?? ?? ?? 48 85 C0 74 1E 48 89 C6 48 8B 00 BA 14 96 38 B1 48 89 F1 FF 50 08 \
+                      84 C0 74 09 48 89 F0 48 83 C4 20 5E C3";
+  let rva = CALLED.find(image)?;
+  let body = Pattern::parse(BODY).expect("the entity resolver pattern is well formed");
+  let is_it = image.slice(rva, body.len()).is_some_and(|code| body.matches(code));
+  is_it.then_some(rva).ok_or(PlaceError {
+    place: CALLED.name,
+    why: Why::Search(VmError::NotFound),
+  })
 }
 
 /// The start of the function a script's calls of the methods of the VM's own types go through: it finds the
@@ -94,39 +100,120 @@ pub fn dispatch(image: &ImageView<'_>) -> Result<u32, VmError> {
   find_unique(image, &pattern)
 }
 
-/// Checks the TLS accesses used by the dispatcher, GC, and active script lookup in build 1.0.2.1.
-pub fn supports_native_stack_roots(image: &ImageView<'_>) -> bool {
-  builds::identify(image.headers()).is_some_and(|build| build.version == "1.0.2.1")
-    && [
-      (
-        0x03DE_22E3,
-        "65 48 8B 04 25 58 00 00 00 48 8B 18 48 8B 83 70 14 00 00 8B 80 88 39 00 00 FF 84 83 70 12 00 00",
-      ),
-      (0x0067_1607, "41 8B 86 88 39 00 00 48 8B 09 83 BC 81 60 14 00 00 00"),
-      (0x03E1_B0E3, "8B 89 88 39 00 00 48 8B 00 83 BC 88 70 12 00 00 00"),
-      (
-        0x04F6_1F09,
-        "48 8B 00 48 8B 90 78 14 00 00 31 C0 48 85 D2 75 03 89 01 C3 48 8B 42 08 8B 80 48 03 00 00",
-      ),
-    ]
-    .into_iter()
-    .all(|(rva, bytes)| {
-      let pattern = Pattern::parse(bytes).expect("the native stack root pattern is well formed");
-      image
-        .slice(rva, pattern.len())
-        .is_some_and(|code| pattern.matches(code))
-    })
+/// How the game's code gets the array of a thread's TLS blocks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TlsRead {
+  /// `mov rax, gs:[0x58]`, as the executable file has it.
+  Teb,
+  /// A call of a function the loader put where the read was. Larp does so, and its function is in a page before
+  /// the image (read in the running game, build 1.0.2.1). `target` is where the function is, from the image's
+  /// base.
+  Call { target: i64 },
 }
 
-/// The VM's read-only program type search, build 1.0.2.1, IDA 0x140C275F0.
-pub fn script_type_lookup(image: &ImageView<'_>) -> Option<u32> {
-  const RVA: u32 = 0x00C2_75F0;
-  const BODY: &str = "56 57 53 48 83 EC 20 48 89 CF 8B 89 C8 00 00 00 48 89 D6 E8 68 EB 3D FF 84 C0";
-  if builds::identify(image.headers())?.version != "1.0.2.1" {
-    return None;
+impl TlsRead {
+  pub const LEN: usize = 9;
+
+  /// The read whose bytes are `code`, at `rva` of the image.
+  pub fn at(code: &[u8], rva: u32) -> Option<Self> {
+    match *code {
+      [0x65, 0x48, 0x8B, 0x04, 0x25, 0x58, 0x00, 0x00, 0x00] => Some(Self::Teb),
+      // The call, and a `nop` of four bytes over the rest of the read.
+      [0xE8, a, b, c, d, 0x0F, 0x1F, 0x40, 0x00] => Some(Self::Call {
+        target: i64::from(rva) + 5 + i64::from(i32::from_le_bytes([a, b, c, d])),
+      }),
+      _ => None,
+    }
   }
-  let pattern = Pattern::parse(BODY).expect("the type lookup pattern is well formed");
-  pattern.matches(image.slice(RVA, pattern.len())?).then_some(RVA)
+}
+
+/// The bytes of a function a loader calls in place of a TLS read: as many as [`tls_array_offset`] looks at.
+pub const TLS_FUNCTION_LEN: usize = 17;
+
+/// How far the array of TLS blocks the game's code is given is from the TEB's own, by the function a loader calls
+/// in place of the read: `mov rax, gs:[0x58]; lea rax, [rax + offset]; ret`. Larp's gives 0xB0.
+pub fn tls_array_offset(function: &[u8]) -> Option<usize> {
+  match *function.get(..TLS_FUNCTION_LEN)? {
+    [
+      0x65,
+      0x48,
+      0x8B,
+      0x04,
+      0x25,
+      0x58,
+      0x00,
+      0x00,
+      0x00,
+      0x48,
+      0x8D,
+      0x80,
+      a,
+      b,
+      c,
+      d,
+      0xC3,
+    ] => {
+      let offset = usize::try_from(i32::from_le_bytes([a, b, c, d])).ok()?;
+      // An array of pointers begins at a pointer's boundary.
+      offset.is_multiple_of(size_of::<usize>()).then_some(offset)
+    }
+    _ => None,
+  }
+}
+
+/// The code that shows where a script thread's TLS block keeps what the VM's collector goes by, each found by
+/// the offsets it uses: the dispatcher counting a native in (block +0x1470 is the VM, whose number is at +0x3988,
+/// and the count is at +0x1270 by that number), the collector's read gate (+0x1460), the read of the count, and
+/// the lookup of the current script (+0x1478, whose thread is at +8 and has its registry ID at +0x348). Build
+/// 1.0.2.1: 0x3DE22E3, 0x671607, 0x3E1B0E3 and 0x4F61F09. The first begins with the dispatcher's read of the TLS
+/// array, which is left open.
+const DISPATCH_TLS_READ: Place = Place::at_start(
+  "the dispatcher's count of a native",
+  "?? ?? ?? ?? ?? ?? ?? ?? ?? 48 8B 18 48 8B 83 70 14 00 00 8B 80 88 39 00 00 FF 84 83 70 12 00 00",
+);
+const TLS_LAYOUT: [Place; 3] = [
+  Place::at_start(
+    "the collector's read gate",
+    "E8 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 41 8B 86 88 39 00 00 48 8B 09 83 BC 81 60 14 00 00 00",
+  ),
+  Place::at_start(
+    "the read of the count of natives",
+    "8B 89 88 39 00 00 48 8B 00 83 BC 88 70 12 00 00 00",
+  ),
+  Place::at_start(
+    "the lookup of the current script",
+    "48 8B 00 48 8B 90 78 14 00 00 31 C0 48 85 D2 75 03 89 01 C3 48 8B 42 08 8B 80 48 03 00 00",
+  ),
+];
+
+/// Checks that the image has the TLS accesses of the dispatcher, the collector and the lookup of the current
+/// script, and gives the RVA of the dispatcher's read of the TLS array: [`TlsRead::LEN`] bytes, which
+/// [`TlsRead::at`] reads once a loader has made of them what it makes.
+pub fn native_stack_roots(image: &ImageView<'_>) -> Result<u32, PlaceError> {
+  for place in &TLS_LAYOUT {
+    place.find(image)?;
+  }
+  DISPATCH_TLS_READ.find(image)
+}
+
+/// The VM's read-only search of a program's types, `type* (program*, u64 hash)`. Build 1.0.2.1, IDA 0x140C275F0.
+pub fn script_type_lookup(image: &ImageView<'_>) -> Result<u32, PlaceError> {
+  Place::at_start(
+    "the search of a program's types",
+    "56 57 53 48 83 EC 20 48 89 CF 8B 89 C8 00 00 00 48 89 D6",
+  )
+  .find(image)
+}
+
+/// The table of functions a script thread of the game's pool has. Build 1.0.2.1, 0x146308290, as 0x1417CAD10
+/// puts it into a thread.
+pub fn thread_vtable(image: &ImageView<'_>) -> Result<u32, PlaceError> {
+  Place {
+    name: "the functions of a script thread",
+    pattern: "48 8D 05 ?? ?? ?? ?? C5 F8 57 C0 48 8D 8E 10 04 00 00",
+    at: At::Target { operand: 3, end: 7 },
+  }
+  .find(image)
 }
 
 /// The RVA of the game's frame counter, a 32-bit number one higher each frame: what `GET_FRAME_COUNT` returns. It
