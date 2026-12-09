@@ -28,6 +28,7 @@ pub enum Value {
   PedInteractionTask,
   InteractionTargetState,
   KeyedRecordData,
+  KeyCodeInfo,
   UiQueueMessage,
   SharedState24,
   SpatialContextPositions,
@@ -53,7 +54,7 @@ impl Value {
   pub fn cells(self) -> usize {
     match self {
       Value::Vector3 | Value::Vector4 | Value::KeyedRecordState => 2,
-      Value::ScopedPlacement | Value::VolumeComponent30Data => 6,
+      Value::ScopedPlacement | Value::VolumeComponent30Data | Value::KeyCodeInfo => 6,
       Value::PedInteractionTask => 5,
       Value::InteractionTargetState | Value::SkyCameraSwitchParameters => 8,
       Value::ItemInteractionStartParameters => 9,

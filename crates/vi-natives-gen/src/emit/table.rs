@@ -19,6 +19,7 @@ fn value(plain: Plain) -> String {
     Plain::PedInteractionTask => "V::PedInteractionTask".to_owned(),
     Plain::InteractionTargetState => "V::InteractionTargetState".to_owned(),
     Plain::KeyedRecordData => "V::KeyedRecordData".to_owned(),
+    Plain::KeyCodeInfo => "V::KeyCodeInfo".to_owned(),
     Plain::UiQueueMessage => "V::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "V::SharedState24".to_owned(),
     Plain::SpatialContextPositions => "V::SpatialContextPositions".to_owned(),

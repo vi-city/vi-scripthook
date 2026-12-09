@@ -35,6 +35,7 @@ pub enum Plain {
   PedInteractionTask,
   InteractionTargetState,
   KeyedRecordData,
+  KeyCodeInfo,
   UiQueueMessage,
   SharedState24,
   SpatialContextPositions,
@@ -58,7 +59,7 @@ impl Plain {
   pub fn cells(self) -> u32 {
     match self {
       Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState => 2,
-      Plain::ScopedPlacement | Plain::VolumeComponent30Data => 6,
+      Plain::ScopedPlacement | Plain::VolumeComponent30Data | Plain::KeyCodeInfo => 6,
       Plain::PedInteractionTask => 5,
       Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => 8,
       Plain::ItemInteractionStartParameters => 9,
@@ -240,6 +241,7 @@ fn shape(layout: Layout) -> Shape {
     "pedInteractionTask" => Shape::Plain(Plain::PedInteractionTask),
     "interactionTargetState" => Shape::Plain(Plain::InteractionTargetState),
     "keyedRecordData" => Shape::Plain(Plain::KeyedRecordData),
+    "keyCodeInfo" => Shape::Plain(Plain::KeyCodeInfo),
     "uiQueueMessage" => Shape::Plain(Plain::UiQueueMessage),
     "sharedState24" => Shape::Plain(Plain::SharedState24),
     "spatialContextPositions" => Shape::Plain(Plain::SpatialContextPositions),
@@ -315,7 +317,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::Int { .. } | Plain::Float | Plain::Hash { wide: false } => Some(&[4]),
     Plain::Vector3 => Some(&[16]),
     Plain::KeyedRecordState => Some(&[12]),
-    Plain::ScopedPlacement => Some(&[48]),
+    Plain::ScopedPlacement | Plain::KeyCodeInfo => Some(&[48]),
     Plain::VolumeComponent30Data => Some(&[46]),
     Plain::PedInteractionTask => Some(&[40]),
     Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => Some(&[64]),
@@ -399,6 +401,7 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
         | Plain::PedInteractionTask
         | Plain::InteractionTargetState
         | Plain::KeyedRecordData
+        | Plain::KeyCodeInfo
         | Plain::UiQueueMessage
         | Plain::SharedState24
         | Plain::WorldSample

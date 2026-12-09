@@ -197,6 +197,7 @@ fn value_words(value: Value) -> String {
     Value::PedInteractionTask => "ped interaction task { entity, guid, stateValue }".to_owned(),
     Value::InteractionTargetState => "interaction target { entity, relativePosition, position }".to_owned(),
     Value::KeyedRecordData => "keyed record { position, typeHash }".to_owned(),
+    Value::KeyCodeInfo => "key-code record { key, codes }".to_owned(),
     Value::SharedState24 => "shared state with signed fields at byte offsets 0, 4 and 8".to_owned(),
     Value::SpatialContextPositions => "two Vector3 values { primary, secondary }".to_owned(),
     Value::CameraStateRecord => "eight float32 fields in a tuple".to_owned(),

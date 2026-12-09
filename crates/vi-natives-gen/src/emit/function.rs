@@ -59,6 +59,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::PedInteractionTask => "crate::PedInteractionTask".to_owned(),
     Plain::InteractionTargetState => "crate::InteractionTargetState".to_owned(),
     Plain::KeyedRecordData => "crate::KeyedRecordData".to_owned(),
+    Plain::KeyCodeInfo => "crate::KeyCodeInfo".to_owned(),
     Plain::UiQueueMessage => "crate::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "crate::SharedState24".to_owned(),
     Plain::SpatialContextPositions => "crate::SpatialContextPositions".to_owned(),
@@ -134,6 +135,7 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::PedInteractionTask
     | Plain::InteractionTargetState
     | Plain::KeyedRecordData
+    | Plain::KeyCodeInfo
     | Plain::UiQueueMessage
     | Plain::SharedState24
     | Plain::SpatialContextPositions
@@ -282,6 +284,7 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::PedInteractionTask
     | Plain::InteractionTargetState
     | Plain::KeyedRecordData
+    | Plain::KeyCodeInfo
     | Plain::UiQueueMessage
     | Plain::SharedState24
     | Plain::SpatialContextPositions

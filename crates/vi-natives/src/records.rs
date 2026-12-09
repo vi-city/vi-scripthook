@@ -169,6 +169,32 @@ impl KeyedRecordData {
   }
 }
 
+/// Build 1.0.2.1, 0x144484920 writes the stored key and up to eight codes, leaving the VM header alone.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct KeyCodeInfo([u64; 6]);
+
+impl KeyCodeInfo {
+  pub const CAPACITY: u32 = 8;
+
+  pub fn from_cells(cells: [u64; 6]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 6] {
+    self.0
+  }
+
+  pub fn key(&self) -> u32 {
+    self.0[1] as u32
+  }
+
+  pub fn codes(&self) -> impl ExactSizeIterator<Item = i32> + '_ {
+    let count = (self.0[5] >> 32) as u32;
+    (3..3 + count.min(Self::CAPACITY) as usize).map(|word| (self.0[word / 2] >> (32 * (word % 2))) as i32)
+  }
+}
+
 // Build 1.0.2.1, IDA 0x144035E90: three cells. Script 947d998bd81f7ac1 uses the event hash at +0x00
 // and compares the message-specific DWORD at +0x04 as an integer.
 #[repr(transparent)]

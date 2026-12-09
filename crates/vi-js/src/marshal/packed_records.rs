@@ -1,5 +1,5 @@
 use rquickjs::{Array, BigInt, Ctx, Object, Value};
-use vi_natives::{CameraStateRecord, EventStartData, SkyCameraSwitchParameters};
+use vi_natives::{CameraStateRecord, EventStartData, SkyCameraSwitchParameters, SpatialContextPositions};
 
 use super::{Cells, dword, number, opaque_from_cells, push_opaque, read_vector3, vector3_object, wide, wrong};
 
@@ -19,6 +19,23 @@ pub(super) fn float32(value: &Value<'_>) -> Option<f32> {
   number(value)
     .map(|value| value as f32)
     .filter(|value| value.is_finite())
+}
+
+pub(super) fn push_spatial_context_positions(
+  ctx: &Ctx<'_>,
+  name: &str,
+  value: &Value<'_>,
+  cells: &mut Cells,
+) -> rquickjs::Result<()> {
+  let record = value
+    .as_object()
+    .ok_or_else(|| wrong(ctx, name, "a pair of positions"))?;
+  let positions = SpatialContextPositions {
+    primary: read_vector3(ctx, "primary", &record.get("primary")?)?,
+    secondary: read_vector3(ctx, "secondary", &record.get("secondary")?)?,
+  };
+  cells.extend(positions.to_cells());
+  Ok(())
 }
 
 pub(super) fn push_camera_state(

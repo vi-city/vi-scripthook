@@ -5422,15 +5422,15 @@ pub unsafe fn try_copy_keyed_combat_context_data(entry_key: u32, destination: *m
   __ret[0] != 0
 }
 
-/// `TRY_COPY_KEYED_RECORD_ENTRY_ARRAY` (`0x0D3B02C0A1B2C9A8`), name confidence 98 of 100. True when the entry resolves
-/// and the supplied record is populated.
+/// `TRY_COPY_KEYED_RECORD_ENTRY_ARRAY` (`0x0D3B02C0A1B2C9A8`), name confidence 98 of 100. True when the entry resolves.
+/// Writes the stored key and its list of signed key-code values.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_copy_keyed_record_entry_array(entry_key: u32, record_out: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [u64::from(entry_key), record_out as u64];
+pub unsafe fn try_copy_keyed_record_entry_array(entry_key: u32, key_code_info: &mut crate::KeyCodeInfo) -> bool {
+  let mut __args = [u64::from(entry_key), ::core::ptr::from_mut(key_code_info) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0D3B02C0A1B2C9A8, &mut __args, &mut __ret) };

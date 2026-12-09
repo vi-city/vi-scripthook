@@ -4,7 +4,10 @@
 use std::time::{Duration, Instant};
 
 use vi_js::Engine;
-use vi_natives::{Vector3, WorldSample, commands, types::Guid128};
+use vi_natives::{KeyCodeInfo, Vector3, WorldSample, commands, types::Guid128};
+
+const KEY_CODE: u32 = 0xFA11_0BAD;
+const CODES: [i32; 8] = [7, -4, 0, 11, 99, i32::MIN, -1, 42];
 
 unsafe fn record_handler(hash: u64, args: &mut [u64], ret: &mut [u64]) {
   match hash {
@@ -67,6 +70,24 @@ unsafe fn record_handler(hash: u64, args: &mut [u64], ret: &mut [u64]) {
         destination.add(24).cast::<f32>().write(135.0);
       }
     }
+    0x0D3B_02C0_A1B2_C9A8 => {
+      assert_eq!(args.len(), 2);
+      if args[0] == 0 {
+        ret[0] = 0;
+        return;
+      }
+      assert_eq!(args[0], 42);
+      let record = args[1] as *mut u32;
+      // SAFETY: the output holds 48 writable bytes, including the count at +0x2C.
+      unsafe {
+        record.add(2).write(KEY_CODE);
+        record
+          .add(3)
+          .cast::<i32>()
+          .copy_from_nonoverlapping(CODES.as_ptr(), CODES.len());
+        record.add(11).write(CODES.len() as u32);
+      }
+    }
     _ => panic!("unexpected command {hash:016X}"),
   }
   ret[0] = 1;
@@ -77,6 +98,7 @@ fn fixed_output_records_decode_checked_fields_and_config_guid() {
   vi_natives::set_invoker(record_handler).expect("the mock is installed");
   let mut guid = Guid128([u64::MAX; 2]);
   let mut sample = WorldSample::default();
+  let mut key_code = KeyCodeInfo::default();
   // SAFETY: this process uses the mock handler above.
   unsafe {
     assert!(commands::try_get_game_config_16_byte_value(1, 2, &mut guid));
@@ -91,7 +113,10 @@ fn fixed_output_records_decode_checked_fields_and_config_guid() {
       Vector3::default(),
       &mut sample
     ));
+    assert!(commands::try_copy_keyed_record_entry_array(42, &mut key_code));
   }
+  assert_eq!(key_code.key(), KEY_CODE);
+  assert_eq!(key_code.codes().collect::<Vec<_>>(), CODES);
   assert_eq!(sample.position(), Vector3::new(17.0, -9.0, 22.0));
   assert_eq!(sample.angle_degrees(), 135.0);
 
@@ -107,6 +132,8 @@ fn fixed_output_records_decode_checked_fields_and_config_guid() {
        const [configMissing, emptyGuid] = natives.tryGetGameConfig16ByteValue(1, 0);
        const [sampleFound, sample] = natives.findRandomWorldSampleAtCoord({x:1,y:2,z:3});
        const [sampleMissing, emptySample] = natives.findRandomWorldSampleAtCoord({x:0,y:0,z:0});
+       const [keyFound, keyCode] = natives.tryCopyKeyedRecordEntryArray(42);
+       const [keyMissing, emptyKey] = natives.tryCopyKeyedRecordEntryArray(0);
        return recordFound && record.position.x === 1.25 && record.position.y === -2.5 &&
          record.position.z === 3.75 && record.typeHash === 0x92345678 &&
          lookupFinished && emptyRecord.position.x === 0 && emptyRecord.typeHash === 0 &&
@@ -115,7 +142,9 @@ fn fixed_output_records_decode_checked_fields_and_config_guid() {
          copied && state.dword0 === -7 && state.dword4 === 120 && state.dword8 === 72 &&
          configFound && guid === '112233445566778899AABBCCDDEEFF00' && !configMissing && emptyGuid === null &&
          sampleFound && sample.position.x === 17 && sample.position.y === -9 && sample.position.z === 22 &&
-         sample.angleDegrees === 135 && !sampleMissing && emptySample.angleDegrees === 0;",
+         sample.angleDegrees === 135 && !sampleMissing && emptySample.angleDegrees === 0 &&
+         keyFound && keyCode.key === 0xFA110BAD && keyCode.codes.join(',') === '7,-4,0,11,99,-2147483648,-1,42' &&
+         !keyMissing && emptyKey.key === 0 && emptyKey.codes.length === 0;",
       None,
       Instant::now(),
     )

@@ -19,6 +19,7 @@ type KeyedRecordState = { first: number; second: number; flags: number };
 type ScopedPlacement = { position: Vector3; heading: number };
 type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };
 type KeyedRecordData = { key: number; position: Vector3; typeHash: number };
+type KeyCodeInfo = { key: number; codes: number[] };
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
 type WorldSample = { position: Vector3; angleDegrees: number };
@@ -407,6 +408,7 @@ fn given_type(kind: Value) -> String {
     Value::PedInteractionTask => "PedInteractionTask".to_owned(),
     Value::InteractionTargetState => "InteractionTargetState".to_owned(),
     Value::KeyedRecordData => "KeyedRecordData".to_owned(),
+    Value::KeyCodeInfo => "KeyCodeInfo".to_owned(),
     Value::UiQueueMessage => "UiQueueMessage".to_owned(),
     Value::SharedState24 => "SharedState24".to_owned(),
     Value::SpatialContextPositions => "SpatialContextPositions".to_owned(),

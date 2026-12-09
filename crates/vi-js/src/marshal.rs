@@ -37,8 +37,8 @@ pub(super) use shape_tests::shape_test_entity_list;
 use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};
 use vi_natives::{
-  InteractionTargetState, KeyedRecordData, KeyedRecordState, PedInteractionTask, ScopedPlacement, SharedState24,
-  SpatialContextPositions, UiQueueMessage, VolumeComponent30Data, WorldSample, signature::Value as Kind,
+  InteractionTargetState, KeyCodeInfo, KeyedRecordData, KeyedRecordState, PedInteractionTask, ScopedPlacement,
+  SharedState24, SpatialContextPositions, UiQueueMessage, VolumeComponent30Data, WorldSample, signature::Value as Kind,
 };
 
 /// The cells of a call. Nearly every command takes fewer than these hold in place, so a call asks the heap for none.
@@ -159,17 +159,7 @@ pub fn push_cells<'js>(
       cells.extend(state.to_cells());
       Ok(())
     }
-    Kind::SpatialContextPositions => {
-      let record = value
-        .as_object()
-        .ok_or_else(|| wrong(ctx, name, "a pair of positions"))?;
-      let positions = SpatialContextPositions {
-        primary: read_vector3(ctx, "primary", &record.get("primary")?)?,
-        secondary: read_vector3(ctx, "secondary", &record.get("secondary")?)?,
-      };
-      cells.extend(positions.to_cells());
-      Ok(())
-    }
+    Kind::SpatialContextPositions => packed_records::push_spatial_context_positions(ctx, name, value, cells),
     Kind::Dwords { count, .. } => push_dwords(ctx, name, value, usize::from(count), cells),
     Kind::CameraStateRecord => packed_records::push_camera_state(ctx, name, value, cells),
     Kind::SkyCameraSwitchParameters => packed_records::push_sky_camera_switch(ctx, name, value, cells),
@@ -180,6 +170,7 @@ pub fn push_cells<'js>(
     | Kind::PedInteractionTask
     | Kind::InteractionTargetState
     | Kind::KeyedRecordData
+    | Kind::KeyCodeInfo
     | Kind::UiQueueMessage
     | Kind::SharedState24
     | Kind::WorldSample => Err(Exception::throw_type(
@@ -258,6 +249,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::PedInteractionTask => ped_interaction_from_cells(ctx, cells)?,
     Kind::InteractionTargetState => interaction_target_from_cells(ctx, cells)?,
     Kind::KeyedRecordData => keyed_record_from_cells(ctx, cells)?,
+    Kind::KeyCodeInfo => key_code_info_from_cells(ctx, cells)?,
     Kind::UiQueueMessage => ui_queue_message_from_cells(ctx, cells)?,
     Kind::SharedState24 => shared_state_from_cells(ctx, cells)?,
     Kind::SpatialContextPositions => spatial_positions_from_cells(ctx, cells)?,
@@ -292,6 +284,18 @@ fn interaction_target_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs
   record.set("entity", opaque_from_cells(ctx, &target.entity().0)?)?;
   record.set("relativePosition", vector3_object(ctx, target.relative_position())?)?;
   record.set("position", vector3_object(ctx, target.position())?)?;
+  Ok(record.into_value())
+}
+
+fn key_code_info_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::Result<Value<'js>> {
+  let info = KeyCodeInfo::from_cells(std::array::from_fn(|index| cells[index]));
+  let codes = Array::new(ctx.clone())?;
+  for (index, code) in info.codes().enumerate() {
+    codes.set(index, code)?;
+  }
+  let record = Object::new(ctx.clone())?;
+  record.set("key", f64::from(info.key()))?;
+  record.set("codes", codes)?;
   Ok(record.into_value())
 }
 

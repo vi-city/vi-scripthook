@@ -54,9 +54,9 @@ pub use input_records::{
 };
 pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
 pub use records::{
-  CameraStateRecord, EventStartData, InteractionTargetState, KeyedRecordData, KeyedRecordState, PedInteractionTask,
-  ScopedPlacement, SharedState24, SkyCameraSwitchParameters, SpatialContextPositions, UiQueueMessage,
-  VolumeComponent30Data, WorldSample,
+  CameraStateRecord, EventStartData, InteractionTargetState, KeyCodeInfo, KeyedRecordData, KeyedRecordState,
+  PedInteractionTask, ScopedPlacement, SharedState24, SkyCameraSwitchParameters, SpatialContextPositions,
+  UiQueueMessage, VolumeComponent30Data, WorldSample,
 };
 pub use render_record::RenderRecordParameters;
 pub use scoped_options::{ScopedMarkerVariant, ScopedRecordOptions, ScopedRecordSlot, ScopedRecordTarget};
