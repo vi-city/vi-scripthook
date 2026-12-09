@@ -112,13 +112,12 @@ fn event_writer(base: usize, object: usize) -> Option<(u32, Writer)> {
 }
 
 fn event_layout(category: u32, id: u32, hash: u32, vtable: u32, writer: Writer) -> Option<Layout> {
-  let layout = if category == 0 {
-    payload::indexed_layout(id, hash)?
-  } else if category == 4 {
-    payload::queued_layout(hash, vtable, writer.rva).or_else(|| payload::direct_layout(hash, vtable, writer.rva))?
-  } else {
-    payload::direct_layout(hash, vtable, writer.rva)?
-  };
+  let layout = match category {
+    0 => payload::indexed_layout(id, hash),
+    4 => payload::queued_layout(hash, vtable, writer.rva),
+    _ => None,
+  }
+  .or_else(|| payload::direct_layout(hash, vtable, writer.rva))?;
   writer.matches(layout).then_some(layout)
 }
 

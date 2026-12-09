@@ -166,6 +166,22 @@ fn scoped_event_direct_hash_also_requires_the_constructed_class_and_writer() {
 }
 
 #[test]
+fn scoped_event_class_layouts_cover_verified_entity_records_without_script_descriptors() {
+  use vi_core::scoped_event::payload::{Layout, direct_layout, indexed_layout};
+
+  assert_eq!(indexed_layout(667, 0x933B_9CEF), None);
+  assert_eq!(
+    direct_layout(0x933B_9CEF, 0x0622_2830, 0x026F_31C0),
+    Some(Layout {
+      bytes: 36,
+      reference: None
+    })
+  );
+  assert_eq!(direct_layout(0xA62B_9EBA, 0x062A_8CA0, 0x0271_3D70), None);
+  assert_eq!(direct_layout(0xC931_881D, 0x062B_6970, 0x026E_6FC0), None);
+}
+
+#[test]
 fn scoped_event_queue_uses_the_verified_script_type_size_inside_the_live_limit() {
   use vi_core::scoped_event::payload::{Layout, Span, Writer, queued_layout};
 

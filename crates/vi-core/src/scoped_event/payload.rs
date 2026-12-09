@@ -64,7 +64,7 @@ pub fn indexed_layout(id: u32, event_hash: u32) -> Option<Layout> {
   (event_hash == expected_hash).then_some(Layout { bytes, reference: None })
 }
 
-/// The constructor of each direct-hash event sets both its hash and its vtable.
+/// Matches the class set by the constructor and the hash stored by the event or mapped from its index.
 pub fn direct_layout(event_hash: u32, vtable: u32, writer: u32) -> Option<Layout> {
   let index = payload_layouts::DIRECT
     .binary_search_by_key(&vtable, |&(table, ..)| table)
