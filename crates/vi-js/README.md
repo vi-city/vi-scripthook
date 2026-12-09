@@ -150,6 +150,7 @@ start and say which.
 | `vector4`, `quaternion`                     | an object `{ x, y, z, w }`                                           |
 | `keyedRecordState`                        | an object `{ first, second, flags }` of three unsigned 32-bit numbers |
 | `scopedPlacement`                        | an output object `{ position, heading }` with a `Vector3` and a number |
+| `volumeComponent30Data`                  | an output object `{ position, key, status }` with a `Vector3`, a number, and a boolean |
 | `vmString`                                  | string                                                               |
 | Opaque types of two cells or more, including `ped`, `vehicle` and `entity` | a string of 16 hex digits a cell, 32 for an entity; `null` passes one that is all zero, and all zero comes back as `null` |
 | `blip`, `camera`, `inventoryId`, and every other type of one cell | a string of 16 hex digits                      |

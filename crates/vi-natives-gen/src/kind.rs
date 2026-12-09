@@ -31,6 +31,7 @@ pub enum Plain {
   Vector4,
   KeyedRecordState,
   ScopedPlacement,
+  VolumeComponent30Data,
   /// A value the wrappers only carry: `name` is the type in the prototypes.
   Opaque {
     name: &'static str,
@@ -42,7 +43,7 @@ impl Plain {
   pub fn cells(self) -> u32 {
     match self {
       Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState => 2,
-      Plain::ScopedPlacement => 6,
+      Plain::ScopedPlacement | Plain::VolumeComponent30Data => 6,
       Plain::Opaque { cells, .. } => cells,
       _ => 1,
     }
@@ -147,6 +148,7 @@ fn shape(layout: Layout) -> Shape {
     "vector4" | "quaternion" => Shape::Plain(Plain::Vector4),
     "keyedRecordState" => Shape::Plain(Plain::KeyedRecordState),
     "scopedPlacement" => Shape::Plain(Plain::ScopedPlacement),
+    "volumeComponent30Data" => Shape::Plain(Plain::VolumeComponent30Data),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -186,6 +188,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::Vector3 => Some(&[16]),
     Plain::KeyedRecordState => Some(&[12]),
     Plain::ScopedPlacement => Some(&[48]),
+    Plain::VolumeComponent30Data => Some(&[46]),
     Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Opaque { .. } => None,
   }
 }
@@ -224,7 +227,11 @@ fn reference(
 pub fn param(layouts: &Layouts, parameter: &Parameter) -> Result<Param, KindError> {
   let ty = parameter.ty.as_str();
   let (layout, shape) = known(layouts, ty)?;
-  if matches!(shape, Shape::Plain(Plain::ScopedPlacement)) && parameter.direction != Some(Direction::Out) {
+  if matches!(
+    shape,
+    Shape::Plain(Plain::ScopedPlacement | Plain::VolumeComponent30Data)
+  ) && parameter.direction != Some(Direction::Out)
+  {
     return Err(KindError {
       ty: ty.to_owned(),
       problem: Problem::OutputOnly,

@@ -55,6 +55,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::Vector4 => "crate::Vector4".to_owned(),
     Plain::KeyedRecordState => "crate::KeyedRecordState".to_owned(),
     Plain::ScopedPlacement => "crate::ScopedPlacement".to_owned(),
+    Plain::VolumeComponent30Data => "crate::VolumeComponent30Data".to_owned(),
     Plain::Opaque { name, .. } => format!("crate::types::{}", names::type_name(name)),
   }
 }
@@ -86,7 +87,11 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     Plain::Bool | Plain::Int { .. } | Plain::Hash { wide: false } => one(format!("u64::from({name})")),
     Plain::Float => one(format!("u64::from({name}.to_bits())")),
     Plain::Vector2 => one(format!("{name}.to_cell()")),
-    Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState | Plain::ScopedPlacement => Passing {
+    Plain::Vector3
+    | Plain::Vector4
+    | Plain::KeyedRecordState
+    | Plain::ScopedPlacement
+    | Plain::VolumeComponent30Data => Passing {
       before: vec![format!("let {local} = {name}.to_cells();")],
       cells: (0..plain.cells()).map(|cell| format!("{local}[{cell}]")).collect(),
       after: Vec::new(),
@@ -201,7 +206,11 @@ fn returned(ret: Ret) -> Option<String> {
     Plain::Int { .. } | Plain::Hash { wide: false } => format!("__ret[0] as {}", plain_type(plain)),
     Plain::Float => "f32::from_bits(__ret[0] as u32)".to_owned(),
     Plain::Vector2 => "crate::Vector2::from_cell(__ret[0])".to_owned(),
-    Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState | Plain::ScopedPlacement => {
+    Plain::Vector3
+    | Plain::Vector4
+    | Plain::KeyedRecordState
+    | Plain::ScopedPlacement
+    | Plain::VolumeComponent30Data => {
       format!("{}::from_cells(__ret)", plain_type(plain))
     }
     Plain::Opaque { .. } => format!("{}(__ret)", plain_type(plain)),

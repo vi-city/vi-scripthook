@@ -89,6 +89,7 @@ struct Laid {
   texts: SmallVec<[CString; 2]>,
   /// What the references point at: zero where the script passed nothing.
   slots: Cells,
+  slot_alignment: usize,
   written: SmallVec<[Written; 4]>,
 }
 
@@ -107,6 +108,18 @@ fn slot_cells(pointee: Kind, bytes: u16) -> usize {
   pointee.cells().max(usize::from(bytes).div_ceil(8)).max(2)
 }
 
+fn aligned_slots(slots: &mut Cells, alignment: usize) -> &mut [u64] {
+  if alignment <= align_of::<u64>() {
+    return slots;
+  }
+  let used = slots.len();
+  // Reserving the extra cells can move the buffer, so compute the aligned base afterward.
+  slots.resize(used + alignment / size_of::<u64>() - 1, 0);
+  let start = slots.as_ptr().align_offset(alignment);
+  slots.copy_within(..used, start);
+  &mut slots[start..start + used]
+}
+
 fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: Vec<Value<'js>>) -> rquickjs::Result<Laid> {
   let fail = |message: String| Exception::throw_type(ctx, &message);
   let mut args = args.into_iter();
@@ -121,7 +134,10 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: Vec<Value<'js>>) -> rquic
       (Param::Reference { pointee, bytes, access }, given)
         if given.is_some() || !parameter.nullable || access != Access::In =>
       {
-        let at = laid.slots.len();
+        let alignment = pointee.reference_alignment();
+        let at = laid.slots.len().next_multiple_of(alignment / size_of::<u64>());
+        laid.slots.resize(at, 0);
+        laid.slot_alignment = laid.slot_alignment.max(alignment);
         if let Some(given) = given.filter(|_| access != Access::Out) {
           marshal::push_cells(ctx, name, pointee, &given, &mut laid.slots)?;
         }
@@ -178,10 +194,11 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: Vec<Value<'js>>)
     return Err(Exception::throw_type(ctx, &message));
   }
   let mut laid = lay(ctx, native, args)?;
+  let slots = aligned_slots(&mut laid.slots, laid.slot_alignment);
 
   // Nothing grows from here on, so the addresses taken of the strings and the slots stay good through the call.
   let strings: SmallVec<[VmString<'_>; 2]> = laid.texts.iter().map(|text| VmString::new(text)).collect();
-  let slot_base = laid.slots.as_mut_ptr();
+  let slot_base = slots.as_mut_ptr();
   let mut cells = Cells::new();
   for passed in &laid.passed {
     match *passed {
@@ -211,13 +228,13 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: Vec<Value<'js>>)
   for written in &laid.written {
     // The handler wrote that many bytes: what is above them in the cell is not the value's.
     if written.bytes < 8 {
-      laid.slots[written.at] &= (1 << (written.bytes * 8)) - 1;
+      slots[written.at] &= (1 << (written.bytes * 8)) - 1;
     }
   }
   let mut written = laid
     .written
     .iter()
-    .map(|written| marshal::from_cells(ctx, written.kind, &laid.slots[written.at..]));
+    .map(|written| marshal::from_cells(ctx, written.kind, &slots[written.at..]));
   // The one value of a command that gives nothing else is that value, not an array of it.
   if result.is_none() && laid.written.len() == 1 {
     return written.next().unwrap_or(Ok(undefined));

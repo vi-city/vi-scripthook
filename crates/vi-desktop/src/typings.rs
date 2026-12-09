@@ -212,6 +212,7 @@ fn value_note(kind: Value) -> String {
     Value::Vector4 => "four numbers { x, y, z, w }".to_owned(),
     Value::KeyedRecordState => "three unsigned 32-bit fields { first, second, flags }".to_owned(),
     Value::ScopedPlacement => "a scoped placement { position, heading }".to_owned(),
+    Value::VolumeComponent30Data => "volume component data { position, key, status }".to_owned(),
     Value::Opaque { name, .. } => format!("a `{name}`, as a command gave it"),
   }
 }

@@ -339,6 +339,7 @@ vehicleSpawnParameters	6	48
 vmString	1	-
 void	0	-
 volumeComponent145Data	2	16
+volumeComponent30Data	6	46
 volumeComponentC2Parameters	8	64
 volumeComponentValue	2	16
 volumeHandle	1	4

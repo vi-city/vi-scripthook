@@ -9959,8 +9959,11 @@ pub unsafe fn try_get_volume_component_155_type_2_dword(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_get_volume_component_30_data(volume: crate::types::VolumeId, data: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [volume.0[0], data as u64];
+pub unsafe fn try_get_volume_component_30_data(
+  volume: crate::types::VolumeId,
+  data: &mut crate::VolumeComponent30Data,
+) -> bool {
+  let mut __args = [volume.0[0], ::core::ptr::from_mut(data) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x709FD3E754324D2A, &mut __args, &mut __ret) };
