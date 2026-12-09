@@ -13,6 +13,7 @@
 #![allow(unsafe_code)]
 
 mod faction_trace;
+mod gamer_details;
 mod managed_output;
 mod outfit_counts;
 mod result;
@@ -547,16 +548,10 @@ fn run<'js, R>(
     unsafe { vi_natives::invoke(native.hash, cells, ret) };
   };
   let snapshot = if let Some(kind) = managed_kind {
-    vi_natives::with_managed_output(kind, || {
+    managed_storage.snapshot(ctx, kind, || {
       invoke(&mut cells, &mut ret);
-      if ret.first() == Some(&0) && kind != ManagedOutput::OutfitCounts {
-        return Ok(None);
-      }
-      // SAFETY: the output stays on the native stack and the host keeps its references live during this copy.
-      unsafe { managed_storage.copy_from_vm(kind) }.map(Some)
-    })
-    .ok_or_else(|| Exception::throw_message(ctx, "Managed native output is unavailable on this script thread"))?
-    .map_err(|error| Exception::throw_message(ctx, &error.to_string()))?
+      ret.first() != Some(&0)
+    })?
   } else {
     invoke(&mut cells, &mut ret);
     None

@@ -214,6 +214,9 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
 }
 
 fn append_carried_types(text: &mut String, carried: BTreeMap<String, (&str, u8)>) {
+  if carried.contains_key("GamerHandle") {
+    text.push_str("type GamerDetails = { gamerHandle: GamerHandle | null; displayName: string; words: Record<12 | 16 | 20 | 24 | 28 | 32, number>; byte48: number };\n");
+  }
   for (alias, (name, cells)) in carried {
     let digits = u32::from(cells) * 16;
     let none = if cells >= 2 {
@@ -412,6 +415,7 @@ fn managed_output_type(output: ManagedOutput) -> String {
     ManagedOutput::CombatContext => "CombatContextData | null",
     ManagedOutput::VariantRegistry => "VariantRegistryArrays | null",
     ManagedOutput::OutfitCounts => "OutfitCollectionCounts",
+    ManagedOutput::GamerDetails => "GamerDetails | null",
   }
   .to_owned()
 }

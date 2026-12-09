@@ -138,6 +138,7 @@ pub enum ManagedRecord {
   CombatContext,
   VariantRegistry,
   OutfitCounts,
+  GamerDetails,
 }
 
 impl ManagedRecord {
@@ -145,12 +146,13 @@ impl ManagedRecord {
     match self {
       Self::CombatContext => 128,
       Self::VariantRegistry | Self::OutfitCounts => 24,
+      Self::GamerDetails => 56,
     }
   }
 
   pub fn access(self) -> Access {
     match self {
-      Self::CombatContext | Self::VariantRegistry => Access::Out,
+      Self::CombatContext | Self::VariantRegistry | Self::GamerDetails => Access::Out,
       Self::OutfitCounts => Access::InOut,
     }
   }
@@ -266,6 +268,7 @@ fn shape(layout: Layout) -> Shape {
     "combatContextData" => Shape::ManagedOut(ManagedRecord::CombatContext),
     "variantRegistryArrays" => Shape::ManagedOut(ManagedRecord::VariantRegistry),
     "outfitCollectionCounts" => Shape::ManagedOut(ManagedRecord::OutfitCounts),
+    "gamerDetails" => Shape::ManagedOut(ManagedRecord::GamerDetails),
     "bool" | "bool32" => Shape::Plain(Plain::Bool),
     "int8" => int(8, true),
     "int16" => int(16, true),

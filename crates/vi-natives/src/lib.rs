@@ -28,6 +28,7 @@ mod buffer;
 mod cancellation;
 mod descriptors;
 mod entity_reference;
+mod gamer_name;
 mod generated;
 mod handles;
 mod hash32_array;
@@ -58,6 +59,7 @@ pub use descriptors::{
 pub use entity_reference::{
   EntityReference, EntityResolver, EntityResolverAlreadySet, EntityResolverUnavailable, set_entity_resolver,
 };
+pub use gamer_name::{capture_gamer_name, with_gamer_name_capture};
 pub use generated::{NATIVES, SUBTYPES, TASK_TYPES, commands, types};
 pub use handles::Subtype;
 pub use hash32_array::{Hash32ArrayError, PackedHash32Array};
@@ -69,8 +71,8 @@ pub use invoker::{
 };
 pub use physical_attachment::{AttachmentBone, AttachmentRotationOrder, PhysicalAttachmentParameters};
 pub use records::{
-  CameraStateRecord, CombatContextData, EventStartData, InteractionTargetState, KeyCodeInfo, KeyedRecordData,
-  KeyedRecordState, OutfitCollectionCounts, PedInteractionTask, ScopedPlacement, SharedState24,
+  CameraStateRecord, CombatContextData, EventStartData, GamerDetails, InteractionTargetState, KeyCodeInfo,
+  KeyedRecordData, KeyedRecordState, OutfitCollectionCounts, PedInteractionTask, ScopedPlacement, SharedState24,
   SkyCameraSwitchParameters, SpatialContextPositions, UiQueueMessage, VariantRegistryArrays, VolumeComponent30Data,
   WorldSample,
 };

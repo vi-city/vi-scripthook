@@ -97,8 +97,8 @@ pub unsafe fn network_get_entity_is_networked(entity: impl Into<crate::types::En
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn network_get_gamer_details(gamer_handle: &crate::types::GamerHandle, details: *mut ::core::ffi::c_void) {
-  let mut __args = [gamer_handle.0.as_ptr() as u64, details as u64];
+pub unsafe fn network_get_gamer_details(gamer_handle: &crate::types::GamerHandle, details: &mut crate::GamerDetails) {
+  let mut __args = [gamer_handle.0.as_ptr() as u64, details.reset() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3F5312683BF8A426, &mut __args, &mut []) };
 }

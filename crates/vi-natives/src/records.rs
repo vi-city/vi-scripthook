@@ -469,3 +469,21 @@ impl OutfitCollectionCounts {
     self.0.as_mut_ptr()
   }
 }
+
+/// Build 1.0.2.1 worker 0x141759120 writes a packed handle, properties and managed text.
+#[repr(transparent)]
+#[derive(Default)]
+pub struct GamerDetails([u64; 7]);
+
+impl GamerDetails {
+  pub const DISPLAY_NAME_OFFSET: u64 = 40;
+
+  pub fn cells(&self) -> &[u64; 7] {
+    &self.0
+  }
+
+  pub(crate) fn reset(&mut self) -> *mut u64 {
+    self.0.fill(0);
+    self.0.as_mut_ptr()
+  }
+}

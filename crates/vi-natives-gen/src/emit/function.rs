@@ -116,6 +116,7 @@ fn param_type(passed: &Passed) -> String {
     Param::ManagedOut(ManagedRecord::CombatContext) => "&mut crate::CombatContextData".to_owned(),
     Param::ManagedOut(ManagedRecord::VariantRegistry) => "&mut crate::VariantRegistryArrays".to_owned(),
     Param::ManagedOut(ManagedRecord::OutfitCounts) => "&mut crate::OutfitCollectionCounts".to_owned(),
+    Param::ManagedOut(ManagedRecord::GamerDetails) => "&mut crate::GamerDetails".to_owned(),
     Param::ShapeTestEntityList => "&crate::ShapeTestEntityList".to_owned(),
     Param::EntityReference => "&crate::EntityReference".to_owned(),
     Param::PackedHash32Array => "&crate::PackedHash32Array".to_owned(),

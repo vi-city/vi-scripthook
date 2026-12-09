@@ -148,4 +148,6 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
   println!("vm roots  native stack capture {roots}");
   let types = place(vm::script_type_lookup(image).ok_or(vm::VmError::NotFound));
   println!("vm types  program type descriptor lookup {types}");
+  let gamer_name = place(vm::gamer_display_name_writer(image).ok_or(vm::VmError::NotFound));
+  println!("vm text   gamer display name writer {gamer_name}");
 }

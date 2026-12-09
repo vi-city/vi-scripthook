@@ -288,6 +288,12 @@ script program.
 the updated counters as `[found, counts]`. Pass `null` for zero starting counters. A miss returns the starting
 counters and an empty item list. Each item contains its outfit registry entry ID and the second DWORD at offset 4.
 
+`natives.networkGetGamerDetails(handle)` returns `null` for an unresolved handle. A match returns
+`GamerDetails` with the packed gamer handle, the display name supplied to the game's text constructor, the six
+DWORDs in `words` keyed by their byte offsets, and `byte48`. The stock host captures the name on the verified
+build. A custom host supplies the name with `vi_natives::capture_gamer_name` for the exact output slot during
+the managed output scope.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

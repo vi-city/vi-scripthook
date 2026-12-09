@@ -2,44 +2,71 @@
 
 #![allow(unsafe_code)]
 
-use std::{fmt, slice};
+use std::{cell::UnsafeCell, fmt, slice};
 
-use rquickjs::{Array, Ctx, Object, Value};
+use rquickjs::{Array, Ctx, Exception, Object, Value};
 use vi_natives::signature::{ManagedOutput, Value as Kind};
 
-use super::{faction_trace::FactionTrace, outfit_counts::OutfitCounts};
+use super::{faction_trace::FactionTrace, gamer_details::GamerDetails, outfit_counts::OutfitCounts};
 use crate::marshal;
 
 #[repr(C, align(16))]
 #[derive(Default)]
-pub(super) struct ManagedStorage([u64; 16]);
+pub(super) struct ManagedStorage(UnsafeCell<[u64; 16]>);
 
 impl ManagedStorage {
-  pub(super) fn as_mut_ptr(&mut self) -> *mut u64 {
-    self.0.as_mut_ptr()
+  pub(super) fn as_mut_ptr(&self) -> *mut u64 {
+    self.0.get().cast()
   }
 
   pub(super) fn set_outfit_counters(&mut self, counters: [u32; 4]) {
-    self.0[..3].copy_from_slice(vi_natives::OutfitCollectionCounts::new(counters).cells());
+    self.0.get_mut()[..3].copy_from_slice(vi_natives::OutfitCollectionCounts::new(counters).cells());
+  }
+
+  pub(super) fn snapshot(
+    &self,
+    ctx: &Ctx<'_>,
+    kind: ManagedOutput,
+    call: impl FnOnce() -> bool,
+  ) -> rquickjs::Result<Option<ManagedSnapshot>> {
+    vi_natives::with_managed_output(kind, || {
+      if kind == ManagedOutput::GamerDetails {
+        let destination = self.as_mut_ptr() as u64 + vi_natives::GamerDetails::DISPLAY_NAME_OFFSET;
+        let (_, name) = vi_natives::with_gamer_name_capture(destination, call);
+        // SAFETY: the call completed. The scalar slots are owned by this stack allocation.
+        let cells = unsafe { &*self.0.get() };
+        return GamerDetails::copy(cells, name).map(|details| details.map(ManagedSnapshot::GamerDetails));
+      }
+      if !call() && kind != ManagedOutput::OutfitCounts {
+        return Ok(None);
+      }
+      // SAFETY: the call completed and the host keeps the record's references live until the copy returns.
+      unsafe { self.copy_from_vm(kind) }.map(Some)
+    })
+    .ok_or_else(|| Exception::throw_message(ctx, "Managed native output is unavailable on this script thread"))?
+    .map_err(|error| Exception::throw_message(ctx, &error.to_string()))
   }
 
   /// # Safety
   /// The storage came from the selected native. Its pointers are still live in the host's scope. On a miss,
   /// only the initialized outfit counting record can be copied.
-  pub(super) unsafe fn copy_from_vm(&self, kind: ManagedOutput) -> Result<ManagedSnapshot, CopyError> {
+  unsafe fn copy_from_vm(&self, kind: ManagedOutput) -> Result<ManagedSnapshot, CopyError> {
+    // SAFETY: the native completed on this thread and no call can write to the record during this borrow.
+    let cells = unsafe { &*self.0.get() };
     match kind {
       // SAFETY: the first cell of the successful faction trace output contains the rooted object.
-      ManagedOutput::FactionTrace => unsafe { FactionTrace::copy_from_vm(self.0[0]) }.map(ManagedSnapshot::Faction),
+      ManagedOutput::FactionTrace => unsafe { FactionTrace::copy_from_vm(cells[0]) }.map(ManagedSnapshot::Faction),
       // SAFETY: the 128-byte output holds three live arrays, verified in serializer 0x142E88E50.
-      ManagedOutput::CombatContext => unsafe { CombatContext::copy_from_vm(&self.0) }.map(ManagedSnapshot::Combat),
+      ManagedOutput::CombatContext => unsafe { CombatContext::copy_from_vm(cells) }.map(ManagedSnapshot::Combat),
       // SAFETY: the first three cells are the live DWORD arrays published by 0x143E94B90.
       ManagedOutput::VariantRegistry => {
-        unsafe { DwordGroups::copy([self.0[0], self.0[1], self.0[2]]) }.map(ManagedSnapshot::VariantRegistry)
+        unsafe { DwordGroups::copy([cells[0], cells[1], cells[2]]) }.map(ManagedSnapshot::VariantRegistry)
       }
       // SAFETY: the call either published the rooted item list or left the zeroed cell and seed counters intact.
       ManagedOutput::OutfitCounts => {
-        unsafe { OutfitCounts::copy_from_vm([self.0[0], self.0[1], self.0[2]]) }.map(ManagedSnapshot::OutfitCounts)
+        unsafe { OutfitCounts::copy_from_vm([cells[0], cells[1], cells[2]]) }.map(ManagedSnapshot::OutfitCounts)
       }
+      ManagedOutput::GamerDetails => Err(CopyError::MissingGamerName),
     }
   }
 }
@@ -49,6 +76,7 @@ pub(super) enum ManagedSnapshot {
   Combat(CombatContext),
   VariantRegistry(DwordGroups),
   OutfitCounts(OutfitCounts),
+  GamerDetails(GamerDetails),
 }
 
 impl ManagedSnapshot {
@@ -57,6 +85,7 @@ impl ManagedSnapshot {
       Self::Faction(result) => result.into_js(ctx),
       Self::Combat(result) => result.into_js(ctx),
       Self::OutfitCounts(result) => result.into_js(ctx),
+      Self::GamerDetails(result) => result.into_js(ctx),
       Self::VariantRegistry(groups) => {
         let result = Object::new(ctx.clone())?;
         groups.write_fields(ctx, &result, ["entries0", "entries8", "entries16"])?;
@@ -69,6 +98,7 @@ impl ManagedSnapshot {
 #[derive(Debug)]
 pub(super) enum CopyError {
   MissingFactionTrace,
+  MissingGamerName,
   InvalidArray,
   Allocation,
 }
@@ -77,6 +107,7 @@ impl fmt::Display for CopyError {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     f.write_str(match self {
       Self::MissingFactionTrace => "Faction trace native returned success without an object",
+      Self::MissingGamerName => "Gamer details were written without a captured display name",
       Self::InvalidArray => "Managed native returned an invalid array layout",
       Self::Allocation => "Could not allocate the managed native output copy",
     })

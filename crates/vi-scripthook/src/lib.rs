@@ -4,6 +4,7 @@ pub mod config;
 pub mod context;
 mod controls;
 mod entry;
+mod gamer_text;
 mod handlers;
 pub mod host;
 mod image;

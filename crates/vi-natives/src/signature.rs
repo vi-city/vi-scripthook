@@ -236,6 +236,7 @@ pub enum ManagedOutput {
   CombatContext,
   VariantRegistry,
   OutfitCounts,
+  GamerDetails,
 }
 
 impl Param {
