@@ -1,6 +1,7 @@
 use std::{fmt, sync::OnceLock};
 
 pub const ENQUEUE_TYPED_EVENT: u64 = 0x9B71_2EB4_0903_8D31;
+pub const TRIGGER_NETWORK_SCRIPT_EVENT: u64 = 0xE220_C232_4E22_7F3C;
 pub const DISPATCH_SCOPED_EVENT: u64 = 0xB43C_5282_0BB9_31FC;
 
 pub const ADVANCE_EVENT_CURSOR: u64 = 0x5C58_35CC_943D_0D9B;
@@ -95,16 +96,37 @@ pub fn dispatch(category: u32, index: u32) -> Result<DispatchResult, ReadError> 
 pub type Enqueuer = fn(event_hash: u32, record: &[u8]) -> Result<(), ReadError>;
 
 static ENQUEUE: OnceLock<Enqueuer> = OnceLock::new();
+static NETWORK_ENQUEUE: OnceLock<Enqueuer> = OnceLock::new();
 
 pub fn set_enqueuer(enqueue: Enqueuer) -> Result<(), crate::InvokerAlreadySet> {
   ENQUEUE.set(enqueue).map_err(|_| crate::InvokerAlreadySet)
 }
 
+pub fn set_network_event_enqueuer(enqueue: Enqueuer) -> Result<(), crate::InvokerAlreadySet> {
+  NETWORK_ENQUEUE.set(enqueue).map_err(|_| crate::InvokerAlreadySet)
+}
+
 /// Queues a typed script event. The record must match the known untraced layout at this type hash.
 pub fn enqueue(event_hash: u32, record: &[u8]) -> Result<(), ReadError> {
-  let bytes = vi_core::scoped_event::payload::queued_payload_bytes(event_hash).ok_or(ReadError::UnsupportedPayload)?;
+  let bytes = vi_core::scoped_event::payload::queued_payload_bytes(event_hash);
+  enqueue_checked(&ENQUEUE, event_hash, bytes, record)
+}
+
+/// Sends a script event to the local VM queue used by the network binder in build 1.0.2.1.
+pub fn trigger_network_script_event(event_hash: u32, record: &[u8]) -> Result<(), ReadError> {
+  let bytes = vi_core::scoped_event::payload::network_event_bytes(event_hash);
+  enqueue_checked(&NETWORK_ENQUEUE, event_hash, bytes, record)
+}
+
+fn enqueue_checked(
+  enqueue: &OnceLock<Enqueuer>,
+  event_hash: u32,
+  bytes: Option<u16>,
+  record: &[u8],
+) -> Result<(), ReadError> {
+  let bytes = bytes.ok_or(ReadError::UnsupportedPayload)?;
   if usize::from(bytes) != record.len() {
     return Err(ReadError::InvalidPayload);
   }
-  ENQUEUE.get().ok_or(ReadError::Unavailable)?(event_hash, record)
+  enqueue.get().ok_or(ReadError::Unavailable)?(event_hash, record)
 }

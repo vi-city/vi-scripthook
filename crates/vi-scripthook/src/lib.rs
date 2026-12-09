@@ -185,6 +185,9 @@ fn register_native_bridges(game: &GameImage, natives: &HashMap<u64, u32>) {
     natives.get(&vi_natives::scoped_event::ADVANCE_EVENT_CURSOR).copied(),
     natives.get(&vi_natives::scoped_event::DISPATCH_SCOPED_EVENT).copied(),
     natives.get(&vi_natives::scoped_event::ENQUEUE_TYPED_EVENT).copied(),
+    natives
+      .get(&vi_natives::scoped_event::TRIGGER_NETWORK_SCRIPT_EVENT)
+      .copied(),
   );
   script_field::register(
     game.base,

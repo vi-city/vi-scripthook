@@ -40,61 +40,74 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     .by_hash()
     .map_err(|hash| format!("two handlers report the hash {hash:#018X}"))?;
   report_vm(&image, &found);
+  report_events(&image);
+  report_animation_and_fields(&image);
+  if !prototypes.exists() {
+    println!("prototypes {} not found: nothing to compare with", prototypes.display());
+    return Ok(());
+  }
+  compare(&found, &read_prototypes(&prototypes)?)
+}
+
+fn report_events(image: &ImageView<'_>) {
   let event_list = place(
-    vi_core::scoped_event::routines(&image)
+    vi_core::scoped_event::routines(image)
       .map(|rvas| rvas.enumerate)
       .ok_or(vm::VmError::NotFound),
   );
   println!("events    scoped event list and category registries {event_list}");
-  let writers = vi_core::scoped_event::payload::verified_writers(&image);
-  let dispatch = place(vi_core::scoped_event::payload::dispatch_rva(&image).ok_or(vm::VmError::NotFound));
+  let writers = vi_core::scoped_event::payload::verified_writers(image);
+  let dispatch = place(vi_core::scoped_event::payload::dispatch_rva(image).ok_or(vm::VmError::NotFound));
   println!(
     "events    scoped payload dispatch {dispatch}, {} verified serializers",
     writers.len()
   );
 
   let queue = place(
-    vi_core::scoped_event::payload::typed_enqueue_rvas(&image)
+    vi_core::scoped_event::payload::typed_enqueue_rvas(image)
       .map(|(_, worker)| worker)
       .ok_or(vm::VmError::NotFound),
   );
   println!("events    typed script event queue {queue}");
+  let network_events = place(
+    vi_core::scoped_event::payload::network_event_rvas(image)
+      .map(|(_, worker)| worker)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("events    network script event local queue {network_events}");
+}
+
+fn report_animation_and_fields(image: &ImageView<'_>) {
   let animation_record = place(
-    vi_core::animation_record::routines(&image)
+    vi_core::animation_record::routines(image)
       .map(|rvas| rvas.handler)
       .ok_or(vm::VmError::NotFound),
   );
   println!("animation managed record constructor {animation_record}");
-  let animation_commands = if vi_core::animation_command::supported(&image) {
+  let animation_commands = if vi_core::animation_command::supported(image) {
     "verified"
   } else {
     "unavailable"
   };
   println!("animation command source and both constructors {animation_commands}");
-  let animation_components = if vi_core::animation_component::supported(&image) {
+  let animation_components = if vi_core::animation_component::supported(image) {
     "verified"
   } else {
     "unavailable"
   };
   println!("animation component owner and array writers {animation_components}");
-  let field_notifications = if vi_core::script_field::supported(&image) {
+  let field_notifications = if vi_core::script_field::supported(image) {
     "verified"
   } else {
     "unavailable"
   };
   println!("registered activity fields and notification queue {field_notifications}");
-  let ui_notifications = if vi_core::script_field::ui_supported(&image) {
+  let ui_notifications = if vi_core::script_field::ui_supported(image) {
     "verified"
   } else {
     "unavailable"
   };
   println!("registered tooltip lists and UI notification queue {ui_notifications}");
-
-  if !prototypes.exists() {
-    println!("prototypes {} not found: nothing to compare with", prototypes.display());
-    return Ok(());
-  }
-  compare(&found, &read_prototypes(&prototypes)?)
 }
 
 struct Prototype {

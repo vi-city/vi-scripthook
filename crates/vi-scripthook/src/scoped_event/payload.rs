@@ -29,14 +29,26 @@ pub(super) fn register_enqueue(base: usize, image: &ImageView<'_>, handler: Opti
     tracing::warn!("typed script event enqueue is unavailable on this image");
     return;
   };
-  // SAFETY: the matched worker takes the script hash, bytes and an unsigned length.
-  let enqueue = unsafe { mem::transmute::<usize, Enqueue>(base + rva as usize) };
-  if ENQUEUER.set(enqueue).is_err() {
-    return;
-  }
+  install_enqueue_worker(base, rva);
   if let Err(error) = api::set_enqueuer(enqueue_event) {
     tracing::warn!(%error, "typed script event enqueuer registration rejected");
   }
+}
+
+pub(super) fn register_network_event(base: usize, image: &ImageView<'_>, handler: Option<u32>) {
+  let Some((_, rva)) = payload::network_event_rvas(image).filter(|(binder, _)| Some(*binder) == handler) else {
+    tracing::warn!("network script event enqueue is unavailable on this image");
+    return;
+  };
+  install_enqueue_worker(base, rva);
+  if let Err(error) = api::set_network_event_enqueuer(enqueue_event) {
+    tracing::warn!(%error, "network script event enqueuer registration rejected");
+  }
+}
+
+fn install_enqueue_worker(base: usize, rva: u32) {
+  // SAFETY: both binders were verified to call this worker with a hash, pointer and byte count.
+  ENQUEUER.get_or_init(|| unsafe { mem::transmute::<usize, Enqueue>(base + rva as usize) });
 }
 
 fn enqueue_event(hash: u32, record: &[u8]) -> Result<(), ReadError> {

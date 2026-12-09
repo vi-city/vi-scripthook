@@ -1,6 +1,29 @@
 use vi_core::scoped_event::{Registry, batch};
 
 #[test]
+fn category_four_reads_records_from_both_verified_queued_event_natives() {
+  use vi_core::scoped_event::payload::{Layout, queued_layout};
+
+  let lookup = |hash| queued_layout(hash, 0x0620_DFE0, 0x026E_6B70);
+  assert_eq!(
+    lookup(0xA50E_1864),
+    Some(Layout {
+      bytes: 8,
+      reference: None
+    })
+  );
+  assert_eq!(
+    lookup(0x484F_7D53),
+    Some(Layout {
+      bytes: 220,
+      reference: None
+    })
+  );
+  assert!(lookup(0).is_none());
+  assert!(queued_layout(0x484F_7D53, 0x0620_DFE0, 0x026E_6B71).is_none());
+}
+
+#[test]
 fn scoped_event_cursor_clamps_within_the_current_list() {
   assert_eq!(batch(0, 3, 9), 0..3);
   assert_eq!(batch(7, u32::MAX, 9), 7..9);

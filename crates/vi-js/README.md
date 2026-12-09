@@ -436,6 +436,12 @@ script event registry. Pass the hash of a known untraced VM record and a `Uint8A
 that record's size. The engine copies the bytes during the call. Unsupported types and wrong
 sizes throw before enqueueing. Rust callers use `vi_natives::scoped_event::enqueue`.
 
+`natives.triggerNetworkScriptEvent(eventTypeHash, payload)` accepts an exact-size
+`Uint8Array` for one of the 284 untraced event types observed in build 1.0.2.1.
+That build's handler submits the event to the local script event queue and
+ignores the original recipient-mask cell. Rust callers use
+`vi_natives::scoped_event::trigger_network_script_event`.
+
 `natives.createManagedAnimationRecordFromEntries(entries)` takes an array of
 `{ targetHash, parameterHash, kind }` and returns an `AnimationRecord`. Each hash is an
 unsigned 32-bit number and `kind` ranges from 0 through 4. The host holds the record in

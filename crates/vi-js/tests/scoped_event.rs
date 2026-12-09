@@ -162,3 +162,43 @@ fn scoped_event_enqueue_checks_the_exact_untraced_record_before_crossing_the_hos
   assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
   assert_eq!(CALLS.load(Ordering::Relaxed), 2);
 }
+#[test]
+fn network_script_event_checks_type_and_exact_payload_length() {
+  use vi_natives::scoped_event::{TRIGGER_NETWORK_SCRIPT_EVENT, set_network_event_enqueuer};
+
+  set_network_event_enqueuer(|hash, bytes| {
+    match hash {
+      0x0225_0B3D => assert_eq!(bytes, [1, 2, 3, 4]),
+      0x484F_7D53 => {
+        assert_eq!(bytes.len(), 220);
+        assert!(bytes.iter().all(|&byte| byte == 5));
+      }
+      _ => panic!("unchecked event {hash:#X} crossed the bridge"),
+    }
+    Ok(())
+  })
+  .expect("install network event host");
+  let native = vi_natives::NATIVES
+    .iter()
+    .find(|native| native.hash == TRIGGER_NETWORK_SCRIPT_EVENT)
+    .expect("network event native");
+  assert_eq!(
+    vi_js::declare::signature(native).as_deref(),
+    Some("(eventTypeHash: number, payload: Uint8Array): void")
+  );
+  let engine = Engine::new(Duration::from_millis(200)).expect("start JS");
+  let script = r"
+    const send = natives.triggerNetworkScriptEvent;
+    if (send(0x02250B3D, new Uint8Array([1, 2, 3, 4])) !== undefined) return false;
+    if (send(0x484F7D53, new Uint8Array(220).fill(5)) !== undefined) return false;
+    for (const args of [
+      [0x02250B3D, new Uint8Array(3)], [0x484F7D53, new Uint8Array(221)],
+      [0xA50E1864, new Uint8Array(8)], [0, new Uint8Array(4)], [0x02250B3D, [1, 2, 3, 4]],
+    ]) {
+      try { send(...args); return false; } catch (_) {}
+    }
+    return true;
+  ";
+  let id = engine.eval(script, None, Instant::now()).expect("run JS");
+  assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
+}

@@ -35,6 +35,7 @@ pub(crate) fn register(
   handler: Option<u32>,
   dispatch: Option<u32>,
   enqueue: Option<u32>,
+  network_event: Option<u32>,
 ) {
   let Some(events) = Events::from_image(base, image, handler) else {
     tracing::warn!("scoped event lookup is unavailable on this image");
@@ -49,6 +50,7 @@ pub(crate) fn register(
   }
   payload::register(image, dispatch);
   payload::register_enqueue(base, image, enqueue);
+  payload::register_network_event(base, image, network_event);
 }
 
 impl Events {

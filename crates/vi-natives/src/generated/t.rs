@@ -3745,8 +3745,8 @@ pub unsafe fn trigger_music_event(event_key: u32) -> bool {
   __ret[0] != 0
 }
 
-/// `TRIGGER_NETWORK_SCRIPT_EVENT` (`0xE220C2324E227F3C`), name confidence 99 of 100. Submits a network script event
-/// with the supplied typed payload.
+/// `TRIGGER_NETWORK_SCRIPT_EVENT` (`0xE220C2324E227F3C`), name confidence 99 of 100. Queues the typed payload in the
+/// local script event registry on build 1.0.2.1.
 ///
 /// # Safety
 ///

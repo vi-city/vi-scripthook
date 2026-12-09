@@ -1,5 +1,7 @@
 //! Event payloads whose serializers and VM value descriptors agree.
 
+#[path = "network_event_layouts.rs"]
+mod network_event_layouts;
 #[path = "payload_layouts.rs"]
 mod payload_layouts;
 #[path = "queued_layouts.rs"]
@@ -77,16 +79,22 @@ pub fn queued_layout(event_hash: u32, vtable: u32, writer: u32) -> Option<Layout
     return None;
   }
   Some(Layout {
-    bytes: queued_payload_bytes(event_hash)?,
+    bytes: queued_payload_bytes(event_hash).or_else(|| network_event_bytes(event_hash))?,
     reference: None,
   })
 }
 
 pub fn queued_payload_bytes(event_hash: u32) -> Option<u16> {
-  let at = queued_layouts::LAYOUTS
-    .binary_search_by_key(&event_hash, |&(hash, _)| hash)
-    .ok()?;
-  Some(queued_layouts::LAYOUTS[at].1)
+  layout_bytes(queued_layouts::LAYOUTS, event_hash)
+}
+
+pub fn network_event_bytes(event_hash: u32) -> Option<u16> {
+  layout_bytes(network_event_layouts::LAYOUTS, event_hash)
+}
+
+fn layout_bytes(layouts: &[(u32, u16)], event_hash: u32) -> Option<u16> {
+  let at = layouts.binary_search_by_key(&event_hash, |&(hash, _)| hash).ok()?;
+  Some(layouts[at].1)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,19 +196,46 @@ pub fn dispatch_rva(image: &ImageView<'_>) -> Option<u32> {
 }
 
 pub fn typed_enqueue_rvas(image: &ImageView<'_>) -> Option<(u32, u32)> {
-  queued_writer(image)?;
   let binder = verified_rva(
     image,
     0x0446_5250,
     "56 48 83 EC 30 83 79 10 00 48 89 CE 0F 88 92 00 00 00 48 8D 0D 77 F2 66 06 E8 D2 F8 B9 FB",
   )?;
   verified_rva(image, 0x0446_52DC, "E8 3F 62 01 00 48 8D 0D F8 F1 66 06")?;
-  let worker = verified_rva(
+  Some((binder, verified_enqueue_worker(image)?))
+}
+
+pub fn network_event_rvas(image: &ImageView<'_>) -> Option<(u32, u32)> {
+  let binder = verified_rva(
+    image,
+    0x0446_5310,
+    "56 48 83 EC 30 83 79 10 00 48 89 CE 0F 88 92 00 00 00 48 8D 0D B7 F1 66 06 E8 12 F8 B9 FB 48 8B 0E",
+  )?;
+  verified_rva(
+    image,
+    0x0446_5395,
+    "48 8B 09 48 8B 50 10 E8 4F 5D E6 FC 48 8D 0D 38 F1 66 06 E8 03 87 93 00 90 48 83 C4 30 5E C3",
+  )?;
+  verified_rva(
+    image,
+    0x012C_B0F0,
+    "48 89 C8 89 D1 48 83 E2 F8 83 E1 03 83 F9 01 48 8D 0D 4A 96 8F 09 48 0F 45 CA 44 0F B7 41 70 48 89 C2 8B 49 18 E9 06 00 00 00 CC CC CC CC CC CC",
+  )?;
+  verified_rva(
+    image,
+    0x01F9_FC39,
+    "89 AE D8 01 00 00 E8 3C 09 FA 03 41 B8 B0 01 00 00 81 FB B0 01 00 00 4C 89 F1 48 89 FA 44 0F 42 C3 E8 01 09 FA 03 48 89 F0 48",
+  )?;
+  Some((binder, verified_enqueue_worker(image)?))
+}
+
+fn verified_enqueue_worker(image: &ImageView<'_>) -> Option<u32> {
+  queued_writer(image)?;
+  verified_rva(
     image,
     0x012C_B120,
     "56 48 81 EC 00 02 00 00 48 89 D0 89 CA 45 0F B7 C8 48 8D 4C 24 20 49 89 C0 E8 A2 4A CD 00 48 8B 0D 4B C7 B2 08 48 85 C9 74 2D",
-  )?;
-  Some((binder, worker))
+  )
 }
 
 pub fn array_span(header: &[u8; 40], width: usize, element_type: usize) -> Option<usize> {

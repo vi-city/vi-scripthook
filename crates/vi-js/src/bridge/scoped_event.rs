@@ -1,7 +1,7 @@
 use rquickjs::{Array, Ctx, Exception, Object, TypedArray, Value};
 use vi_natives::scoped_event::{
-  ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT, EventPayload, ReferenceValue, advance_cursor,
-  dispatch, enqueue,
+  ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT, EventPayload, ReferenceValue,
+  TRIGGER_NETWORK_SCRIPT_EVENT, advance_cursor, dispatch, enqueue, trigger_network_script_event,
 };
 
 use crate::marshal;
@@ -14,19 +14,22 @@ pub(crate) fn signature(hash: u64) -> Option<String> {
     DISPATCH_SCOPED_EVENT => {
       "(eventCategory: number, eventIndex: number): [status: number, payload: { bytes: Uint8Array; reference: { offset: number; value: string | Uint32Array | BigUint64Array | null } | null } | null]"
     }
-    ENQUEUE_TYPED_EVENT => "(eventTypeHash: number, payload: Uint8Array): void",
+    ENQUEUE_TYPED_EVENT | TRIGGER_NETWORK_SCRIPT_EVENT => "(eventTypeHash: number, payload: Uint8Array): void",
     _ => return None,
   };
   Some(signature.to_owned())
 }
 
 pub(super) fn handles(hash: u64) -> bool {
-  matches!(hash, ADVANCE_EVENT_CURSOR | DISPATCH_SCOPED_EVENT | ENQUEUE_TYPED_EVENT)
+  matches!(
+    hash,
+    ADVANCE_EVENT_CURSOR | DISPATCH_SCOPED_EVENT | ENQUEUE_TYPED_EVENT | TRIGGER_NETWORK_SCRIPT_EVENT
+  )
 }
 
 pub(super) fn call<'js>(ctx: &Ctx<'js>, hash: u64, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
-  if hash == ENQUEUE_TYPED_EVENT {
-    return enqueue_event(ctx, args);
+  if matches!(hash, ENQUEUE_TYPED_EVENT | TRIGGER_NETWORK_SCRIPT_EVENT) {
+    return enqueue_event(ctx, hash, args);
   }
   if hash == DISPATCH_SCOPED_EVENT {
     return dispatch_event(ctx, args);
@@ -50,7 +53,7 @@ pub(super) fn call<'js>(ctx: &Ctx<'js>, hash: u64, args: &[Value<'js>]) -> rquic
   Ok(tuple.into_value())
 }
 
-fn enqueue_event<'js>(ctx: &Ctx<'js>, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
+fn enqueue_event<'js>(ctx: &Ctx<'js>, native: u64, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
   let [hash, payload] = args else {
     return Err(Exception::throw_type(ctx, "Expected an event type hash and payload"));
   };
@@ -67,7 +70,12 @@ fn enqueue_event<'js>(ctx: &Ctx<'js>, args: &[Value<'js>]) -> rquickjs::Result<V
     ));
   };
   record.copy_from_slice(bytes);
-  enqueue(hash, record).map_err(|error| Exception::throw_message(ctx, &error.to_string()))?;
+  let result = if native == TRIGGER_NETWORK_SCRIPT_EVENT {
+    trigger_network_script_event(hash, record)
+  } else {
+    enqueue(hash, record)
+  };
+  result.map_err(|error| Exception::throw_message(ctx, &error.to_string()))?;
   Ok(Value::new_undefined(ctx.clone()))
 }
 

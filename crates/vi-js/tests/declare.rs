@@ -387,7 +387,7 @@ fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supporte
     animation_command::{CREATE_DIRECTION, CREATE_EXTENDED},
     animation_component::{APPLY_FLOAT_PAIRS, APPLY_VECTORS},
     animation_record::CREATE_ANIMATION_RECORD,
-    scoped_event::{ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT},
+    scoped_event::{ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT, TRIGGER_NETWORK_SCRIPT_EVENT},
     script_field::{SUBMIT_SCRIPT_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE, SUBMIT_UI_FIELD_REFERENCE_MODE_2},
     script_table::{COPY_SCRIPT_TABLE_ENTRY, COPY_SCRIPT_TABLE_ENTRY_IF_AVAILABLE},
   };
@@ -411,6 +411,7 @@ fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supporte
         | ADVANCE_EVENT_CURSOR
         | DISPATCH_SCOPED_EVENT
         | ENQUEUE_TYPED_EVENT
+        | TRIGGER_NETWORK_SCRIPT_EVENT
         | SUBMIT_SCRIPT_FIELD_REFERENCE
         | SUBMIT_UI_FIELD_REFERENCE
         | SUBMIT_UI_FIELD_REFERENCE_MODE_2
