@@ -583,8 +583,8 @@ pub unsafe fn has_keyed_record_positive_reference_count(entry_key: u32) -> bool 
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn has_linked_entity_component_flag_5(entity_address: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [entity_address as u64];
+pub unsafe fn has_linked_entity_component_flag_5(entity: &crate::EntityReference) -> bool {
+  let mut __args = [entity.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBD108B2F2E5D5F55, &mut __args, &mut __ret) };

@@ -38,6 +38,7 @@ fn parameter(passed: &Passed) -> String {
     Param::Text => "P::Text".to_owned(),
     Param::InputRecord(record) => format!("P::InputRecord(R::{record:?})"),
     Param::ShapeTestEntityList => "P::ShapeTestEntityList".to_owned(),
+    Param::EntityReference => "P::EntityReference".to_owned(),
     Param::SpecialAbilitySlot => "P::SpecialAbilitySlot".to_owned(),
     Param::ByteBufferOut { length_parameter } => format!("P::ByteBufferOut {{ length_parameter: {length_parameter} }}"),
     Param::Pointer { .. } => "P::Pointer".to_owned(),

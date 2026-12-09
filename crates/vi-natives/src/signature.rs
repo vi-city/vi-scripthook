@@ -129,6 +129,7 @@ pub enum Param {
   /// A read-only record prepared by the host and kept live during the call.
   InputRecord(InputRecord),
   ShapeTestEntityList,
+  EntityReference,
   SpecialAbilitySlot,
   /// A caller-owned byte buffer sized by the named input's position in the native parameter list.
   ByteBufferOut {

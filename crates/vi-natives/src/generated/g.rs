@@ -8450,8 +8450,8 @@ pub unsafe fn get_line_plane_intersection(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_linked_component_float_5a8(handle: *const ::core::ffi::c_void) -> f32 {
-  let mut __args = [handle as u64];
+pub unsafe fn get_linked_component_float_5a8(entity: &crate::EntityReference) -> f32 {
+  let mut __args = [entity.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB89853B7B9903B39, &mut __args, &mut __ret) };
@@ -13906,8 +13906,8 @@ pub unsafe fn get_real_world_time() -> u32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_referenced_ped_component_normalized_scalar(entity_reference: *const ::core::ffi::c_void) -> f32 {
-  let mut __args = [entity_reference as u64];
+pub unsafe fn get_referenced_ped_component_normalized_scalar(entity: &crate::EntityReference) -> f32 {
+  let mut __args = [entity.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFC796020E2D4594F, &mut __args, &mut __ret) };

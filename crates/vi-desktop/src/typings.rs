@@ -153,6 +153,7 @@ fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
         Param::Text => "text".to_owned(),
         Param::InputRecord(record) => format!("a `{record:?}` input record"),
         Param::ShapeTestEntityList => "an array of Entity handles to ignore".to_owned(),
+        Param::EntityReference => "an Entity handle or null".to_owned(),
         Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
         Param::Pointer if parameter.nullable => "a raw pointer: only `null` can be passed".to_owned(),
         Param::Reference {

@@ -17,8 +17,9 @@ use rquickjs::{Array, Ctx, Exception, Function, Object, TypedArray, Value, funct
 use smallvec::SmallVec;
 use tracing::error;
 use vi_natives::{
-  NativeInfo, Parameter, ShapeTestEntityList, VmString,
+  EntityReference, NativeInfo, Parameter, ShapeTestEntityList, VmString,
   signature::{Access, Param, Value as Kind},
+  types::Entity,
 };
 
 use crate::{
@@ -70,6 +71,7 @@ enum Passed {
   Text(usize),
   InputRecord(usize),
   EntityList(usize),
+  EntityReference(usize),
   /// The address of a cell of the slots.
   Slot(usize),
   ByteBuffer(usize),
@@ -91,6 +93,7 @@ struct Laid<'js> {
   texts: SmallVec<[CString; 2]>,
   input_records: SmallVec<[ParsedInputRecord; 1]>,
   entity_lists: SmallVec<[ShapeTestEntityList; 1]>,
+  entity_handles: SmallVec<[Entity; 1]>,
   /// What the references point at: zero where the script passed nothing.
   slots: Cells,
   slot_alignment: usize,
@@ -231,6 +234,32 @@ fn lay_special_ability_slot(
   Ok(Passed::Cells(at, 1))
 }
 
+fn lay_entity_reference(
+  name: &str,
+  given: Option<&Value<'_>>,
+  entities: &mut SmallVec<[Entity; 1]>,
+) -> rquickjs::Result<Passed> {
+  let mut cells = Cells::new();
+  let entity = if let Some(given) = given {
+    marshal::push_cells(
+      given.ctx(),
+      name,
+      Kind::Opaque {
+        name: "entity",
+        cells: 2,
+      },
+      given,
+      &mut cells,
+    )?;
+    Entity([cells[0], cells[1]])
+  } else {
+    Entity([0; 2])
+  };
+  let at = entities.len();
+  entities.push(entity);
+  Ok(Passed::EntityReference(at))
+}
+
 fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Laid<'js>> {
   let fail = |message: String| Exception::throw_type(ctx, &message);
   let mut arguments = args.iter();
@@ -291,6 +320,7 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
         Passed::EntityList(laid.entity_lists.len() - 1)
       }
       (Param::Value(kind), given) => lay_value(ctx, native, name, kind, given, &mut laid.values)?,
+      (Param::EntityReference, given) => lay_entity_reference(name, given, &mut laid.entity_handles)?,
       (Param::SpecialAbilitySlot, given) => lay_special_ability_slot(ctx, name, given, &mut laid.values)?,
       (Param::Text, given) => {
         let text = given.and_then(Value::as_string).and_then(|text| text.to_string().ok());
@@ -312,6 +342,18 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
   Ok(laid)
 }
 
+fn resolve_entity_references(ctx: &Ctx<'_>, handles: &[Entity]) -> rquickjs::Result<SmallVec<[EntityReference; 1]>> {
+  handles
+    .iter()
+    .copied()
+    .map(|entity| {
+      // SAFETY: scripts call this on the game's script thread. All JavaScript arguments have been converted, and
+      // the resolved pointer is used only by this native before returning to the script.
+      unsafe { EntityReference::resolve(entity) }.map_err(|error| Exception::throw_message(ctx, &error.to_string()))
+    })
+    .collect()
+}
+
 fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
   let expected = native.params.iter().filter(|parameter| takes(parameter)).count();
   if args.len() > expected {
@@ -324,6 +366,7 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
   let strings: SmallVec<[VmString<'_>; 2]> = laid.texts.iter().map(|text| VmString::new(text)).collect();
   let prepared: SmallVec<[_; 1]> = laid.input_records.iter().map(ParsedInputRecord::prepare).collect();
   let records: SmallVec<[_; 1]> = prepared.iter().map(vi_natives::PreparedInputRecord::cells).collect();
+  let entity_references = resolve_entity_references(ctx, &laid.entity_handles)?;
   // Nothing grows from here on, so the strings, records and slots stay in place through the call.
   let slot_base = slots.as_mut_ptr();
   let mut cells = Cells::new();
@@ -333,6 +376,7 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
       Passed::Text(index) => cells.push(strings[index].as_cell()),
       Passed::InputRecord(index) => cells.push(records[index].as_ptr() as u64),
       Passed::EntityList(index) => cells.push(laid.entity_lists[index].as_ptr() as u64),
+      Passed::EntityReference(index) => cells.push(entity_references[index].as_ptr() as u64),
       Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
       Passed::ByteBuffer(index) => {
         let bytes = laid.byte_buffers[index]

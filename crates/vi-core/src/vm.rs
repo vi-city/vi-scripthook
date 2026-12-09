@@ -1,11 +1,26 @@
-//! Two places in the game's script VM that are found by their code rather than by a command's hash.
+//! Game functions located by their code rather than by a command's hash.
 
 use std::fmt;
 
 use crate::{
+  builds,
   pattern::Pattern,
   pe::{ImageView, SECTION_EXECUTE},
 };
+
+/// Resolves a two-cell Entity handle to the engine object after checking its runtime type. Build 1.0.2.1,
+/// IDA 0x140350170. Check the code at the known RVA before making this internal entry point available.
+pub fn entity_resolver(image: &ImageView<'_>) -> Result<u32, VmError> {
+  const RVA: u32 = 0x0035_0170;
+  const BODY: &str = "56 48 83 EC 20 E8 56 71 0E 00 48 85 C0 74 1E 48 89 C6 48 8B 00 BA 14 96 38 B1 \
+                      48 89 F1 FF 50 08 84 C0 74 09 48 89 F0 48 83 C4 20 5E C3";
+  if builds::identify(image.headers()).is_none_or(|build| build.version != "1.0.2.1") {
+    return Err(VmError::NotFound);
+  }
+  let pattern = Pattern::parse(BODY).expect("the entity resolver pattern is well formed");
+  let code = image.slice(RVA, pattern.len()).ok_or(VmError::NotFound)?;
+  pattern.matches(code).then_some(RVA).ok_or(VmError::NotFound)
+}
 
 /// The start of the function every call of a method of a script goes through, the game's commands among them: it
 /// finds the method's handler by the method's index and calls it with a `CallContext`. Checked in IDA on build

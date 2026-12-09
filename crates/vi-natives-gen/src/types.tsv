@@ -43,6 +43,7 @@ entityContextRecord	5	40
 entityOrPositionSpatialRequest	7	49
 entityRecordData	5	40
 entityReferenceId	1	4
+engineEntityReference	1	8
 entityReferenceParameters	6	48
 entityRegistrationRequestParameters	4	32
 entitySpatialComponentTarget	8	64

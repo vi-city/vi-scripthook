@@ -4,9 +4,31 @@
 
 use std::{collections::HashMap, fmt, mem, sync::OnceLock};
 
-use vi_core::call::{self, Handler};
+use vi_core::{
+  call::{self, Handler},
+  pe::ImageView,
+  vm,
+};
 
 static HANDLERS: OnceLock<HashMap<u64, usize>> = OnceLock::new();
+
+pub fn register_entity_resolver(base: usize, image: &ImageView<'_>) {
+  let rva = match vm::entity_resolver(image) {
+    Ok(rva) => rva,
+    Err(error) => {
+      tracing::warn!(%error, "natives that resolve Entity references are unavailable on this image");
+      return;
+    }
+  };
+  // SAFETY: the build and resolver code at this RVA have been checked. The loader keeps the game image mapped,
+  // and the resolver is used only on the script thread with a two-cell Entity handle.
+  let result = unsafe {
+    vi_natives::set_entity_resolver(mem::transmute::<usize, vi_natives::EntityResolver>(base + rva as usize))
+  };
+  if let Err(error) = result {
+    tracing::warn!(%error, "entity resolver registration rejected");
+  }
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum RegisterError {

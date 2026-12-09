@@ -122,6 +122,7 @@ pub enum Param {
   /// A VM string, built from the caller's text.
   Text,
   InputRecord(InputRecord),
+  EntityReference,
   ShapeTestEntityList,
   SpecialAbilitySlot,
   ByteBufferOut {
@@ -196,6 +197,7 @@ enum Shape {
   Plain(Plain),
   Text,
   InputRecord(InputRecord),
+  EntityReference,
   InputCell(Param),
   Address,
 }
@@ -253,6 +255,7 @@ fn shape(layout: Layout) -> Shape {
     "meleeTaskParameters" => Shape::InputRecord(InputRecord::MeleeTaskParameters),
     "ikPointAtParameters" => Shape::InputRecord(InputRecord::IkPointAtParameters),
     "trackedLookupRecord" => Shape::InputRecord(InputRecord::TrackedLookupRecord),
+    "engineEntityReference" => Shape::EntityReference,
     "renderRecordParameters" => Shape::InputRecord(InputRecord::RenderRecordParameters),
     "specialAbilityParameters" => Shape::InputRecord(InputRecord::SpecialAbilityParameters),
     "transportEntryParameters" => Shape::InputRecord(InputRecord::TransportEntryParameters),
@@ -277,11 +280,12 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
   let cells = match shape {
     Shape::Void => 0,
     Shape::Plain(plain) => plain.cells(),
-    Shape::Text | Shape::Address | Shape::InputCell(_) => 1,
+    Shape::Text | Shape::Address | Shape::InputCell(_) | Shape::EntityReference => 1,
     Shape::InputRecord(record) => record.bytes().div_ceil(8),
   };
   let valid_bytes = match shape {
     Shape::InputRecord(record) => layout.reference_bytes == Some(record.bytes()),
+    Shape::EntityReference => layout.reference_bytes == Some(8),
     Shape::InputCell(Param::ShapeTestEntityList) => layout.reference_bytes.is_none(),
     Shape::InputCell(Param::SpecialAbilitySlot) => layout.reference_bytes == Some(4),
     _ => true,
@@ -400,21 +404,20 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
     });
   }
   if let Some(direction) = parameter.direction {
-    if let Shape::InputRecord(record) = shape
-      && direction == Direction::In
-      && !parameter.nullable
-    {
-      return Ok(Param::InputRecord(record));
-    }
-    if matches!(shape, Shape::InputRecord(_)) {
-      return Err(input_record_reference(ty));
+    match shape {
+      Shape::InputRecord(record) if direction == Direction::In && !parameter.nullable => {
+        return Ok(Param::InputRecord(record));
+      }
+      Shape::EntityReference if direction == Direction::In && !parameter.nullable => return Ok(Param::EntityReference),
+      Shape::InputRecord(_) | Shape::EntityReference => return Err(input_record_reference(ty)),
+      _ => {}
     }
     return reference(ty, layout, &shape, direction, parameter.nullable);
   }
   match shape {
     Shape::Plain(plain) => Ok(Param::Plain(plain)),
     Shape::Text => Ok(Param::Text),
-    Shape::InputRecord(_) => Err(input_record_reference(ty)),
+    Shape::InputRecord(_) | Shape::EntityReference => Err(input_record_reference(ty)),
     Shape::InputCell(_) => Err(KindError {
       ty: ty.to_owned(),
       problem: Problem::InputCell,
@@ -433,7 +436,7 @@ pub fn ret(layouts: &Layouts, ty: &str) -> Result<Ret, KindError> {
   Ok(match known(layouts, ty)?.1 {
     Shape::Void => Ret::Void,
     Shape::Plain(plain) => Ret::Plain(plain),
-    Shape::InputRecord(_) => return Err(input_record_reference(ty)),
+    Shape::InputRecord(_) | Shape::EntityReference => return Err(input_record_reference(ty)),
     Shape::InputCell(_) => {
       return Err(KindError {
         ty: ty.to_owned(),

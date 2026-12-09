@@ -119,7 +119,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
           input_records.insert(record);
           input_record_dependencies(record).iter().copied().for_each(&mut note);
         }
-        Param::ShapeTestEntityList => note(Value::Opaque {
+        Param::ShapeTestEntityList | Param::EntityReference => note(Value::Opaque {
           name: "entity",
           cells: 2,
         }),
@@ -332,6 +332,7 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
       Param::Text => taken.push((parameter.name, maybe("string".to_owned()), !parameter.nullable)),
       Param::InputRecord(record) => taken.push((parameter.name, format!("{record:?}"), true)),
       Param::ShapeTestEntityList => taken.push((parameter.name, "readonly Entity[]".to_owned(), true)),
+      Param::EntityReference => taken.push((parameter.name, "Entity | null".to_owned(), true)),
       Param::SpecialAbilitySlot => taken.push((parameter.name, "0 | 1".to_owned(), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Pointer if parameter.nullable => taken.push((parameter.name, "null".to_owned(), false)),

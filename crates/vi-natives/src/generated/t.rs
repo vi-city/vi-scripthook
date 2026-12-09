@@ -6402,12 +6402,12 @@ pub unsafe fn try_get_entity_faction_trace_id_for_ped(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_get_entity_keyed_component_computed_float(
-  entity_reference: *const ::core::ffi::c_void,
+  entity: &crate::EntityReference,
   component_key: u32,
   value: &mut f32,
 ) -> bool {
   let mut __args = [
-    entity_reference as u64,
+    entity.as_ptr() as u64,
     u64::from(component_key),
     ::core::ptr::from_mut(value) as u64,
   ];
@@ -6425,12 +6425,12 @@ pub unsafe fn try_get_entity_keyed_component_computed_float(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_get_entity_keyed_component_float_14(
-  entity_reference: *const ::core::ffi::c_void,
+  entity: &crate::EntityReference,
   component_key: u32,
   value: &mut f32,
 ) -> bool {
   let mut __args = [
-    entity_reference as u64,
+    entity.as_ptr() as u64,
     u64::from(component_key),
     ::core::ptr::from_mut(value) as u64,
   ];

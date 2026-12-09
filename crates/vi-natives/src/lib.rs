@@ -7,6 +7,10 @@
 //! `types::InventoryId`). A type that is another with more known of it turns into that one, and a command that takes
 //! the wider type takes it as it is: `commands::get_entity_coords(ped, true)`.
 //!
+//! Component natives that take an [`EntityReference`] use a resolved script Entity handle. The scripthook
+//! registers the game's resolver on the verified build. Other hosts can register a resolver with
+//! [`set_entity_resolver`] and call [`EntityReference::resolve`] immediately before the native on the script thread.
+//!
 //! # Safety
 //!
 //! Every wrapper has the same contract:
@@ -19,6 +23,7 @@
 
 mod buffer;
 mod descriptors;
+mod entity_reference;
 mod generated;
 mod handles;
 mod input_records;
@@ -35,6 +40,9 @@ pub use buffer::ByteBufferLengthError;
 pub use descriptors::{
   DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, TaskSlotPositionMode, TaskSlotTarget,
   TrackedLookupRecord,
+};
+pub use entity_reference::{
+  EntityReference, EntityResolver, EntityResolverAlreadySet, EntityResolverUnavailable, set_entity_resolver,
 };
 pub use generated::{NATIVES, SUBTYPES, commands, types};
 pub use handles::Subtype;
