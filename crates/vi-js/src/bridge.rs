@@ -13,6 +13,7 @@
 #![allow(unsafe_code)]
 
 mod animation;
+mod animation_command;
 mod animation_record;
 mod emergent_entry;
 mod faction_trace;

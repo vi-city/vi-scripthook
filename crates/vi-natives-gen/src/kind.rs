@@ -375,6 +375,14 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::InputCell(Param::NetworkEntryIndex) => layout.reference_bytes == Some(2),
     Shape::InputCell(Param::AnimationData) => layout.managed_payload_bytes == Some(144),
     Shape::InputCell(Param::GpsRequest) => layout.managed_payload_bytes == Some(48),
+    Shape::Plain(Plain::Opaque {
+      name: "managedAnimationCommandSource",
+      ..
+    }) => layout.managed_payload_bytes == Some(240),
+    Shape::Plain(Plain::Opaque {
+      name: "managedAnimationCommand",
+      ..
+    }) => layout.managed_payload_bytes == Some(16),
     _ => layout.managed_payload_bytes.is_none(),
   };
   if cells == layout.cells && valid_bytes {

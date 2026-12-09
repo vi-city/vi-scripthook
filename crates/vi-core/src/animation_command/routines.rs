@@ -1,0 +1,205 @@
+use crate::{pe::ImageView, vm::verified_rva};
+
+pub type Routine = (u32, &'static str);
+
+pub const SOURCE_HANDLER: Routine = (
+  0x0495_2E00,
+  "56 48 83 EC 20 83 79 10 00 48 89 CE 78 12 E8 BD B5 F9 00 48 8B 4E 08 48 89 01 48 83",
+);
+pub const DIRECTION_HANDLER: Routine = (
+  0x0495_2EF0,
+  "56 57 53 48 81 EC 80 00 00 00 83 79 10 00 48 89 CE 78 7B 48 8B 06 48 8D 5C 24 70 C5 F8 10 40 50 C5 F8 10",
+);
+pub const EXTENDED_HANDLER: Routine = (
+  0x0495_2FA0,
+  "41 57 41 56 41 54 56 57 53 48 81 EC 08 01 00 00 C5 F8 29 BC 24 F0 00 00 00 C5 F8 29 B4 24 E0 00 00 00 83",
+);
+pub const SOURCE_INIT: Routine = (
+  0x058E_E460,
+  "56 48 83 EC 20 48 8D 05 54 A4 DA 00 48 89 CE B2 01 48 89 01 48 83 C1 10 E8 D3 58 D3 FB 48 89 F0 48 83 C4",
+);
+pub const SOURCE_DESCRIPTOR_INIT: Routine = (
+  0x0495_9960,
+  "48 83 EC 58 8B 05 6A 4D 69 05 4C 8D 4C 24 50 48 BA F6 23 71 06 DB 27 E6 33 41 B8 5A 8B 8A D6 C7 44 24 30 10 00 00 00 C7 44 24 28 F0 00 00 00 48 C7 44",
+);
+pub const COMMAND_DESCRIPTOR_INIT: Routine = (
+  0x0495_E300,
+  "48 83 EC 58 8B 05 9A 03 69 05 4C 8D 4C 24 50 48 BA 16 A8 DD 0A C2 D8 BA 4F 41 B8 21 22 05 8F C7 44 24 30 08 00 00 00 C7 44 24 28 10 00 00 00 48 C7 44 24 20 01 00 00 00 49 89 09 48 B9 81 00 00 00 00 00 00 80 48 89 4C 24 38 48 8D 0D 87 F2 68 05 89 44 24 40 E8 56 9F 10 FD",
+);
+pub const COMMAND_ATTACH: Routine = (
+  0x0172_C9F0,
+  "48 89 C8 4C 8D 05 06 BE F6 04 4C 89 00 48 89 50 08 48 85 D2 74 04 F0 FF 42 10 C3 CC CC",
+);
+pub const ALLOCATE_NATIVE: Routine = (
+  0x007F_2880,
+  "56 48 83 EC 20 48 89 CE 48 8B 0D B9 F2 1B 0A 48 85 C9 74 17 48 83 C1 38 48 89 F2 E8",
+);
+pub const FREE_NATIVE: Routine = (
+  0x004C_30C0,
+  "56 48 83 EC 20 48 89 CE 48 8B 0D 79 EA 4E 0A 48 85 C9 74 27 8B 41 5C 0F AF 41 58 49 89 D0",
+);
+pub const INIT_NODE: Routine = (
+  0x010E_B160,
+  "56 48 83 EC 20 48 89 CE E8 C3 B1 CB 03 48 8D 05 2C 9F 5A 05 C7 46 10 01 00 00 00 48 89 06 48 89",
+);
+pub const DROP_NODE: Routine = (
+  0x011E_2C40,
+  "56 57 48 83 EC 28 89 D7 48 89 CE E8 20 00 00 00 85 FF 74 0D BA 30 00 00 00 48 89 F1 E8 5F 04 2E FF",
+);
+pub const INIT_ACTION: Routine = (
+  0x0162_3D50,
+  "56 53 48 83 EC 28 C5 F8 57 C0 48 C7 41 30 00 00 00 00 48 89 C8 C5 FC 11 41 10 8B 0D BC 4D 7E",
+);
+pub const COPY_BASE: Routine = (
+  0x01C5_3E30,
+  "41 56 56 57 53 48 83 EC 28 48 8B 32 C5 F8 28 06 C5 F8 29 41 10 48 8B 7E 10 48 8B 41 20 48 39 F8 0F 85 CE 00 00 00 C5",
+);
+pub const COPY_EXTENDED: Routine = (
+  0x0593_70B0,
+  "56 57 48 83 EC 28 48 89 D6 48 89 CF E8 6F CD 31 FC 8B 46 20 89 87 18 01 00 00 48 8B 46 24 48 89 87 10 01 00 00 C5 F8 28 46 30 C5 F8 29 87 20 01 00 00",
+);
+pub const ALLOCATE_VM: Routine = (
+  0x002A_5CA0,
+  "56 48 83 EC 20 48 89 D0 48 8B 92 98 00 00 00 48 89 CE 48 89 C1 E8 86 35 0C 05",
+);
+pub const PIN_VM: Routine = (
+  0x0517_1EC0,
+  "65 48 8B 04 25 58 00 00 00 48 89 CA 48 8D 0D AD 1C A5 05 48 8B 00 48 63 80 58 14 00 00 48 8D",
+);
+pub const UNPIN_VM: Routine = (
+  0x0517_1EF0,
+  "65 48 8B 04 25 58 00 00 00 89 CA 48 8D 0D 7E 1C A5 05 48 8B 00 48 63 80 58 14 00 00 48 8D 04",
+);
+pub const SET_PAIR: Routine = (
+  0x05F3_2DA0,
+  "48 83 EC 18 C5 F8 29 34 24 C4 E2 79 18 0A C4 E2 79 18 1D 21 41 09 00 C4 E2 79 18 42 04 C4 E2 79 18 25 86",
+);
+pub const SET_VECTOR: Routine = (
+  0x0495_B220,
+  "C5 F8 28 02 C4 E2 79 18 25 DB BC 66 01 C5 F8 59 C8 C5 F3 7C C9 C5 F3 7C C9 C5 F8 52 D1 C5 E8 59 DA C5 E0 59 D9 C4 E2 61 AA E4 C5 F8 28 1D 8E BC 66 01 C4 E2 69 98 E2 C5 D8 59 C0 C4 E2 79 18 25 B0 BC 66 01 C5 D8 C2 C9 01 C4",
+);
+pub const SCALAR: [(u8, Routine); 13] = [
+  (
+    10,
+    (
+      0x05F3_2C10,
+      "C5 F2 5F 05 08 44 09 00 C5 FA 5D 05 B8 42 09 00 C5 FA 11 81 88 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    12,
+    (
+      0x05F3_2C30,
+      "C5 F2 5F 05 DC D3 23 00 C5 FA 5D 05 9C 6F 22 00 C5 FA 11 81 8C 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    14,
+    (
+      0x05F3_2C50,
+      "C5 F8 57 C0 C5 F2 5F C0 C5 FA 5D 05 78 42 09 00 C5 FA 11 81 90 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    16,
+    (
+      0x05F3_2C70,
+      "C5 F8 57 C0 C5 F2 5F C0 C5 FA 5D 05 58 42 09 00 C5 FA 11 81 94 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    18,
+    (
+      0x05F3_2C90,
+      "C5 F2 5F 05 B0 42 09 00 C5 FA 5D 05 38 42 09 00 C5 FA 11 81 9C 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    20,
+    (
+      0x05F3_2CB0,
+      "C5 F2 5F 05 E8 8A 22 00 C5 FA 5D 05 14 6F 22 00 C5 FA 11 81 98 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    22,
+    (
+      0x05F3_2CD0,
+      "C5 F8 57 C0 C5 F2 5F C0 C5 FA 5D 05 F8 41 09 00 C5 FA 11 81 A0 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    24,
+    (
+      0x05F3_2CF0,
+      "C5 F2 5F 05 28 43 09 00 C5 FA 5D 05 D8 41 09 00 C5 FA 11 81 B4 00 00 00 C5 FA 10 89 B8 00 00 00",
+    ),
+  ),
+  (
+    26,
+    (
+      0x0495_A7A0,
+      "C5 F2 5F 05 78 C8 66 01 C5 FA 5D 05 28 C7 66 01 C5 FA 11 81 B8 00 00 00 C5 FA 10 89 B4 00 00 00",
+    ),
+  ),
+  (
+    28,
+    (
+      0x05F3_2D20,
+      "C5 F8 57 C0 C5 F2 5F C0 C5 FA 5D 05 A8 41 09 00 C5 FA 11 81 C0 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    30,
+    (
+      0x05F3_2D40,
+      "C5 F8 57 C0 C5 F2 5F C0 C5 FA 5D 05 88 41 09 00 C5 FA 11 81 BC 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    34,
+    (
+      0x05F3_2D60,
+      "C5 F8 57 C0 C5 F2 5F C0 C5 FA 5D 05 68 41 09 00 C5 FA 11 81 C4 00 00 00 C3 CC CC CC",
+    ),
+  ),
+  (
+    38,
+    (
+      0x05F3_2D80,
+      "C5 F8 57 C0 C5 F2 5F C0 C5 FA 5D 05 48 41 09 00 C5 FA 11 81 CC 00 00 00 C3 CC CC CC",
+    ),
+  ),
+];
+
+pub const fn is_scalar_slot(slot: u8) -> bool {
+  matches!(slot, 10 | 12 | 14 | 16 | 18 | 20 | 22 | 24 | 26 | 28 | 30 | 34 | 38)
+}
+
+pub fn supported(image: &ImageView<'_>) -> bool {
+  const ROUTINES: [Routine; 19] = [
+    SOURCE_HANDLER,
+    DIRECTION_HANDLER,
+    EXTENDED_HANDLER,
+    SOURCE_INIT,
+    SOURCE_DESCRIPTOR_INIT,
+    COMMAND_DESCRIPTOR_INIT,
+    COMMAND_ATTACH,
+    ALLOCATE_NATIVE,
+    FREE_NATIVE,
+    INIT_NODE,
+    DROP_NODE,
+    INIT_ACTION,
+    COPY_BASE,
+    COPY_EXTENDED,
+    ALLOCATE_VM,
+    PIN_VM,
+    UNPIN_VM,
+    SET_PAIR,
+    SET_VECTOR,
+  ];
+  ROUTINES
+    .into_iter()
+    .chain(SCALAR.map(|(_, routine)| routine))
+    .all(|(rva, code)| verified_rva(image, rva, code).is_some())
+}

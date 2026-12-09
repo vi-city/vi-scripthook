@@ -109,6 +109,8 @@ crate::handles::opaque_types! {
   ManagedAiSpeedData: 1,
   ManagedAnimBlackboard: 1,
   ManagedAnimScene: 1,
+  ManagedAnimationCommand: 1,
+  ManagedAnimationCommandSource: 1,
   ManagedArray: 1,
   ManagedCameraAttachToPed: 1,
   ManagedCameraCustom: 1,

@@ -7344,8 +7344,23 @@ pub unsafe fn create_animation_command_from_registry_entry(
   crate::types::ManagedObject(__ret)
 }
 
-/// `CREATE_ANIMATION_DIRECTION_COMMAND` (`0xE977B07DE268D581`), name confidence 99 of 100. Returns the managed
-/// animation command containing the two normalized directions, or null if the source record is unavailable.
+/// `CREATE_ANIMATION_COMMAND_SOURCE` (`0x6E04B883D77C49A1`), name confidence 99 of 100. Also
+/// `CREATE_MANAGED_RUNTIME_DESCRIPTOR_149FED8F8`. Returns the managed animation command source initialized with the
+/// game's default gait configuration.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn create_animation_command_source() -> crate::types::ManagedAnimationCommandSource {
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x6E04B883D77C49A1, &mut [], &mut __ret) };
+  crate::types::ManagedAnimationCommandSource(__ret)
+}
+
+/// `CREATE_ANIMATION_DIRECTION_COMMAND` (`0xE977B07DE268D581`), name confidence 99 of 100. Returns a VM object holding
+/// the 320-byte animation direction command with normalized directions.
 ///
 /// # Safety
 ///
@@ -7353,7 +7368,7 @@ pub unsafe fn create_animation_command_from_registry_entry(
 #[inline]
 pub unsafe fn create_animation_direction_command(
   mode: i32,
-  source: *mut ::core::ffi::c_void,
+  source: crate::types::ManagedAnimationCommandSource,
   first_key: u32,
   second_key: u32,
   blend: f32,
@@ -7363,12 +7378,12 @@ pub unsafe fn create_animation_direction_command(
   first_direction: crate::Vector3,
   second_direction: crate::Vector3,
   enabled: bool,
-) -> crate::types::ManagedObject {
+) -> crate::types::ManagedAnimationCommand {
   let __p8 = first_direction.to_cells();
   let __p9 = second_direction.to_cells();
   let mut __args = [
     i64::from(mode) as u64,
-    source as u64,
+    source.0[0],
     u64::from(first_key),
     u64::from(second_key),
     u64::from(blend.to_bits()),
@@ -7384,7 +7399,7 @@ pub unsafe fn create_animation_direction_command(
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE977B07DE268D581, &mut __args, &mut __ret) };
-  crate::types::ManagedObject(__ret)
+  crate::types::ManagedAnimationCommand(__ret)
 }
 
 /// `CREATE_ANIMATION_ENTRY_COMMAND` (`0xF4D1B81FBD5CBDE4`), name confidence 97 of 100. Returns the managed wrapper for
@@ -7902,8 +7917,8 @@ pub unsafe fn create_entity_request_from_managed_settings(
   __ret[0] as u32
 }
 
-/// `CREATE_EXTENDED_ANIMATION_COMMAND` (`0xE977B07BE268D581`), name confidence 99 of 100. Returns the managed animation
-/// command with its extended controls, or null if the source record is unavailable.
+/// `CREATE_EXTENDED_ANIMATION_COMMAND` (`0xE977B07BE268D581`), name confidence 99 of 100. Returns a VM object holding
+/// the 400-byte animation command with extended float controls, option bits and pairs.
 ///
 /// # Safety
 ///
@@ -7911,7 +7926,7 @@ pub unsafe fn create_entity_request_from_managed_settings(
 #[inline]
 pub unsafe fn create_extended_animation_command(
   mode: i32,
-  source: *mut ::core::ffi::c_void,
+  source: crate::types::ManagedAnimationCommandSource,
   first_key: u32,
   second_key: u32,
   blend: f32,
@@ -7928,12 +7943,12 @@ pub unsafe fn create_extended_animation_command(
   second_pair: u64,
   third_pair: u64,
   enabled: bool,
-) -> crate::types::ManagedObject {
+) -> crate::types::ManagedAnimationCommand {
   let __p8 = first_direction.to_cells();
   let __p9 = second_direction.to_cells();
   let mut __args = [
     i64::from(mode) as u64,
-    source as u64,
+    source.0[0],
     u64::from(first_key),
     u64::from(second_key),
     u64::from(blend.to_bits()),
@@ -7956,7 +7971,7 @@ pub unsafe fn create_extended_animation_command(
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE977B07BE268D581, &mut __args, &mut __ret) };
-  crate::types::ManagedObject(__ret)
+  crate::types::ManagedAnimationCommand(__ret)
 }
 
 /// `CREATE_GROUP`: another name for [`create_ped_group`](crate::commands::create_ped_group), the same command.
@@ -8463,18 +8478,17 @@ pub unsafe fn create_managed_program_runner_with_type_key(
   crate::types::ManagedProgramRunnerNative(__ret)
 }
 
-/// `CREATE_MANAGED_RUNTIME_DESCRIPTOR_149FED8F8` (`0x6E04B883D77C49A1`), name confidence 99 of 100. Returns a managed
-/// object initialized with the descriptor at 0x149FED8F8, or null if creation fails.
+/// `CREATE_MANAGED_RUNTIME_DESCRIPTOR_149FED8F8`: another name for
+/// [`create_animation_command_source`](crate::commands::create_animation_command_source), the same command.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
+#[deprecated(note = "another name for `create_animation_command_source`: use that")]
 #[inline]
-pub unsafe fn create_managed_runtime_descriptor_149fed8f8() -> crate::types::ManagedObject {
-  let mut __ret = [0u64; 1];
+pub unsafe fn create_managed_runtime_descriptor_149fed8f8() -> crate::types::ManagedAnimationCommandSource {
   // SAFETY: the caller's, by this function's contract.
-  unsafe { crate::invoke(0x6E04B883D77C49A1, &mut [], &mut __ret) };
-  crate::types::ManagedObject(__ret)
+  unsafe { crate::commands::create_animation_command_source() }
 }
 
 /// `CREATE_MANAGED_SCRIPT_BASE_OBJECT` (`0xB89BC0616F45DACC`), name confidence 95 of 100. Returns a managed object from

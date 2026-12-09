@@ -28,6 +28,7 @@
 //!   and any subsequent read. Combat context commands need a thread whose program has their array element type. The JS
 //!   bridge uses the host's managed output scope and copies the fields.
 
+pub mod animation_command;
 mod animation_data;
 pub mod animation_record;
 mod buffer;

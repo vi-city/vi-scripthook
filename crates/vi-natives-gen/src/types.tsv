@@ -196,6 +196,8 @@ managedLookAtCancelParams	1	-
 managedMediaDisplayDataArray	1	8
 managedMeleeActionDisableTypeArray	1	8
 managedObject	1	8
+managedAnimationCommandSource	1	-	managed:240
+managedAnimationCommand	1	-	managed:16
 managedOwnershipInfo	1	-
 managedPedArray	1	8
 managedPlaybackDescriptor	1	-

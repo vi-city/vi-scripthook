@@ -443,6 +443,21 @@ the game VM while the JavaScript instance is alive. `record.isValid()` checks th
 VM reference still resolves on the script thread. Rust callers use
 `vi_natives::animation_record::create`.
 
+
+`natives.createAnimationCommandSource(settings?)` creates an `AnimationCommandSource`
+with the game's gait defaults. An optional array of `{ slot, value }` entries applies
+the corresponding gait setters in order. Slot 9 takes a two-component direction and
+writes its angle. Slot 32 takes a vector and normalizes it. The other exposed slots
+take scalars and use the engine's own bounds.
+
+`natives.createAnimationDirectionCommand` and `natives.createExtendedAnimationCommand`
+take that source as their second argument. Both return a rooted `AnimationCommand`.
+The extended constructor takes five option bits in `flags` and three packed pairs,
+each supplied as a `bigint` or a safe integer. The game copies the source when it
+creates a command. The source and the returned command each have an `isValid()`
+method. Rust callers use `vi_natives::animation_command::create_source` and
+`AnimationCommandSource::command`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

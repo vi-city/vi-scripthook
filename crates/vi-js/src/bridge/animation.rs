@@ -104,17 +104,17 @@ pub(super) fn unsigned32(value: &Value<'_>) -> Option<u32> {
   (value.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&value)).then_some(value as u32)
 }
 
-fn signed32(value: &Value<'_>) -> Option<i32> {
+pub(super) fn signed32(value: &Value<'_>) -> Option<i32> {
   let value = marshal::number(value)?;
   (value.fract() == 0.0 && (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&value)).then_some(value as i32)
 }
 
-fn float32(value: &Value<'_>) -> Option<f32> {
+pub(super) fn float32(value: &Value<'_>) -> Option<f32> {
   let value = marshal::number(value)? as f32;
   value.is_finite().then_some(value)
 }
 
-fn wide_flags(value: &Value<'_>) -> Option<u64> {
+pub(super) fn wide_flags(value: &Value<'_>) -> Option<u64> {
   const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
   if value.as_number().is_some_and(|value| value.abs() > MAX_SAFE) {
     return None;

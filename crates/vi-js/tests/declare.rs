@@ -305,7 +305,10 @@ fn world_sample_is_a_typed_output() {
 
 #[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
-  assert_eq!(declare::signature(native("CREATE_ANIMATION_DIRECTION_COMMAND")), None);
+  assert_eq!(
+    declare::signature(native("APPLY_ANIMATION_COMPONENT_VECTOR_ENTRIES")),
+    None
+  );
   assert_eq!(
     declared("TEXT_LABEL_TO_STRING"),
     "textLabelToString(label: null, reserved: bigint | number): bigint"
@@ -384,6 +387,7 @@ fn a_command_has_its_aliases_as_other_names() {
 #[test]
 fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supported() {
   use vi_natives::{
+    animation_command::{CREATE_DIRECTION, CREATE_EXTENDED},
     animation_record::CREATE_ANIMATION_RECORD,
     scoped_event::{ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT},
     script_table::{COPY_SCRIPT_TABLE_ENTRY, COPY_SCRIPT_TABLE_ENTRY_IF_AVAILABLE},
@@ -401,6 +405,8 @@ fn every_command_has_names_of_its_own_and_a_signature_if_its_inputs_are_supporte
     let typed_adapter = matches!(
       native.hash,
       CREATE_ANIMATION_RECORD
+        | CREATE_DIRECTION
+        | CREATE_EXTENDED
         | ADVANCE_EVENT_CURSOR
         | DISPATCH_SCOPED_EVENT
         | ENQUEUE_TYPED_EVENT

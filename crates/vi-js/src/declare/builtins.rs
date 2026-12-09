@@ -8,6 +8,20 @@ type GpsRequest = {
   slot: 0 | 1 | 2 | 3; destination: GpsDestination;
   style?: number; options?: number; flags?: ScriptContextSlotFlags;
 };
+type AnimationCommandSourceSetting =
+  | { slot: 9; value: Vector2Like }
+  | { slot: 32; value: Vector3Like }
+  | { slot: 10 | 12 | 14 | 16 | 18 | 20 | 22 | 24 | 26 | 28 | 30 | 34 | 38; value: number };
+declare const __animationCommandSource: unique symbol;
+declare const __animationCommand: unique symbol;
+interface AnimationCommandSource {
+  readonly [__animationCommandSource]: true;
+  isValid(): boolean;
+}
+interface AnimationCommand {
+  readonly [__animationCommand]: true;
+  isValid(): boolean;
+}
 type AnimationRecordEntry = {
   targetHash: number;
   parameterHash: number;

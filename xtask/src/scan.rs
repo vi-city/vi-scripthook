@@ -65,6 +65,12 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
       .ok_or(vm::VmError::NotFound),
   );
   println!("animation managed record constructor {animation_record}");
+  let animation_commands = if vi_core::animation_command::supported(&image) {
+    "verified"
+  } else {
+    "unavailable"
+  };
+  println!("animation command source and both constructors {animation_commands}");
 
   if !prototypes.exists() {
     println!("prototypes {} not found: nothing to compare with", prototypes.display());

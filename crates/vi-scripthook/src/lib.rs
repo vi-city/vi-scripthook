@@ -1,5 +1,6 @@
 #![cfg(windows)]
 
+mod animation_command;
 mod animation_record;
 pub mod config;
 pub mod context;
@@ -119,6 +120,16 @@ fn start_mcp(own_path: Option<&Path>, config: &config::Config, log_dir: &Path) {
 fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Settings, inbox: Inbox) {
   handlers::register_entity_resolver(game.base, &game.view);
   native_scope::register(game.base, &game.view);
+  animation_command::register(
+    game.base,
+    &game.view,
+    [
+      vi_natives::animation_command::CREATE_SOURCE,
+      vi_natives::animation_command::CREATE_DIRECTION,
+      vi_natives::animation_command::CREATE_EXTENDED,
+    ]
+    .map(|hash| natives.get(&hash).copied()),
+  );
   animation_record::register(
     game.base,
     &game.view,

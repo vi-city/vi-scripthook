@@ -169,12 +169,14 @@ Hard requirements:
    `entity_reference.rs` (calls the game's entity resolver), `animation_data.rs` (registers the managed input host)
    `emergent_entry.rs` (registers the indexed table scope), `gps_request.rs` (registers the GPS object host) and
    `spatial_record_query.rs` (registers the volume scope);
-   `crates/vi-js/src/bridge.rs` (a script's call of a command), `bridge/animation_record.rs` (the game-VM root class), `bridge/faction_trace.rs` (copies a VM object),
+   `crates/vi-js/src/bridge.rs` (a script's call of a command), `bridge/animation_record.rs` (the game-VM record root class),
+   `bridge/animation_command.rs` (the source and command root classes), `bridge/faction_trace.rs` (copies a VM object),
    `bridge/managed_output.rs`, `bridge/outfit_counts.rs` and `bridge/network_entry_group_details.rs` (copy managed output arrays),
    and `heap.rs` (the allocator QuickJS is given);
    `crates/vi-rml/src/ffi.rs` and `ui.rs` (the C++ layer over RmlUi), `window.rs` (Windows' windows) and
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
-   `crates/vi-scripthook/src/entry.rs` (`DllMain`), `animation_record.rs` (builds and holds an engine animation record), `image.rs` (the game image read in place),
+   `crates/vi-scripthook/src/entry.rs` (`DllMain`), `animation_command.rs` (allocates and roots engine command objects),
+   `animation_record.rs` (builds and holds an engine animation record), `image.rs` (the game image read in place),
    `emergent_entry.rs` (the live table), `scoped_event.rs` and `scoped_event/payload.rs` (the active script's event registry and serializers), `script_table.rs` (the live serializer and its script lock), `gps_request.rs` (the managed GPS object graph),
    `gps_request/recording.rs` (the engine recording and its streaming lock),
    `gps_request/assisted_route.rs` (the assisted route cache lock), `script_lock.rs` (the script lock),
