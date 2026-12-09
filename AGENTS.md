@@ -162,18 +162,27 @@ Hard requirements:
    keyboard and the mouse), `listen.rs` (a hook on the messages of the process's window, and raw input) and
    `child.rs` (the job object that ends a started program);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
-   `crates/vi-natives/src/generated/` (the generated wrappers) and `invoker.rs` (the host's function pointer);
-   `crates/vi-js/src/bridge.rs` (a script's call of a command) and `heap.rs` (the allocator QuickJS is given);
+   `crates/vi-natives/src/generated/` (the generated wrappers), `invoker.rs` (the host's function pointer)
+   and `entity_reference.rs` (calls the game's entity resolver);
+   `crates/vi-js/src/bridge.rs` (a script's call of a command), `bridge/faction_trace.rs` (copies a VM object),
+   `bridge/managed_output.rs` (copies managed output arrays) and `heap.rs` (the allocator QuickJS is given);
    `crates/vi-rml/src/ffi.rs` and `ui.rs` (the C++ layer over RmlUi), `window.rs` (Windows' windows) and
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
    of the game's handlers), `host.rs` (calls of the game's functions that place a script program, and the write of
    its slot in the game's store), `managed.rs` (calls of the game's functions that make an object of its VM and
-   take and give back a handle of one), `own.rs` (a call of the game's function that finds a script thread) and
-   `tick.rs` (MinHook's hook, the detour and the function the game calls). Among the tests:
+   take and give back a handle of one), `native_scope.rs` (the VM's thread-local native depth), `own.rs` (a call of
+   the game's function that finds a script thread) and `tick.rs` (MinHook's hook, the detour and the function the
+   game calls). Among the tests:
    `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs` and the `crates/vi-js/tests/` files
-   `scripts.rs`, `costs.rs`, `tasks.rs`, `volume_component.rs`, `vector_reference.rs` and `ped_interaction.rs`, and the `crates/vi-rml/tests/` files
-   `overlay.rs` and `in_frame.rs`, and the `crates/vi-scripthook/tests/` files `support/vm.rs` and `support/game.rs`, and `crates/vi-process/tests/code.rs`.
+   `scripts.rs`, `costs.rs`, `tasks.rs`, `volume_component.rs`, `vector_reference.rs`, `ped_interaction.rs`,
+   `interaction_target.rs`, `fixed_output_records.rs`, `sized_output_buffer.rs`, `native_input_records.rs`,
+   `native_dword_records.rs`, `camera_event_records.rs`, `native_embedded_records.rs`, `native_descriptors.rs`,
+   `spatial_requests.rs`, `shape_test_entities.rs`, `task_requests.rs`, `keyed_interaction_records.rs`,
+   `render_record.rs`, `ability_and_entity_status.rs`, `transport_entry.rs`, `entity_reference.rs`,
+   `scoped_entry_query.rs`, `scoped_options.rs`, `faction_trace.rs` and `combat_context.rs`, and the `crates/vi-rml/tests/` files
+   `overlay.rs` and `in_frame.rs`, and the `crates/vi-scripthook/tests/` files `support/vm.rs` and `support/game.rs`,
+   and `crates/vi-process/tests/code.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.

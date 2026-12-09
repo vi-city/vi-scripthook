@@ -410,11 +410,8 @@ pub unsafe fn events_ui_is_pending(queue_hash: u32) -> bool {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn events_ui_peek_message(queue_hash: u32, message: &mut crate::types::UiQueueMessage) -> bool {
-  let mut __args = [u64::from(queue_hash), {
-    message.0 = [0; 3];
-    message.0.as_mut_ptr() as u64
-  }];
+pub unsafe fn events_ui_peek_message(queue_hash: u32, message: &mut crate::UiQueueMessage) -> bool {
+  let mut __args = [u64::from(queue_hash), ::core::ptr::from_mut(message) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x0D8086C86FDC8EFC, &mut __args, &mut __ret) };

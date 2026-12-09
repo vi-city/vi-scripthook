@@ -545,15 +545,9 @@ pub unsafe fn find_ped_linked_entity_near_position(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn find_random_world_sample_at_coord(
-  position: crate::Vector3,
-  sample: &mut crate::types::WorldSample,
-) -> bool {
+pub unsafe fn find_random_world_sample_at_coord(position: crate::Vector3, sample: &mut crate::WorldSample) -> bool {
   let __p0 = position.to_cells();
-  let mut __args = [__p0[0], __p0[1], {
-    sample.0 = [0; 4];
-    sample.0.as_mut_ptr() as u64
-  }];
+  let mut __args = [__p0[0], __p0[1], sample.sample_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFCFD91BD6D03E398, &mut __args, &mut __ret) };

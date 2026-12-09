@@ -1,5 +1,5 @@
 use crate::{
-  kind::{Access, Param, Plain, Ret},
+  kind::{Access, InputRecord, Param, Plain, Ret},
   names,
   tasks::Task,
 };
@@ -61,7 +61,21 @@ fn plain_type(plain: Plain) -> String {
     Plain::VolumeComponent30Data => "crate::VolumeComponent30Data".to_owned(),
     Plain::PedInteractionTask => "crate::PedInteractionTask".to_owned(),
     Plain::CancellationToken => "crate::CancellationToken<'_>".to_owned(),
-    Plain::Opaque { name, .. } => format!("crate::types::{}", names::type_name(name)),
+    Plain::InteractionTargetState => "crate::InteractionTargetState".to_owned(),
+    Plain::KeyedRecordData => "crate::KeyedRecordData".to_owned(),
+    Plain::KeyCodeInfo => "crate::KeyCodeInfo".to_owned(),
+    Plain::ScopedRecordQueryResult => "crate::ScopedRecordQueryResult".to_owned(),
+    Plain::TaggedParameterRecord => "crate::TaggedParameterRecord".to_owned(),
+    Plain::ScriptContextSlotFlags => "crate::ScriptContextSlotFlags".to_owned(),
+    Plain::UiQueueMessage => "crate::UiQueueMessage".to_owned(),
+    Plain::SharedState24 => "crate::SharedState24".to_owned(),
+    Plain::SpatialContextPositions => "crate::SpatialContextPositions".to_owned(),
+    Plain::CameraStateRecord => "crate::CameraStateRecord".to_owned(),
+    Plain::SkyCameraSwitchParameters => "crate::SkyCameraSwitchParameters".to_owned(),
+    Plain::EventStartData => "crate::EventStartData".to_owned(),
+    Plain::WorldSample => "crate::WorldSample".to_owned(),
+    Plain::ItemInteractionStartParameters => "crate::ItemInteractionStartParameters".to_owned(),
+    Plain::Opaque { name, .. } | Plain::Dwords { name, .. } => format!("crate::types::{}", names::type_name(name)),
   }
 }
 
@@ -73,6 +87,38 @@ fn param_type(passed: &Passed) -> String {
     Param::Plain(plain) if passed.widened => format!("impl Into<{}>", plain_type(plain)),
     Param::Plain(plain) => plain_type(plain),
     Param::Text => optional("&::core::ffi::CStr".to_owned()),
+    Param::InputRecord(record) => {
+      let nested = match record {
+        InputRecord::InteractionActionSettings | InputRecord::TransportEntryParameters => "::core::ffi::CStr",
+        InputRecord::VehicleManagementEventData
+        | InputRecord::UiStateEventData
+        | InputRecord::SpatialCollectionRequest
+        | InputRecord::VolumeLockRequest => "[u32]",
+        InputRecord::LinkedEntriesDescriptor
+        | InputRecord::DescriptorQueueRequest
+        | InputRecord::TaskSlotTarget
+        | InputRecord::EntityOrPositionSpatialRequest
+        | InputRecord::MeleeTaskParameters
+        | InputRecord::IkPointAtParameters
+        | InputRecord::TrackedLookupRecord
+        | InputRecord::RenderRecordParameters
+        | InputRecord::PhysicalAttachmentParameters
+        | InputRecord::ObjectComponentSpatialDescriptor
+        | InputRecord::ScopedRecordQueryParameters
+        | InputRecord::ScopedRecordOptions
+        | InputRecord::SpecialAbilityParameters => {
+          return format!("&crate::{record:?}");
+        }
+      };
+      format!("&crate::{record:?}<impl AsRef<{nested}>>")
+    }
+    Param::ByteBufferOut { .. } => "&mut [u8]".to_owned(),
+    Param::CombatContextOut => "&mut crate::CombatContextData".to_owned(),
+    Param::ShapeTestEntityList => "&crate::ShapeTestEntityList".to_owned(),
+    Param::EntityReference => "&crate::EntityReference".to_owned(),
+    Param::PackedHash32Array => "&crate::PackedHash32Array".to_owned(),
+    Param::SpecialAbilitySlot => "crate::SpecialAbilitySlot".to_owned(),
+    Param::ScopedRecordSlot => "crate::ScopedRecordSlot".to_owned(),
     Param::Pointer { constant: true } => "*const ::core::ffi::c_void".to_owned(),
     Param::Pointer { constant: false } => "*mut ::core::ffi::c_void".to_owned(),
     Param::Reference {
@@ -98,7 +144,22 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::KeyedRecordState
     | Plain::ScopedPlacement
     | Plain::VolumeComponent30Data
-    | Plain::PedInteractionTask => Passing {
+    | Plain::PedInteractionTask
+    | Plain::InteractionTargetState
+    | Plain::KeyedRecordData
+    | Plain::ScriptContextSlotFlags
+    | Plain::KeyCodeInfo
+    | Plain::ScopedRecordQueryResult
+    | Plain::TaggedParameterRecord
+    | Plain::UiQueueMessage
+    | Plain::SharedState24
+    | Plain::SpatialContextPositions
+    | Plain::CameraStateRecord
+    | Plain::SkyCameraSwitchParameters
+    | Plain::EventStartData
+    | Plain::WorldSample
+    | Plain::ItemInteractionStartParameters
+    | Plain::Dwords { .. } => Passing {
       before: vec![format!("let {local} = {name}.to_cells();")],
       cells: (0..plain.cells()).map(|cell| format!("{local}[{cell}]")).collect(),
       after: Vec::new(),
@@ -127,8 +188,15 @@ fn pass_text(name: &str, local: &str, nullable: bool) -> Passing {
 }
 
 /// A boolean goes through a temporary of the 1 or 4 bytes the handler reads and writes: whatever it writes there
-/// must not land in a `bool`, which holds 0 or 1 only. Every other value is passed by its own address.
+/// must not land in a `bool`, which holds 0 or 1 only. Script context flags use a temporary pointer cell.
 fn pass_temporary(name: &str, local: &str, pointee: Plain, bytes: u32, access: Access) -> Option<Passing> {
+  if pointee == Plain::ScriptContextSlotFlags {
+    return Some(Passing {
+      before: vec![format!("let {local} = ::core::ptr::from_mut({name});")],
+      cells: vec![format!("::core::ptr::from_ref(&{local}) as u64")],
+      after: Vec::new(),
+    });
+  }
   if pointee != Plain::Bool {
     return None;
   }
@@ -155,10 +223,15 @@ fn pass_temporary(name: &str, local: &str, pointee: Plain, bytes: u32, access: A
 /// bytes than the value's cells hold.
 fn address(value: &str, pointee: Plain, access: Access) -> String {
   match (pointee, access) {
+    (Plain::WorldSample, Access::Out) => format!("{value}.sample_ptr() as u64"),
+    (Plain::TaggedParameterRecord, Access::InOut) => format!("{value}.reset_payload() as u64"),
     (Plain::Opaque { .. }, Access::In) => format!("{value}.0.as_ptr() as u64"),
     (Plain::Opaque { .. }, Access::InOut) => format!("{value}.0.as_mut_ptr() as u64"),
     (Plain::Opaque { cells, .. }, Access::Out) => {
       format!("{{ {value}.0 = [0; {cells}]; {value}.0.as_mut_ptr() as u64 }}")
+    }
+    (Plain::Dwords { count, .. }, Access::Out) => {
+      format!("{{ {value}.0 = [0; {count}]; {value}.0.as_mut_ptr() as u64 }}")
     }
     (_, Access::In) => format!("::core::ptr::from_ref({value}) as u64"),
     _ => format!("::core::ptr::from_mut({value}) as u64"),
@@ -177,6 +250,20 @@ fn pass(passed: &Passed, index: usize) -> Passing {
     }
     Param::Plain(plain) => pass_plain(name, &local, plain),
     Param::Text => pass_text(name, &local, passed.nullable),
+    Param::InputRecord(_) => Passing {
+      before: vec![
+        format!("let {local} = {name}.prepare();"),
+        format!("let {local}_cells = {local}.cells();"),
+      ],
+      cells: vec![format!("{local}_cells.as_ptr() as u64")],
+      after: Vec::new(),
+    },
+    Param::ByteBufferOut { .. } => one(format!("{name}.as_mut_ptr() as u64")),
+    Param::CombatContextOut => one(format!("{name}.reset() as u64")),
+    Param::ShapeTestEntityList => one(format!("{name}.as_ptr() as u64")),
+    Param::EntityReference => one(format!("{name}.as_ptr() as u64")),
+    Param::PackedHash32Array => one(format!("{name}.as_ptr() as u64")),
+    Param::SpecialAbilitySlot | Param::ScopedRecordSlot => one(format!("{name} as u64")),
     Param::Pointer { .. } => one(format!("{name} as u64")),
     Param::Reference { pointee, bytes, access } => {
       if let Some(passing) = pass_temporary(name, &local, pointee, bytes, access) {
@@ -218,7 +305,22 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::KeyedRecordState
     | Plain::ScopedPlacement
     | Plain::VolumeComponent30Data
-    | Plain::PedInteractionTask => {
+    | Plain::PedInteractionTask
+    | Plain::InteractionTargetState
+    | Plain::KeyedRecordData
+    | Plain::ScriptContextSlotFlags
+    | Plain::KeyCodeInfo
+    | Plain::ScopedRecordQueryResult
+    | Plain::TaggedParameterRecord
+    | Plain::UiQueueMessage
+    | Plain::SharedState24
+    | Plain::SpatialContextPositions
+    | Plain::CameraStateRecord
+    | Plain::SkyCameraSwitchParameters
+    | Plain::EventStartData
+    | Plain::WorldSample
+    | Plain::ItemInteractionStartParameters
+    | Plain::Dwords { .. } => {
       format!("{}::from_cells(__ret)", plain_type(plain))
     }
     Plain::Opaque { .. } => format!("{}(__ret)", plain_type(plain)),
@@ -266,7 +368,20 @@ pub fn function(wrapper: &Wrapper) -> String {
     Ret::Plain(plain) => plain.cells(),
   };
 
-  let mut body: Vec<String> = passings.iter().flat_map(|passing| passing.before.clone()).collect();
+  let mut body: Vec<String> = wrapper
+    .params
+    .iter()
+    .filter_map(|passed| {
+      let Param::ByteBufferOut { length_parameter } = passed.param else {
+        return None;
+      };
+      Some(format!(
+        "crate::ByteBufferLengthError::check({}, {}.len())?;",
+        wrapper.params[length_parameter].name, passed.name
+      ))
+    })
+    .collect();
+  body.extend(passings.iter().flat_map(|passing| passing.before.clone()));
   if !cells.is_empty() {
     body.push(format!("let mut __args = [{}];", cells.join(", ")));
   }
@@ -281,7 +396,12 @@ pub fn function(wrapper: &Wrapper) -> String {
     if ret_cells == 0 { "[]" } else { "__ret" },
   ));
   body.extend(passings.iter().flat_map(|passing| passing.after.clone()));
-  body.extend(returned(wrapper.ret));
+  let ret = returned(wrapper.ret);
+  if has_byte_buffer(wrapper) {
+    body.push(format!("Ok({})", ret.as_deref().unwrap_or("()")));
+  } else {
+    body.extend(ret);
+  }
 
   format!(
     "/// {}\n///\n/// # Safety\n///\n/// See the crate's documentation.\n#[inline]\npub unsafe fn {}{} {{\n  {}\n}}\n",
@@ -298,11 +418,23 @@ fn signature(wrapper: &Wrapper) -> String {
     .iter()
     .map(|passed| format!("{}: {}", passed.name, param_type(passed)))
     .collect();
-  format!(
-    "({}){}",
-    params.join(", "),
-    ret_type(wrapper.ret).map_or_else(String::new, |ty| format!(" -> {ty}"))
-  )
+  let ret = ret_type(wrapper.ret);
+  let returns = if has_byte_buffer(wrapper) {
+    format!(
+      " -> Result<{}, crate::ByteBufferLengthError>",
+      ret.as_deref().unwrap_or("()")
+    )
+  } else {
+    ret.map_or_else(String::new, |ty| format!(" -> {ty}"))
+  };
+  format!("({}){returns}", params.join(", "))
+}
+
+fn has_byte_buffer(wrapper: &Wrapper) -> bool {
+  wrapper
+    .params
+    .iter()
+    .any(|parameter| matches!(parameter.param, Param::ByteBufferOut { .. }))
 }
 
 /// The command under another name it is known by: a function that calls the wrapper, and says which name to use.

@@ -178,6 +178,23 @@ start and say which.
 | `scopedPlacement`                        | an output object `{ position, heading }` with a `Vector3` and a number |
 | `volumeComponent30Data`                  | an output object `{ position, key, status }` with a `Vector3`, a number, and a boolean |
 | `pedInteractionTask`                    | an output object `{ entity, guid, stateValue }` with an optional Entity, an optional GUID and a signed number |
+| `interactionTargetState`               | an output object `{ entity, relativePosition, position }` with an optional Entity and two Vector3 values. The target variant determines which vector the native fills. |
+| `keyedRecordData`                       | an output object `{ position, typeHash }` with a Vector3 and a 32-bit hash |
+| `sharedState24`                        | an output object `{ dword0, dword4, dword8 }` with signed 32-bit fields named by byte offset |
+| `worldSample`                          | an output object `{ position, angleDegrees }` with a Vector3 and an angle in degrees |
+| `spatialContextPositions`              | an object `{ primary, secondary }` with two Vector3 values |
+| packed DWORD records                  | a fixed-length tuple of 32-bit integers in byte order |
+| `cameraStateRecord`                    | a tuple of eight float32 values in byte order |
+| `skyCameraSwitchParameters`            | an object with both positions, model keys and switch options |
+| `eventStartData`                       | an object with the content GUID, playthrough ID and event fields |
+| `interactionActionSettings`          | an object with four DWORDs in `fields` and a `text` string or `null` |
+| `vehicleManagementEventData`        | event fields and a `vehicleLabels` array of 32-bit integers |
+| `uiStateEventData`                    | event fields, two arrays of 32-bit integers and a 64-bit `navigationId` |
+| `linkedEntriesDescriptor`            | a descriptor identity and a linked key |
+| `descriptorQueueRequest`             | a descriptor identity, mode, optional volume and four byte flags |
+| `taskSlotTarget`                     | `{ mode: 0 }` to clear, `{ mode: 1, entity }` or `{ mode: 2 &#124; 3, position }` |
+| `uiQueueMessage`                        | an output object `{ eventHash, detail }` with a 32-bit hash and a message-specific integer |
+| Output byte buffer sized by an argument    | a `Uint8Array` whose length is the supplied capacity |
 | `vmString`                                  | string                                                               |
 | `managedCancellationToken`                  | an `AbortSignal`, or `null` for none                                 |
 | Opaque types of two cells or more, including `ped`, `vehicle` and `entity` | a string of 16 hex digits a cell, 32 for an entity; `null` passes one that is all zero, and all zero comes back as `null` |
@@ -196,6 +213,35 @@ of them are numbers a script counts with, and are numbers here: `playerIndex`, `
 
 Handles are plain strings so that two of them compare with `===` and work as keys of a `Map`. They are the game's
 references as it returned them: valid for this run of the game only.
+
+`setInteractionActionSettingsAndText` takes four 32-bit values in byte-offset order and a string without NUL
+characters (or `null`). `submitVehicleManagementEvent` uses the first two labels.
+`submitUiStateEvent` uses the first 64 entries of each name array. An empty array supplies no names.
+Use a bigint for a navigation ID that exceeds JavaScript's safe integer range.
+
+`submitEntityOrPositionSpatialRequest` takes an entity or a position when `entity` is `null`.
+A negative `radius` selects the preset supplied in `radiusPreset`.
+`trySubmitSpatialCollectionRequest` and `trySubmitSpatialVolumeLockRequest` take the same collection record.
+The bridge passes the first five `groupKeys` and first sixteen `overrideKeys`. Use an empty array for no keys.
+`requestVolumeLock` takes that record as `collection` along with the DWORDs at byte offsets 48 and 72.
+
+`startShapeTestBoxWithIgnoredEntities(position, dimensions, rotation, ignoredEntities, rotationOrder, traceFlags, options)`
+takes an array of Entity handles and returns a ShapeTestId for `getShapeTestResult`. Pass `[]` when no entities
+should be ignored.
+
+`taskMelee`, `taskGrapple` and their direct-entry variants accept `MeleeTaskParameters`. Pass the acting Ped
+as `actor`, an Entity or `null` as `target`, and the five DWORDs from byte offsets 44 through 60 in `fields`.
+The Boolean returned by the two queued forms is the handler's completion value. `inverseKinematicsPointAt` takes
+the Ped and an `IkPointAtParameters` object with `targetPosition` and an optional target expressed as an Entity
+or `null`.
+
+`tryTrackKeyedLookupRecord` takes a record with a key and a position.
+`canStartItemInteraction` returns `[canStart, parameters]`. Reuse the returned `cachedInteractionId` in the next
+check for the same interaction.
+
+The descriptor commands accept `descriptor: { guid, registryId }`. A nonzero `registryId` selects the registry
+entry by ID. Set it to zero to select by GUID. `tryQueueDescriptorRequest` uses the volume handle from
+`getVolumeIdByKey`, or `null` when the request supplies the alternative DWORD at byte offset 24.
 
 A handle names one entity, and stops naming anything when that entity is gone. The player's ped is the case to know:
 while a save loads, the game has a player ped that it then replaces, so the handle a script got in its first tick is
@@ -223,6 +269,17 @@ What a script passes for a reference is its direction in the prototype:
   cannot be called from a script. Calling it throws a `TypeError`.
 
 For `in` and `inout`, `undefined` and `null` stand for a value that is all zero.
+
+`natives.getEntityFactionTraceInfo(entity, traceInstanceKey)` returns `[found, trace]`. A miss returns
+`[false, null]`. On success, `trace` contains copied fields and an `entryIds` array. The stock host runs this
+call inside a verified VM dispatch tick. A host using its own invoker must supply a managed output scope for
+the bridge to call it.
+
+`natives.tryCopyKeyedCombatContextData(entryKey)` and
+`natives.tryCopyScopedCombatContextData(entryKey, contextKey)` return `[found, context]`.
+A miss writes `[false, null]`. The context includes three copied DWORD arrays, and `words` gives other observed
+scalar fields by their byte offsets. These calls require the array element type to be available to the active
+script program.
 
 ### Null
 

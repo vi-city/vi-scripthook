@@ -135,7 +135,7 @@ impl<'js> Forms<'js> {
 fn called<'js>(
   ctx: &Ctx<'js>,
   native: &'static NativeInfo,
-  args: Vec<Value<'js>>,
+  args: &[Value<'js>],
 ) -> rquickjs::Result<Arc<dyn HeldTask>> {
   let returned = bridge::returned(ctx, native, args)?;
   let task = returned.first().and_then(|cell| vi_natives::adopt(*cell));
@@ -179,7 +179,7 @@ fn start<'js>(
     place if place + 1 == shape.taken => Value::new_int(ctx.clone(), index),
     _ => own.next().unwrap_or(undefined.clone()),
   });
-  let task = called(ctx, native, all.collect())?;
+  let task = called(ctx, native, &all.collect::<Vec<_>>())?;
 
   let made = Array::new(ctx.clone())?;
   made.set(0, status(ctx, task.clone())?)?;
@@ -210,7 +210,7 @@ fn raw<'js>(
       native.name
     )));
   }
-  let task = called(ctx, native, args.to_vec())?;
+  let task = called(ctx, native, args)?;
 
   let made = Array::new(ctx.clone())?;
   made.set(0, status(ctx, task.clone())?)?;

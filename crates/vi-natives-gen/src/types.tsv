@@ -1,6 +1,5 @@
-# name	cells	bytes behind a reference (- where not known)
-# Copied from `ValueType` of vi-decompiler (src/catalog.rs, commit 653aab4 and its working tree of 2026-12-09, which adds
-# objectComponentSpatialDescriptor): `cells()` and `reference_bytes()`.
+# name	cells	bytes behind a reference (- where not known)	optional field layout
+# Copied from `ValueType` of vi-decompiler (src/catalog.rs, commit a89ffb4): `cells()` and `reference_bytes()`.
 activeCameraState	5	40
 activityTransitionParameters	8	64
 animSceneReference	2	16
@@ -9,12 +8,13 @@ bool	1	1
 bool32	1	4
 cString	1	-
 camera	1	4
-cameraActionEventData	4	28
+cameraActionEventData	4	28	dwords
 cameraDofParameters	4	29
 cameraStateRecord	4	32
 cameraVectorPairBlendData	5	40
 catalogItemDetails	11	88
 cell	1	-
+combatContextData	16	128
 character	2	16
 characterAppearanceHandle	2	12
 characterSwitchPedPair	5	36
@@ -39,8 +39,8 @@ engineEntityReference	1	8
 enterCoverParameters	16	128
 entity	2	16
 entityCallbackHandle	2	16
-entityComponent33DefaultDescriptor	6	44
-entityComponent33Descriptor	6	48
+entityComponent33DefaultDescriptor	6	44	dwords
+entityComponent33Descriptor	6	48	dwords
 entityContextRecord	5	40
 entityOrPositionSpatialRequest	7	49
 entityRecordData	5	40
@@ -68,6 +68,7 @@ goStraightToCoordParameters	10	80
 guid128	2	16
 handlePair	2	16
 hash32	1	4
+packedHash32Array	1	-
 hash32CellSpan	2	16
 hash32Span	2	-
 hash64	1	8
@@ -85,10 +86,10 @@ interactionActionSettings	3	24
 interactionActionTargetConfiguration	8	64
 interactionActionTargetData	6	48
 interactionActionTargetDwords	2	12
+interactionTargetState	8	64
 interactionPositionOptions	1	8
 interactionPromptId	1	4
 interactionPromptParameters	18	144
-interactionTargetState	8	64
 interior	1	4
 inventoryChangeId	1	4
 inventoryChangeReceiptId	1	4
@@ -129,7 +130,7 @@ keyedRegistryEntryRecord	8	64
 keyedSpatialSample	4	28
 keyedTransformAuxiliaryData	2	16
 linkedEntriesDescriptor	5	40
-locationActionEventData	5	36
+locationActionEventData	5	36	dwords
 lookAtRequestParameters	15	120
 lookupRecordDetails	4	28
 lookupRecordHeader	2	12
@@ -155,7 +156,7 @@ managedDelegate	1	-
 managedDiscoveryLocationIdArray	1	8
 managedEnterAnimSceneData	1	-
 managedEntityArray	1	8
-managedFactionTraceInfo	1	-
+managedFactionTraceInfo	1	8
 managedFollowNavMeshData	1	-
 managedHash32Array	1	8
 managedIdfData	1	8
@@ -226,7 +227,7 @@ managedWeaponStateDataArray	1	8
 managedWorldEventRequestHandleArray	1	8
 managedWorldSample	1	-
 meleeTaskParameters	9	68
-microgameOverEventData	4	28
+microgameOverEventData	4	28	dwords
 missionInventoryOptions	1	7
 missionSectionOptions	4	32
 missionSectionSelection	1	7
@@ -235,7 +236,7 @@ nativeDataPointer	1	-
 nativeWorldEventRequestHandle	1	4
 navmeshBlockingObjectId	1	4
 navmeshPath	1	4
-networkEntryDescriptor	3	20
+networkEntryDescriptor	3	20	dwords
 nonInteractiveEventParameters	22	176
 object	2	16
 objectComponentSpatialDescriptor	13	104
@@ -245,8 +246,7 @@ objectSpatialQueryResult	10	80
 offsetLookupEntryData	3	22
 outfitCollectionId	1	4
 packedCommandParameters	7	56
-packedFourEntryRequestData	3	24
-packedHash32Array	1	-
+packedFourEntryRequestData	3	24	dwords
 packedKeyPairOptions	5	40
 packedRuntimeRequestParameters	4	32
 particleFxHandle	1	4
@@ -269,7 +269,7 @@ playerControllerActionRequest	1	8
 playerEntityCommandOptions	5	40
 playerEntityOptions	1	2
 playerIndex	1	-
-playerProgressEventData	4	32
+playerProgressEventData	4	32	dwords
 playerRecordId	1	4
 playerRegistryResultSpan	2	16
 playerTransitionParameters	12	96
@@ -302,6 +302,8 @@ scopedPlacement	6	48
 scopedRecordOptions	5	33
 scopedRecordSlot	1	4
 scopedRecordSnapshot	10	80
+scopedRecordQueryParameters	28	224
+scopedRecordQueryResult	2	12
 scopedRecordTaggedValue	2	12
 scriptAreaEntryData	32	256
 scriptCallbackId	1	4
@@ -348,14 +350,15 @@ stageRequestOptions	1	-
 stageRequestParameters	4	32
 stageUpdatePayload	4	32
 statId	2	12
+taggedParameterRecord	25	200
 taskSequenceId	1	4
 taskSlotTarget	6	48
 taskSubmissionParameters	12	96
 textMessageRegistryRecordFields	2	16
 timestampedRegistryEntry	2	16
 trackedLookupRecord	4	32
-trackedPointId	1	-
 transportEntryParameters	20	160
+trackedPointId	1	-
 typeIndex	1	-
 uiFeedMessageId	1	4
 uiPromptId	1	4

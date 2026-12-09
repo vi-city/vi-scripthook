@@ -8,7 +8,8 @@ pub trait Subtype<Wider>: Into<Wider> {
 
 /// A type per type of the prototypes that the wrappers only carry, holding the cells as a command gave them.
 macro_rules! opaque_types {
-  ($($name:ident: $cells:literal,)+) => {$(
+  ($($(#[$attr:meta])* $name:ident: $cells:literal,)+) => {$(
+    $(#[$attr])*
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub struct $name(pub [u64; $cells]);
 
@@ -21,6 +22,29 @@ macro_rules! opaque_types {
   )+};
 }
 pub(crate) use opaque_types;
+
+macro_rules! dword_records {
+  ($($name:ident: $dwords:literal,)+) => {$(
+    #[repr(transparent)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct $name(pub [u32; $dwords]);
+
+    impl $name {
+      pub fn from_cells(cells: [u64; usize::div_ceil($dwords, 2)]) -> Self {
+        Self(std::array::from_fn(|index| (cells[index / 2] >> (32 * (index % 2))) as u32))
+      }
+
+      pub fn to_cells(self) -> [u64; usize::div_ceil($dwords, 2)] {
+        let mut cells = [0; usize::div_ceil($dwords, 2)];
+        for (index, word) in self.0.into_iter().enumerate() {
+          cells[index / 2] |= u64::from(word) << (32 * (index % 2));
+        }
+        cells
+      }
+    }
+  )+};
+}
+pub(crate) use dword_records;
 
 /// Each type as every type it extends, with the same cells.
 macro_rules! subtypes {

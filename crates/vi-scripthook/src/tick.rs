@@ -231,7 +231,7 @@ unsafe extern "win64" fn on_dispatch(vm: *mut c_void, method: u32, args: *mut u6
 unsafe extern "win64" fn on_own_call(_: *mut CallContext) {
   let Some(ticker) = TICKER.get() else { return };
   ticker.called.store(ticker.frame(), Ordering::Relaxed);
-  ticker.turn(State::advance);
+  crate::native_scope::during_tick(|| ticker.turn(State::advance));
 }
 
 impl Ticker {

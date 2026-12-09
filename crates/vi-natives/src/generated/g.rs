@@ -4180,7 +4180,7 @@ pub unsafe fn get_entity_discoverable_name_string(entity: impl Into<crate::types
 }
 
 /// `GET_ENTITY_FACTION_TRACE_INFO` (`0xB508B6766FBBCC27`), name confidence 93 of 100. Returns true when it finds the
-/// trace instance and populates the supplied FactionTraceInfo record.
+/// trace instance and writes a new FactionTraceInfo object reference into the output cell.
 ///
 /// # Safety
 ///
@@ -4189,10 +4189,13 @@ pub unsafe fn get_entity_discoverable_name_string(entity: impl Into<crate::types
 pub unsafe fn get_entity_faction_trace_info(
   source_entity: impl Into<crate::types::Entity>,
   trace_instance_key: u64,
-  trace_info: *mut ::core::ffi::c_void,
+  trace_info: &mut crate::types::ManagedFactionTraceInfo,
 ) -> bool {
   let __p0: crate::types::Entity = source_entity.into();
-  let mut __args = [__p0.0[0], __p0.0[1], trace_instance_key, trace_info as u64];
+  let mut __args = [__p0.0[0], __p0.0[1], trace_instance_key, {
+    trace_info.0 = [0; 1];
+    trace_info.0.as_mut_ptr() as u64
+  }];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB508B6766FBBCC27, &mut __args, &mut __ret) };
@@ -8450,8 +8453,8 @@ pub unsafe fn get_line_plane_intersection(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_linked_component_float_5a8(entity: &crate::types::EngineEntityReference) -> f32 {
-  let mut __args = [entity.0.as_ptr() as u64];
+pub unsafe fn get_linked_component_float_5a8(entity: &crate::EntityReference) -> f32 {
+  let mut __args = [entity.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB89853B7B9903B39, &mut __args, &mut __ret) };
@@ -13906,8 +13909,8 @@ pub unsafe fn get_real_world_time() -> u32 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_referenced_ped_component_normalized_scalar(entity: &crate::types::EngineEntityReference) -> f32 {
-  let mut __args = [entity.0.as_ptr() as u64];
+pub unsafe fn get_referenced_ped_component_normalized_scalar(entity: &crate::EntityReference) -> f32 {
+  let mut __args = [entity.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFC796020E2D4594F, &mut __args, &mut __ret) };

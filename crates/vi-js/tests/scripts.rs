@@ -35,8 +35,7 @@ thread_local! {
   static FRAME: Cell<u64> = const { Cell::new(0) };
 }
 
-/// Records the call and answers with the cells the test set for the command; for some commands, does what their
-/// handlers do with the pointers they are given.
+/// Records the call, answers with the cells the test set, and for some commands writes as their handlers do.
 unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
   CALLS.with_borrow_mut(|calls| calls.push((hash, args.to_vec())));
   ANSWERS.with_borrow(|answers| {
@@ -191,6 +190,8 @@ fn what_a_script_only_carries_is_hex_digits_and_null_is_zero() {
     const turned = natives.conjugateQuaternion({ x: 1, y: 2, z: 3, w: 4 });
     natives.setClockTime(removed, none, turned.w, record === "00000022000000110000000000000033");
     natives.setClockTime(natives.getHashKey(null), natives.getHashKey(), 0, filled);
+    natives._0x12B59CE98E74147F(null);
+    natives._0x12B59CE98E74147F();
   "#;
   engine
     .run("carried.js", script, Instant::now())
@@ -205,6 +206,11 @@ fn what_a_script_only_carries_is_hex_digits_and_null_is_zero() {
     w: 4.0,
   };
   assert!(calls.contains(&(CONJUGATE_QUATERNION, rotation.to_cells().to_vec())));
+  let noop_calls = calls.iter().filter(|(hash, _)| *hash == 0x12B5_9CE9_8E74_147F);
+  assert_eq!(
+    noop_calls.map(|(_, args)| args.as_slice()).collect::<Vec<_>>(),
+    [[0], [0]]
+  );
   assert_eq!(shown(), [[4, 0, 4, 1], [0, 0, 0, 1]]);
 }
 
@@ -217,7 +223,8 @@ fn a_call_a_script_gets_wrong_is_an_error_it_can_catch() {
       () => natives.setClockTime(12),
       () => natives.getClockHours(12),
       () => natives.getEntityCoords("not an entity", true),
-      () => natives.applyLinkedEntriesForDescriptor(0n),
+      () => natives.applyScriptContextSlotParameters(0n),
+      () => natives._0x12B59CE98E74147F(0n),
     ];
     let caught = 0;
     for (const call of wrong) {
@@ -228,7 +235,7 @@ fn a_call_a_script_gets_wrong_is_an_error_it_can_catch() {
   engine
     .run("wrong.js", script, Instant::now())
     .expect("the script loads");
-  assert_eq!(shown(), [[5, 0, 0, 0]]);
+  assert_eq!(shown(), [[6, 0, 0, 0]]);
 }
 
 #[test]

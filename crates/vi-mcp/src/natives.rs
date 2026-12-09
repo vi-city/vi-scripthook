@@ -107,10 +107,12 @@ pub fn describe(name: Option<&str>, hash: Option<&str>) -> Result<String, String
     .filter(|parameter| {
       matches!(
         parameter.param,
-        Param::Reference {
-          access: Access::Out | Access::InOut,
-          ..
-        }
+        Param::ByteBufferOut { .. }
+          | Param::CombatContextOut
+          | Param::Reference {
+            access: Access::Out | Access::InOut,
+            ..
+          }
       )
     })
     .count();
@@ -205,6 +207,21 @@ fn value_words(value: Value) -> String {
     Value::VolumeComponent30Data => "volume component data { position, key, status }".to_owned(),
     Value::PedInteractionTask => "ped interaction task { entity, guid, stateValue }".to_owned(),
     Value::CancellationToken => "an AbortSignal that cancels the command's task when it aborts, or null".to_owned(),
+    Value::InteractionTargetState => "interaction target { entity, relativePosition, position }".to_owned(),
+    Value::KeyedRecordData => "keyed record { position, typeHash }".to_owned(),
+    Value::ScriptContextSlotFlags => "script context flags { flags, groups, extraFlags }".to_owned(),
+    Value::TaggedParameterRecord => "a tagged parameter kind and packed DWORD payload".to_owned(),
+    Value::ScopedRecordQueryResult => "scoped query result { initialized, value, tag }".to_owned(),
+    Value::KeyCodeInfo => "key-code record { key, codes }".to_owned(),
+    Value::SharedState24 => "shared state with signed fields at byte offsets 0, 4 and 8".to_owned(),
+    Value::SpatialContextPositions => "two Vector3 values { primary, secondary }".to_owned(),
+    Value::CameraStateRecord => "eight float32 fields in a tuple".to_owned(),
+    Value::SkyCameraSwitchParameters => "a sky-camera switch record with positions and options".to_owned(),
+    Value::EventStartData => "an event-start record with a content GUID and event identifiers".to_owned(),
+    Value::WorldSample => "a world sample with a position and angle in degrees".to_owned(),
+    Value::ItemInteractionStartParameters => "item interaction parameters with a cached interaction ID".to_owned(),
+    Value::Dwords { name, count } => format!("a {name} tuple of {count} 32-bit fields"),
+    Value::UiQueueMessage => "UI queue message { eventHash, detail }".to_owned(),
     Value::Opaque { name, cells } => format!("{name}, {cells} cell(s) a script only carries"),
   }
 }
@@ -213,6 +230,14 @@ fn param_words(param: Param) -> String {
   match param {
     Param::Value(value) => value_words(value),
     Param::Text => "a string".to_owned(),
+    Param::ByteBufferOut { .. } => "an output byte buffer sized by another argument".to_owned(),
+    Param::CombatContextOut => "copied combat context data or null".to_owned(),
+    Param::InputRecord(record) => format!("a {record:?} input record"),
+    Param::ShapeTestEntityList => "an array of Entity handles to ignore".to_owned(),
+    Param::EntityReference => "an Entity handle or null".to_owned(),
+    Param::PackedHash32Array => "an array of 32-bit hashes".to_owned(),
+    Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
+    Param::ScopedRecordSlot => "scoped record slot 0 or 1".to_owned(),
     Param::Pointer => "a raw pointer, which a script cannot pass".to_owned(),
     Param::Reference { pointee, access, .. } => {
       let how = match access {

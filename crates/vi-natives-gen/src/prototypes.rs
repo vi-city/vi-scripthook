@@ -30,6 +30,7 @@ pub struct Parameter {
   /// The command takes zero for the reference: no string, no object, no address.
   #[serde(default)]
   pub nullable: bool,
+  pub byte_length_parameter: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

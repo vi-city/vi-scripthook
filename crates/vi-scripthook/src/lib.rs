@@ -11,6 +11,7 @@ mod link;
 mod logging;
 pub mod managed;
 mod mcp;
+mod native_scope;
 pub mod own;
 pub mod pool;
 pub mod sources;
@@ -103,6 +104,8 @@ fn start_mcp(own_path: Option<&Path>, config: &config::Config, log_dir: &Path) {
 }
 
 fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Settings, inbox: Inbox) {
+  handlers::register_entity_resolver(game.base, &game.view);
+  native_scope::register(game.base, &game.view);
   if let Err(error) = vi_js::keys::set_namer(input::key_named) {
     warn!(%error, "the scripts name the keys as before");
   }

@@ -5771,8 +5771,12 @@ pub unsafe fn request_vehicle_hint(hint_key: u32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn request_volume_lock(parameters: &crate::types::VolumeLockRequest) -> crate::types::VolumeLockRequestId {
-  let mut __args = [parameters.0.as_ptr() as u64];
+pub unsafe fn request_volume_lock(
+  parameters: &crate::VolumeLockRequest<impl AsRef<[u32]>>,
+) -> crate::types::VolumeLockRequestId {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xABC5EDE96572F653, &mut __args, &mut __ret) };

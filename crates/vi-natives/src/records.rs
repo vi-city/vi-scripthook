@@ -112,3 +112,315 @@ impl PedInteractionTask {
     (self.0[4] >> 32) as i32
   }
 }
+
+// Build 1.0.2.1, IDA 0x142CEF3A0: aligned entity at +0x00, relative target vector at +0x20
+// through 0x144FFA230 or position at +0x30 through 0x144FA06B0, depending on the target variant.
+#[repr(C, align(16))]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct InteractionTargetState([u64; 8]);
+
+impl InteractionTargetState {
+  pub fn from_cells(cells: [u64; 8]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 8] {
+    self.0
+  }
+
+  pub fn entity(&self) -> Entity {
+    Entity([self.0[0], self.0[1]])
+  }
+
+  pub fn relative_position(&self) -> Vector3 {
+    Vector3::from_cells([self.0[4], self.0[5]])
+  }
+
+  pub fn position(&self) -> Vector3 {
+    Vector3::from_cells([self.0[6], self.0[7]])
+  }
+}
+
+// Build 1.0.2.1, IDA 0x142B22FA0: the serializer writes 52 bytes and filters on the DWORD at +0x24.
+// Script d2601e252151e04b reads the position vector at +0x10.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct KeyedRecordData([u64; 7]);
+
+impl KeyedRecordData {
+  pub fn from_cells(cells: [u64; 7]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 7] {
+    self.0
+  }
+
+  pub fn position(&self) -> Vector3 {
+    Vector3::from_cells([self.0[2], self.0[3]])
+  }
+
+  pub fn type_hash(&self) -> u32 {
+    (self.0[4] >> 32) as u32
+  }
+
+  pub fn key(&self) -> u32 {
+    self.0[0] as u32
+  }
+}
+
+/// Build 1.0.2.1, 0x144484920 writes the stored key and up to eight codes, leaving the VM header alone.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct KeyCodeInfo([u64; 6]);
+
+impl KeyCodeInfo {
+  pub const CAPACITY: u32 = 8;
+
+  pub fn from_cells(cells: [u64; 6]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 6] {
+    self.0
+  }
+
+  pub fn key(&self) -> u32 {
+    self.0[1] as u32
+  }
+
+  pub fn codes(&self) -> impl ExactSizeIterator<Item = i32> + '_ {
+    let count = (self.0[5] >> 32) as u32;
+    (3..3 + count.min(Self::CAPACITY) as usize).map(|word| (self.0[word / 2] >> (32 * (word % 2))) as i32)
+  }
+}
+
+// Build 1.0.2.1, IDA 0x144035E90: three cells. Script 947d998bd81f7ac1 uses the event hash at +0x00
+// and compares the message-specific DWORD at +0x04 as an integer.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct UiQueueMessage([u64; 3]);
+
+impl UiQueueMessage {
+  pub fn from_cells(cells: [u64; 3]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 3] {
+    self.0
+  }
+
+  pub fn event_hash(&self) -> u32 {
+    self.0[0] as u32
+  }
+
+  pub fn detail(&self) -> i32 {
+    (self.0[0] >> 32) as i32
+  }
+}
+
+// Build 1.0.2.1, IDA 0x145EFBCF0 copies three cells. Script 973ba46b8bfc304b reads the signed fields at +0x00,
+// +0x04 and +0x08 at PCs 0x327D0A, 0x327E93 and 0x42C1BA respectively.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct SharedState24([u64; 3]);
+
+impl SharedState24 {
+  pub fn from_cells(cells: [u64; 3]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 3] {
+    self.0
+  }
+
+  pub fn dword0(&self) -> i32 {
+    self.0[0] as i32
+  }
+
+  pub fn dword4(&self) -> i32 {
+    (self.0[0] >> 32) as i32
+  }
+
+  pub fn dword8(&self) -> i32 {
+    self.0[1] as i32
+  }
+}
+
+// Build 1.0.2.1, IDA 0x144BE5E10 reads vectors with vmovaps at +0x00 and +0x10.
+#[repr(C, align(16))]
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct SpatialContextPositions {
+  pub primary: Vector3,
+  pub secondary: Vector3,
+}
+
+impl SpatialContextPositions {
+  pub fn from_cells([xy1, z1, xy2, z2]: [u64; 4]) -> Self {
+    Self {
+      primary: Vector3::from_cells([xy1, z1]),
+      secondary: Vector3::from_cells([xy2, z2]),
+    }
+  }
+
+  pub fn to_cells(self) -> [u64; 4] {
+    let [xy1, z1] = self.primary.to_cells();
+    let [xy2, z2] = self.secondary.to_cells();
+    [xy1, z1, xy2, z2]
+  }
+}
+
+// Build 1.0.2.1, 0x144511A20 reads the eight floats with YMM vmovaps.
+#[repr(C, align(32))]
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct CameraStateRecord(pub [f32; 8]);
+
+impl CameraStateRecord {
+  pub fn from_cells(cells: [u64; 4]) -> Self {
+    Self(std::array::from_fn(|index| {
+      f32::from_bits((cells[index / 2] >> (32 * (index % 2))) as u32)
+    }))
+  }
+
+  pub fn to_cells(self) -> [u64; 4] {
+    std::array::from_fn(|index| pair(self.0[2 * index].to_bits(), self.0[2 * index + 1].to_bits()))
+  }
+}
+
+// Build 1.0.2.1, 0x14447DFA0 reads aligned vectors and the fields at +0x30, +0x34, +0x35, +0x38 and +0x3C.
+#[repr(C, align(16))]
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct SkyCameraSwitchParameters {
+  pub origin: Vector3,
+  pub destination: Vector3,
+  pub source_model_key: u64,
+  pub destination_model_key: u64,
+  pub float30: f32,
+  pub byte34: u8,
+  pub byte35: u8,
+  pub options: u32,
+  pub switch_type: u32,
+}
+
+impl SkyCameraSwitchParameters {
+  pub fn from_cells([a, b, c, d, source, destination, fields, options]: [u64; 8]) -> Self {
+    Self {
+      origin: Vector3::from_cells([a, b]),
+      destination: Vector3::from_cells([c, d]),
+      source_model_key: source,
+      destination_model_key: destination,
+      float30: f32::from_bits(fields as u32),
+      byte34: (fields >> 32) as u8,
+      byte35: (fields >> 40) as u8,
+      options: options as u32,
+      switch_type: (options >> 32) as u32,
+    }
+  }
+
+  pub fn to_cells(self) -> [u64; 8] {
+    let [a, b] = self.origin.to_cells();
+    let [c, d] = self.destination.to_cells();
+    let flags = u32::from(self.byte34) | (u32::from(self.byte35) << 8);
+    [
+      a,
+      b,
+      c,
+      d,
+      self.source_model_key,
+      self.destination_model_key,
+      pair(self.float30.to_bits(), flags),
+      pair(self.options, self.switch_type),
+    ]
+  }
+}
+
+// Build 1.0.2.1, 0x141AC9560 copies a 52-byte payload with its GUID at +0x04.
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct EventStartData {
+  pub trigger_type: u32,
+  pub content_id: [u32; 4],
+  pub event_variant: u32,
+  pub event_type: u32,
+  pub event_subtype: u32,
+  pub playthrough_id: [u32; 2],
+  pub mission_giver: u32,
+  pub launch_method: u32,
+  pub vehicle_name: u32,
+}
+
+impl EventStartData {
+  pub fn from_cells([first, guid, variant, kind, playthrough, launch, vehicle]: [u64; 7]) -> Self {
+    Self {
+      trigger_type: first as u32,
+      content_id: [(first >> 32) as u32, guid as u32, (guid >> 32) as u32, variant as u32],
+      event_variant: (variant >> 32) as u32,
+      event_type: kind as u32,
+      event_subtype: (kind >> 32) as u32,
+      playthrough_id: [playthrough as u32, (playthrough >> 32) as u32],
+      mission_giver: launch as u32,
+      launch_method: (launch >> 32) as u32,
+      vehicle_name: vehicle as u32,
+    }
+  }
+
+  pub fn to_cells(self) -> [u64; 7] {
+    let [a, b, c, d] = self.content_id;
+    [
+      pair(self.trigger_type, a),
+      pair(b, c),
+      pair(d, self.event_variant),
+      pair(self.event_type, self.event_subtype),
+      pair(self.playthrough_id[0], self.playthrough_id[1]),
+      pair(self.mission_giver, self.launch_method),
+      u64::from(self.vehicle_name),
+    ]
+  }
+}
+
+// Build 1.0.2.1, 0x143C1BBF0 writes an aligned vector eight bytes after its destination pointer.
+#[repr(C, align(16))]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct WorldSample([u64; 6]);
+
+impl WorldSample {
+  pub fn from_cells([header, xy, zw, value]: [u64; 4]) -> Self {
+    Self([0, header, xy, zw, value, 0])
+  }
+
+  pub fn to_cells(self) -> [u64; 4] {
+    let [_, header, xy, zw, value, _] = self.0;
+    [header, xy, zw, value]
+  }
+
+  pub fn position(&self) -> Vector3 {
+    Vector3::from_cells([self.0[2], self.0[3]])
+  }
+
+  pub fn angle_degrees(&self) -> f32 {
+    f32::from_bits(self.0[4] as u32)
+  }
+
+  pub(crate) fn sample_ptr(&mut self) -> *mut u64 {
+    self.0.as_mut_ptr().wrapping_add(1)
+  }
+}
+
+pub(crate) fn pair(low: u32, high: u32) -> u64 {
+  u64::from(low) | (u64::from(high) << 32)
+}
+/// Build 1.0.2.1 type 0x89C190AC1B5F4408, written by 0x142E88E50.
+#[repr(C, align(16))]
+#[derive(Default)]
+pub struct CombatContextData([u64; 16]);
+
+impl CombatContextData {
+  pub fn cells(&self) -> &[u64; 16] {
+    &self.0
+  }
+
+  pub(crate) fn reset(&mut self) -> *mut u64 {
+    self.0.fill(0);
+    self.0.as_mut_ptr()
+  }
+}

@@ -28,9 +28,29 @@ fn types(layouts: &Layouts, families: &Families) -> String {
     .all()
     .into_iter()
     .filter_map(kind::opaque)
-    .map(|(name, cells)| format!("  {}: {cells},\n", names::type_name(name)))
+    .map(|(name, cells)| {
+      // Build 1.0.2.1, IDA 0x14101C3A0 reads GUIDs and 0x14447E010 reads transition vectors with vmovaps.
+      let alignment = if matches!(name, "guid128" | "activityTransitionParameters") {
+        "  #[repr(align(16))]\n"
+      } else {
+        ""
+      };
+      format!("{alignment}  {}: {cells},\n", names::type_name(name))
+    })
     .collect();
   let mut source = format!("{HEADER}crate::handles::opaque_types! {{\n{}}}\n", rows.concat());
+  let dword_records: String = layouts
+    .all()
+    .into_iter()
+    .filter_map(|layout| {
+      layout
+        .dwords
+        .map(|count| format!("  {}: {count},\n", names::type_name(layout.name)))
+    })
+    .collect();
+  if !dword_records.is_empty() {
+    source.push_str(&format!("\ncrate::handles::dword_records! {{\n{dword_records}}}\n"));
+  }
   let extended: Vec<String> = families
     .pairs()
     .into_iter()
@@ -101,7 +121,7 @@ pub fn emit(wrappers: &[Wrapper], layouts: &Layouts, families: &Families) -> Vec
     "//! `unsafe`: every wrapper runs a handler of the game.\n\n{HEADER}#![allow(unsafe_code)]\n\
      #![allow(clippy::too_many_arguments, reason = \"a wrapper takes what the command takes\")]\n\n\
      #[allow(unused_imports, reason = \"which of them the table uses depends on the prototypes\")]\n\
-     use crate::{{\n  Parameter as X,\n  signature::{{Access as A, Param as P, TaskOf as K, Value as V}},\n}};\n\n"
+     use crate::{{\n  Parameter as X,\n  signature::{{Access as A, InputRecord as R, Param as P, TaskOf as K, Value as V}},\n}};\n\n"
   );
   for module in &modules {
     index.push_str(&format!("mod {module};\n"));

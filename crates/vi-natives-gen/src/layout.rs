@@ -11,6 +11,7 @@ pub struct Layout {
   pub cells: u32,
   /// The bytes a handler reads or writes behind a reference to one, where that is known.
   pub reference_bytes: Option<u32>,
+  pub dwords: Option<u32>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -73,7 +74,7 @@ fn layout(row: &'static str) -> Result<Layout, &'static str> {
   let cells: u32 = field("has no cell count")?
     .parse()
     .map_err(|_| "has a cell count that is not a number")?;
-  let reference_bytes = match field("does not say how many bytes a reference points at")? {
+  let reference_bytes: Option<u32> = match field("does not say how many bytes a reference points at")? {
     "-" => None,
     bytes => Some(bytes.parse().map_err(|_| "has a byte count that is not a number")?),
   };
@@ -86,9 +87,26 @@ fn layout(row: &'static str) -> Result<Layout, &'static str> {
   if reference_bytes.is_some_and(|bytes| bytes > cells * 8) {
     return Err("has more bytes behind a reference than its cells hold");
   }
+  let dwords = match fields.next() {
+    None => None,
+    Some("dwords") => {
+      let bytes = reference_bytes
+        .filter(|bytes| *bytes > 0 && *bytes <= u32::from(u16::MAX) && bytes.is_multiple_of(4))
+        .ok_or("a DWORD record needs a positive whole number of DWORDs")?;
+      if bytes.div_ceil(8) != cells {
+        return Err("a DWORD record must fit its declared cells exactly");
+      }
+      Some(bytes / 4)
+    }
+    Some(_) => return Err("has an unknown field layout"),
+  };
+  if fields.next().is_some() {
+    return Err("has extra columns");
+  }
   Ok(Layout {
     name,
     cells,
     reference_bytes,
+    dwords,
   })
 }

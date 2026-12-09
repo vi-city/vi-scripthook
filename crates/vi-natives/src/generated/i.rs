@@ -1306,8 +1306,10 @@ pub unsafe fn inverse_kinematics_is_active(ped: crate::types::Ped, component: i3
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn inverse_kinematics_point_at(ped: crate::types::Ped, parameters: &crate::types::IkPointAtParameters) {
-  let mut __args = [ped.0[0], ped.0[1], parameters.0.as_ptr() as u64];
+pub unsafe fn inverse_kinematics_point_at(ped: crate::types::Ped, parameters: &crate::IkPointAtParameters) {
+  let __p1 = parameters.prepare();
+  let __p1_cells = __p1.cells();
+  let mut __args = [ped.0[0], ped.0[1], __p1_cells.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x13AFBB72F46085FE, &mut __args, &mut []) };
 }

@@ -84,9 +84,9 @@ fn a_description_says_how_references_are_passed_and_returned() {
   assert!(hour.contains("gives what the command writes through its reference"));
   assert!(!hour.contains("gives an array"));
 
-  let raw = describe(Some("COPY_VM_STRING_TO_BUFFER"), None).expect("the command is there");
+  let raw = describe(Some("APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS"), None).expect("the command is there");
   assert!(
-    raw.contains("natives.copyVmStringToBuffer cannot be called from a script"),
+    raw.contains("natives.applyScriptContextSlotParameters cannot be called from a script"),
     "{raw}"
   );
 }

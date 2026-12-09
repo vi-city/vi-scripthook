@@ -1,0 +1,153 @@
+//! `unsafe`: copies live VM arrays before the host closes the native output scope.
+
+#![allow(unsafe_code)]
+
+use std::{fmt, slice};
+
+use rquickjs::{Array, Ctx, Object, Value};
+use vi_natives::signature::{ManagedOutput, Value as Kind};
+
+use super::faction_trace::FactionTrace;
+use crate::marshal;
+
+#[repr(C, align(16))]
+#[derive(Default)]
+pub(super) struct ManagedStorage([u64; 16]);
+
+impl ManagedStorage {
+  pub(super) fn as_mut_ptr(&mut self) -> *mut u64 {
+    self.0.as_mut_ptr()
+  }
+
+  /// # Safety
+  /// The selected native successfully wrote this storage. Its pointers are still live in the host's scope.
+  pub(super) unsafe fn copy_from_vm(&self, kind: ManagedOutput) -> Result<ManagedSnapshot, CopyError> {
+    match kind {
+      // SAFETY: the first cell of the successful faction trace output contains the rooted object.
+      ManagedOutput::FactionTrace => unsafe { FactionTrace::copy_from_vm(self.0[0]) }.map(ManagedSnapshot::Faction),
+      // SAFETY: the 128-byte output holds three live arrays, verified in serializer 0x142E88E50.
+      ManagedOutput::CombatContext => unsafe { CombatContext::copy_from_vm(&self.0) }.map(ManagedSnapshot::Combat),
+    }
+  }
+}
+
+pub(super) enum ManagedSnapshot {
+  Faction(FactionTrace),
+  Combat(CombatContext),
+}
+
+impl ManagedSnapshot {
+  pub(super) fn into_js<'js>(self, ctx: &Ctx<'js>) -> rquickjs::Result<Value<'js>> {
+    match self {
+      Self::Faction(result) => result.into_js(ctx),
+      Self::Combat(result) => result.into_js(ctx),
+    }
+  }
+}
+
+#[derive(Debug)]
+pub(super) enum CopyError {
+  MissingFactionTrace,
+  InvalidArray,
+  Allocation,
+}
+
+impl fmt::Display for CopyError {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.write_str(match self {
+      Self::MissingFactionTrace => "Faction trace native returned success without an object",
+      Self::InvalidArray => "Managed native returned an invalid DWORD array",
+      Self::Allocation => "Could not allocate the managed native output copy",
+    })
+  }
+}
+
+const WORD_OFFSETS: [usize; 20] = [
+  12, 16, 28, 32, 36, 44, 48, 52, 56, 60, 64, 68, 72, 96, 100, 112, 116, 120, 124, 125,
+];
+
+pub(super) struct CombatContext {
+  position: [u64; 2],
+  mode: i32,
+  scalars: [f32; 2],
+  words: [u32; WORD_OFFSETS.len()],
+  groups: [Vec<u32>; 3],
+}
+
+impl CombatContext {
+  /// # Safety
+  /// The cells hold the successful serializer output and keep its three VM arrays live.
+  unsafe fn copy_from_vm(cells: &[u64; 16]) -> Result<Self, CopyError> {
+    let dword = |offset: usize| (cells[offset / 8] >> (offset % 8 * 8)) as u32;
+    // SAFETY: build 1.0.2.1 type 0x89C190AC1B5F4408 traces only the three array slots in this record.
+    let groups = unsafe {
+      [
+        copy_words(cells[10] as *const u8)?,
+        copy_words(cells[11] as *const u8)?,
+        copy_words(cells[13] as *const u8)?,
+      ]
+    };
+    Ok(Self {
+      position: [cells[0], cells[1]],
+      mode: dword(24) as i32,
+      scalars: [20, 40].map(|offset| f32::from_bits(dword(offset))),
+      words: WORD_OFFSETS.map(|offset| {
+        if offset >= 124 {
+          dword(offset) & 0xff
+        } else {
+          dword(offset)
+        }
+      }),
+      groups,
+    })
+  }
+
+  fn into_js<'js>(self, ctx: &Ctx<'js>) -> rquickjs::Result<Value<'js>> {
+    let result = Object::new(ctx.clone())?;
+    result.set("position", marshal::from_cells(ctx, Kind::Vector3, &self.position)?)?;
+    result.set("mode", self.mode)?;
+    result.set("scalar20", self.scalars[0])?;
+    result.set("scalar40", self.scalars[1])?;
+    let words = Object::new(ctx.clone())?;
+    for (offset, value) in WORD_OFFSETS.into_iter().zip(self.words) {
+      words.set(offset as u32, f64::from(value))?;
+    }
+    result.set("words", words)?;
+    for (name, group) in ["entries80", "entries88", "entries104"].into_iter().zip(self.groups) {
+      let entries = Array::new(ctx.clone())?;
+      for (index, entry) in group.into_iter().enumerate() {
+        entries.set(index, f64::from(entry))?;
+      }
+      result.set(name, entries)?;
+    }
+    Ok(result.into_value())
+  }
+}
+
+/// # Safety
+/// The field is readable and initialized with a valid value of `T`.
+pub(super) unsafe fn field<T: Copy>(object: *const u8, offset: usize) -> T {
+  // SAFETY: the caller vouches for the bounds and representation.
+  unsafe { object.add(offset).cast::<T>().read_unaligned() }
+}
+
+/// # Safety
+/// A non-null pointer is a live VM array of pointer-free DWORDs from a successful native.
+pub(super) unsafe fn copy_words(array: *const u8) -> Result<Vec<u32>, CopyError> {
+  if array.is_null() {
+    return Ok(Vec::new());
+  }
+  // SAFETY: 0x1451A4400 on build 1.0.2.1 initializes the count, capacity, stride and element flags.
+  let (count, capacity, stride, flags): (u32, u32, u32, u8) =
+    unsafe { (field(array, 8), field(array, 12), field(array, 16), field(array, 20)) };
+  if count > capacity || stride != 4 || flags & 1 != 0 {
+    return Err(CopyError::InvalidArray);
+  }
+  let count = count as usize;
+  let mut words = Vec::new();
+  words.try_reserve_exact(count).map_err(|_| CopyError::Allocation)?;
+  // SAFETY: the aligned VM array holds count initialized 4-byte entries at +0x28.
+  let source = unsafe { slice::from_raw_parts(array.add(40).cast::<u32>(), count) };
+  words.extend_from_slice(source);
+  Ok(words)
+}

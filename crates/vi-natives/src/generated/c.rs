@@ -170,9 +170,9 @@ pub unsafe fn can_queue_scoped_descriptor_request(descriptor: crate::types::Scop
 #[inline]
 pub unsafe fn can_start_item_interaction(
   ped: crate::types::Ped,
-  interaction_parameters: &mut crate::types::ItemInteractionStartParameters,
+  interaction_parameters: &mut crate::ItemInteractionStartParameters,
 ) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], interaction_parameters.0.as_mut_ptr() as u64];
+  let mut __args = [ped.0[0], ped.0[1], ::core::ptr::from_mut(interaction_parameters) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x09D93418D2E643B2, &mut __args, &mut __ret) };
@@ -6861,11 +6861,8 @@ pub unsafe fn copy_shared_dword_to_player_component_3084(player: i32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn copy_shared_state_24_bytes(state: &mut crate::types::SharedState24) -> bool {
-  let mut __args = [{
-    state.0 = [0; 3];
-    state.0.as_mut_ptr() as u64
-  }];
+pub unsafe fn copy_shared_state_24_bytes(state: &mut crate::SharedState24) -> bool {
+  let mut __args = [::core::ptr::from_mut(state) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x8F3A432BAA08CFCE, &mut __args, &mut __ret) };
@@ -6879,11 +6876,21 @@ pub unsafe fn copy_shared_state_24_bytes(state: &mut crate::types::SharedState24
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn copy_vm_string_to_buffer(text: &::core::ffi::CStr, buffer: *mut ::core::ffi::c_void, byte_length: i32) {
+pub unsafe fn copy_vm_string_to_buffer(
+  text: &::core::ffi::CStr,
+  buffer: &mut [u8],
+  byte_length: i32,
+) -> Result<(), crate::ByteBufferLengthError> {
+  crate::ByteBufferLengthError::check(byte_length, buffer.len())?;
   let __p0 = crate::VmString::new(text);
-  let mut __args = [__p0.as_cell(), buffer as u64, i64::from(byte_length) as u64];
+  let mut __args = [
+    __p0.as_cell(),
+    buffer.as_mut_ptr() as u64,
+    i64::from(byte_length) as u64,
+  ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x05F33D59170214EA, &mut __args, &mut []) };
+  Ok(())
 }
 
 /// `COUNT_ACTIVE_CONTEXT_RECORDS` (`0x5C24185C34EB3087`), name confidence 98 of 100. Returns the DWORD count calculated
@@ -9330,8 +9337,10 @@ pub unsafe fn create_registry_entry_with_handle_and_index(reserved: u32, handle:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn create_render_record_from_parameters(parameters: &crate::types::RenderRecordParameters) -> i32 {
-  let mut __args = [parameters.0.as_ptr() as u64];
+pub unsafe fn create_render_record_from_parameters(parameters: &crate::RenderRecordParameters) -> i32 {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD5FD8059A5ADD7F7, &mut __args, &mut __ret) };

@@ -263,11 +263,19 @@ fn parameter_notes<'a>(parameters: impl IntoIterator<Item = &'a Parameter>) -> V
       let note = match parameter.param {
         Param::Value(kind) => value_note(kind),
         Param::Text => "text".to_owned(),
+        Param::InputRecord(record) => format!("a `{record:?}` input record"),
+        Param::ShapeTestEntityList => "an array of Entity handles to ignore".to_owned(),
+        Param::EntityReference => "an Entity handle or null".to_owned(),
+        Param::PackedHash32Array => "an array of 32-bit hashes".to_owned(),
+        Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
+        Param::ScopedRecordSlot => "scoped record slot 0 or 1".to_owned(),
         Param::Pointer if parameter.nullable => "a raw pointer: only `null` can be passed".to_owned(),
         Param::Reference {
           access: Access::Out, ..
         }
-        | Param::Pointer => return None,
+        | Param::Pointer
+        | Param::ByteBufferOut { .. }
+        | Param::CombatContextOut => return None,
         Param::Reference {
           pointee,
           access: Access::In,
@@ -293,7 +301,7 @@ fn return_note(native: &NativeInfo) -> Option<String> {
       TaskResult::Boxed => "a promise of the cells of the struct the task's result refers to, or of `null`".to_owned(),
     });
   }
-  let written: Vec<Value> = native
+  let written: Vec<String> = native
     .params
     .iter()
     .filter_map(|parameter| match parameter.param {
@@ -301,7 +309,9 @@ fn return_note(native: &NativeInfo) -> Option<String> {
         pointee,
         access: Access::Out | Access::InOut,
         ..
-      } => Some(pointee),
+      } => Some(value_note(pointee)),
+      Param::ByteBufferOut { .. } => Some("a Uint8Array".to_owned()),
+      Param::CombatContextOut => Some("copied combat context data or null".to_owned()),
       _ => None,
     })
     .collect();
@@ -312,7 +322,7 @@ fn return_note(native: &NativeInfo) -> Option<String> {
       value_note(kind)
     )),
     (None, []) => None,
-    (None, [only]) => Some(format!("{}: what the command wrote", value_note(*only))),
+    (None, [only]) => Some(format!("{only}: what the command wrote")),
     (None, _) => Some("what each reference holds after the call".to_owned()),
   }
 }
@@ -334,6 +344,21 @@ fn value_note(kind: Value) -> String {
     Value::VolumeComponent30Data => "volume component data { position, key, status }".to_owned(),
     Value::PedInteractionTask => "a ped interaction task { entity, guid, stateValue }".to_owned(),
     Value::CancellationToken => "an `AbortSignal` that cancels the command's task when it aborts, or `null`".to_owned(),
+    Value::InteractionTargetState => "an interaction target { entity, relativePosition, position }".to_owned(),
+    Value::KeyedRecordData => "a keyed record { position, typeHash }".to_owned(),
+    Value::ScriptContextSlotFlags => "script context flags { flags, groups, extraFlags }".to_owned(),
+    Value::TaggedParameterRecord => "a tagged parameter kind and packed DWORD payload".to_owned(),
+    Value::ScopedRecordQueryResult => "scoped query result { initialized, value, tag }".to_owned(),
+    Value::KeyCodeInfo => "a key-code record { key, codes }".to_owned(),
+    Value::SharedState24 => "three signed 32-bit fields { dword0, dword4, dword8 }".to_owned(),
+    Value::SpatialContextPositions => "two Vector3 values { primary, secondary }".to_owned(),
+    Value::CameraStateRecord => "eight float32 fields in a tuple".to_owned(),
+    Value::SkyCameraSwitchParameters => "a sky-camera switch record with positions and options".to_owned(),
+    Value::EventStartData => "an event-start record with a content GUID and event identifiers".to_owned(),
+    Value::WorldSample => "a world sample with a position and angle in degrees".to_owned(),
+    Value::ItemInteractionStartParameters => "item interaction parameters with a cached interaction ID".to_owned(),
+    Value::Dwords { name, count } => format!("a `{name}` tuple of {count} 32-bit fields in byte order"),
+    Value::UiQueueMessage => "a UI queue message { eventHash, detail }".to_owned(),
     Value::Opaque { name, .. } => format!("a `{name}`, as a command gave it"),
   }
 }

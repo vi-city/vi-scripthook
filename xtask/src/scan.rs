@@ -140,4 +140,12 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
     place(vm::dispatch(image)),
     place(counter)
   );
+  let roots = if vm::supports_native_stack_roots(image) {
+    "verified"
+  } else {
+    "unavailable"
+  };
+  println!("vm roots  native stack capture {roots}");
+  let combat_types = place(vm::combat_context_type_lookup(image).ok_or(vm::VmError::NotFound));
+  println!("vm types  combat context descriptor lookup {combat_types}");
 }

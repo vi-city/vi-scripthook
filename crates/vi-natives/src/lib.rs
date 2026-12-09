@@ -7,6 +7,10 @@
 //! `types::InventoryId`). A type that is another with more known of it turns into that one, and a command that takes
 //! the wider type takes it as it is: `commands::get_entity_coords(ped, true)`.
 //!
+//! Component natives that take an [`EntityReference`] use a resolved script Entity handle. The scripthook
+//! registers the game's resolver on the verified build. Other hosts can register a resolver with
+//! [`set_entity_resolver`] and call [`EntityReference::resolve`] immediately before the native on the script thread.
+//!
 //! # Safety
 //!
 //! Every wrapper has the same contract:
@@ -16,23 +20,73 @@
 //! - The signature is the prototype's, worked out from the game's handler and the scripts that call it. A wrong one
 //!   makes the handler read cells that were not passed or write more than was reserved.
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
+//! - Keep managed outputs, including the faction trace object and the arrays in a combat context, rooted for the call
+//!   and any subsequent read. Combat context commands need a thread whose program has their array element type. The JS
+//!   bridge uses the host's managed output scope and copies the fields.
 
+mod buffer;
 mod cancellation;
+mod descriptors;
+mod entity_reference;
 mod generated;
 mod handles;
+mod hash32_array;
+mod input_records;
 mod invoker;
+mod physical_attachment;
 mod records;
+mod render_record;
+mod scoped_options;
+mod scoped_query;
+mod script_context;
+mod shape_tests;
 pub mod signature;
+mod spatial_requests;
+mod tagged_parameter;
+mod task_requests;
 mod tasks;
 mod text;
 
+pub use buffer::ByteBufferLengthError;
 pub use cancellation::{
   CancellationSource, CancellationToken, MakeSource, Source, SourcesAlreadySet, WeakCancellationSource, set_sources,
 };
+pub use descriptors::{
+  DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, ObjectComponentSpatialDescriptor,
+  TaskSlotPositionMode, TaskSlotTarget, TrackedLookupRecord,
+};
+pub use entity_reference::{
+  EntityReference, EntityResolver, EntityResolverAlreadySet, EntityResolverUnavailable, set_entity_resolver,
+};
 pub use generated::{NATIVES, SUBTYPES, TASK_TYPES, commands, types};
 pub use handles::Subtype;
-pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
-pub use records::{KeyedRecordState, PedInteractionTask, ScopedPlacement, VolumeComponent30Data};
+pub use hash32_array::{Hash32ArrayError, PackedHash32Array};
+pub use input_records::{
+  InputRecordCells, InteractionActionSettings, PreparedInputRecord, UiStateEventData, VehicleManagementEventData,
+};
+pub use invoker::{
+  Invoker, InvokerAlreadySet, ManagedOutputScope, invoke, set_invoker, set_managed_output_scope, with_managed_output,
+};
+pub use physical_attachment::{AttachmentBone, AttachmentRotationOrder, PhysicalAttachmentParameters};
+pub use records::{
+  CameraStateRecord, CombatContextData, EventStartData, InteractionTargetState, KeyCodeInfo, KeyedRecordData,
+  KeyedRecordState, PedInteractionTask, ScopedPlacement, SharedState24, SkyCameraSwitchParameters,
+  SpatialContextPositions, UiQueueMessage, VolumeComponent30Data, WorldSample,
+};
+pub use render_record::RenderRecordParameters;
+pub use scoped_options::{ScopedMarkerVariant, ScopedRecordOptions, ScopedRecordSlot, ScopedRecordTarget};
+pub use scoped_query::{
+  ScopedQueryFilter, ScopedQueryFilterDetail, ScopedQueryScalar, ScopedQueryTransform, ScopedRecordQueryParameters,
+  ScopedRecordQueryResult,
+};
+pub use script_context::{ScriptContextFlagGroup, ScriptContextSlotFlags};
+pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
+pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
+pub use tagged_parameter::{TaggedParameterKind, TaggedParameterRecord};
+pub use task_requests::{
+  IkPointAtParameters, ItemInteractionStartParameters, MeleeTaskParameters, SpecialAbilityParameters,
+  SpecialAbilitySlot, TransportEntryParameters,
+};
 pub use tasks::{
   Boxed, HeldTask, PLAIN_TASK, TaskHost, TaskType, TasksAlreadySet, adopt, set_tasks, type_index, type_of,
 };

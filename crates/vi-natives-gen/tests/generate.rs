@@ -75,7 +75,7 @@ fn an_async_command_takes_a_token_of_the_wrappers_own_type() {
 
   let layouts = layouts();
   assert_eq!(
-    kind::param(&layouts, &taken("cancellationToken: managedCancellationToken")),
+    kind::param(&layouts, &taken("cancellationToken: managedCancellationToken"), &[]),
     Ok(Param::Plain(Plain::CancellationToken))
   );
   // A token is taken, and never returned.
@@ -299,7 +299,7 @@ fn inputs_that_are_not_shaped_as_expected_are_refused() {
 #[test]
 fn a_type_is_passed_as_the_table_and_its_name_say() {
   let layouts = layouts();
-  let param = |text: &str| kind::param(&layouts, &taken(text));
+  let param = |text: &str| kind::param(&layouts, &taken(text), &[]);
   let opaque = |name, cells| Plain::Opaque { name, cells };
 
   assert_eq!(

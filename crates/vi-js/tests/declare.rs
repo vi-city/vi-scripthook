@@ -46,6 +46,38 @@ fn values_are_declared_as_a_script_passes_and_gets_them() {
 #[test]
 fn what_a_command_writes_through_references_is_declared_as_an_array() {
   assert_eq!(
+    declared("COPY_VM_STRING_TO_BUFFER"),
+    "copyVmStringToBuffer(text: string, byteLength: number): Uint8Array"
+  );
+  assert_eq!(
+    declared("STAT_ID_GET_VALUE_BYTES"),
+    "statIdGetValueBytes(statId: StatId | null, byteLength: number): [boolean, Uint8Array]"
+  );
+  assert_eq!(
+    declared("COPY_SHARED_STATE_24_BYTES"),
+    "copySharedState24Bytes(): [boolean, SharedState24]"
+  );
+  assert_eq!(
+    declared("TRY_GET_GAME_CONFIG_16_BYTE_VALUE"),
+    "tryGetGameConfig16ByteValue(configKey: number | bigint, fieldKey: number | bigint): [boolean, Guid128 | null]"
+  );
+  assert_eq!(
+    declared("TRY_GET_KEYED_RECORD_DATA_34"),
+    "tryGetKeyedRecordData34(entryKey: number | bigint): [boolean, KeyedRecordData]"
+  );
+  assert_eq!(
+    declared("EVENTS_UI_PEEK_MESSAGE"),
+    "eventsUiPeekMessage(queueHash: number | bigint): [boolean, UiQueueMessage]"
+  );
+  assert_eq!(
+    declared("TRY_GET_PED_ITEM_INTERACTION_TASK_STATE_DATA"),
+    "tryGetPedItemInteractionTaskStateData(ped: Ped | null): [boolean, InteractionTargetState]"
+  );
+  assert_eq!(
+    declared("TRY_GET_PLAYER_COMPONENT_STATE_DATA"),
+    "tryGetPlayerComponentStateData(player: number): [boolean, InteractionTargetState]"
+  );
+  assert_eq!(
     declared("TRY_GET_PED_INTERACTION_TASK_C9843C43"),
     "tryGetPedInteractionTaskC9843c43(ped: Ped | null): [boolean, PedInteractionTask]"
   );
@@ -99,8 +131,181 @@ fn what_may_be_zero_takes_null_and_may_be_left_out_at_the_end() {
 }
 
 #[test]
+fn native_input_records_have_typed_parameters() {
+  assert_eq!(
+    declared("TRY_SET_SPATIAL_CONTEXT_POSITION_PAIR"),
+    "trySetSpatialContextPositionPair(positions?: SpatialContextPositions | null): boolean"
+  );
+  assert_eq!(
+    declared("TRY_RESOLVE_ENTITY_FROM_RECORD_KEY"),
+    "tryResolveEntityFromRecordKey(recordGuid?: Guid128 | null): [boolean, Entity | null]"
+  );
+  assert_eq!(
+    declared("GET_OBJECT_REFERENCE_LINKED_DWORD_8"),
+    "getObjectReferenceLinkedDword8(objectReference?: GameObject | null): number"
+  );
+  assert_eq!(
+    declared("APPLY_STAT_VALUE_WITH_KEY_TRIPLE"),
+    "applyStatValueWithKeyTriple(statId: StatId | null, value: number): void"
+  );
+  assert_eq!(
+    declared("TRY_GET_SPATIAL_MATCH_POSE"),
+    "tryGetSpatialMatchPose(position: Vector3, headingRadians: number): [boolean, Vector3, number]"
+  );
+}
+
+#[test]
+fn native_dword_records_are_required_tuples() {
+  let command = native("SUBMIT_PACKED_FOUR_ENTRY_REQUEST");
+  assert_eq!(
+    declare::signature(command).as_deref(),
+    Some("(requestData: PackedFourEntryRequestData): void")
+  );
+  assert!(
+    declare::types([command]).contains(
+      "type PackedFourEntryRequestData = readonly [dword0: number, dword4: number, dword8: number, dword12: number, dword16: number, dword20: number];"
+    )
+  );
+}
+
+#[test]
+fn camera_event_records_keep_fields_and_alignment_types_in_declarations() {
+  assert_eq!(
+    declared("SET_TIMED_OR_IMMEDIATE_CAMERA_STATE_RECORD"),
+    "setTimedOrImmediateCameraStateRecord(state: CameraStateRecord, durationMilliseconds: number): void"
+  );
+  assert_eq!(
+    declared("START_SKY_CAMERA_CHARACTER_SWITCH"),
+    "startSkyCameraCharacterSwitch(parameters: SkyCameraSwitchParameters): void"
+  );
+  let event = native("SUBMIT_EVENT_START_EVENT");
+  assert_eq!(
+    declare::signature(event).as_deref(),
+    Some("(eventData: EventStartData): void")
+  );
+  let types = declare::types([event]);
+  assert!(types.contains("contentId: Guid128 | null;"));
+  assert!(types.contains("type Guid128 = string"));
+}
+
+#[test]
+fn native_embedded_records_are_declared() {
+  assert_eq!(
+    declared("SET_INTERACTION_ACTION_SETTINGS_AND_TEXT"),
+    "setInteractionActionSettingsAndText(actionId: InteractionActionId, settings: InteractionActionSettings): void"
+  );
+  assert_eq!(
+    declared("SUBMIT_VEHICLE_MANAGEMENT_EVENT"),
+    "submitVehicleManagementEvent(eventData: VehicleManagementEventData): void"
+  );
+  let ui_event = native("SUBMIT_UI_STATE_EVENT");
+  assert_eq!(
+    declare::signature(ui_event).as_deref(),
+    Some("(eventData: UiStateEventData): void")
+  );
+  let types = declare::types([ui_event]);
+  assert!(types.contains("objectNames: readonly number[]; objectTextNames: readonly number[];"));
+  assert!(types.contains("navigationId: bigint | number;"));
+}
+
+#[test]
+fn native_descriptors_are_declared_with_their_dependent_types() {
+  let linked = native("APPLY_LINKED_ENTRIES_FOR_DESCRIPTOR");
+  let queued = native("TRY_QUEUE_DESCRIPTOR_REQUEST");
+  let slot = native("SET_TASK_SLOT_TARGET_FROM_DESCRIPTOR");
+  assert_eq!(
+    declare::signature(linked).as_deref(),
+    Some("(descriptor: LinkedEntriesDescriptor): void")
+  );
+  assert_eq!(
+    declare::signature(queued).as_deref(),
+    Some("(request: DescriptorQueueRequest): boolean")
+  );
+  assert_eq!(
+    declare::signature(slot).as_deref(),
+    Some("(taskSlot: number, target: TaskSlotTarget): void")
+  );
+  let types = declare::types([linked, queued, slot]);
+  for ty in ["Guid128", "VolumeId", "Entity", "TaskSlotTarget"] {
+    assert!(types.contains(&format!("type {ty} = ")));
+  }
+  assert!(types.contains("{ mode: 1; entity: Entity } | { mode: 2 | 3; position: Vector3 }"));
+}
+
+#[test]
+fn spatial_requests_declare_their_records_and_nested_keys() {
+  let native = native("REQUEST_VOLUME_LOCK");
+  assert_eq!(
+    declare::signature(native).as_deref(),
+    Some("(parameters: VolumeLockRequest): VolumeLockRequestId")
+  );
+  let types = declare::types([native]);
+  assert!(types.contains("groupKeys: readonly number[]; overrideKeys: readonly number[];"));
+  assert!(types.contains("type VolumeLockRequest = { collection: SpatialCollectionRequest;"));
+  assert!(types.contains("type Entity = "));
+  assert_eq!(
+    declared("SUBMIT_ENTITY_OR_POSITION_SPATIAL_REQUEST"),
+    "submitEntityOrPositionSpatialRequest(request: EntityOrPositionSpatialRequest): number"
+  );
+}
+
+#[test]
+fn shape_test_declares_an_entity_list_and_a_pollable_id() {
+  let native = native("START_SHAPE_TEST_BOX_WITH_IGNORED_ENTITIES");
+  assert_eq!(
+    declare::signature(native).as_deref(),
+    Some(
+      "(position: Vector3, dimensions: Vector3, rotation: Vector3, ignoredEntities: readonly Entity[], rotationOrder: number, traceFlags: number, options: number): ShapeTestId"
+    )
+  );
+  let types = declare::types([native]);
+  assert!(types.contains("type Entity = "));
+  assert!(types.contains("type ShapeTestId = "));
+}
+
+#[test]
+fn task_requests_declare_actor_target_and_ik_position() {
+  let melee = native("TASK_MELEE");
+  let ik = native("INVERSE_KINEMATICS_POINT_AT");
+  assert_eq!(
+    declare::signature(melee).as_deref(),
+    Some("(parameters: MeleeTaskParameters): boolean")
+  );
+  assert_eq!(
+    declare::signature(ik).as_deref(),
+    Some("(ped: Ped | null, parameters: IkPointAtParameters): void")
+  );
+  let types = declare::types([melee, ik]);
+  assert!(types.contains("actor: Ped; target: Entity | null;"));
+  assert!(types.contains("targetPosition: Vector3; target: Entity | null;"));
+  assert!(types.contains("type Ped = Entity"));
+}
+
+#[test]
+fn keyed_interaction_records_have_required_input_and_typed_writeback() {
+  assert_eq!(
+    declared("TRY_TRACK_KEYED_LOOKUP_RECORD"),
+    "tryTrackKeyedLookupRecord(lookupRecord: TrackedLookupRecord, selector: number | bigint): boolean"
+  );
+  assert_eq!(
+    declared("CAN_START_ITEM_INTERACTION"),
+    "canStartItemInteraction(ped: Ped | null, interactionParameters: ItemInteractionStartParameters): [boolean, ItemInteractionStartParameters]"
+  );
+}
+
+#[test]
+fn world_sample_is_a_typed_output() {
+  let native = native("FIND_RANDOM_WORLD_SAMPLE_AT_COORD");
+  assert_eq!(
+    declare::signature(native).as_deref(),
+    Some("(position: Vector3): [boolean, WorldSample]")
+  );
+  assert!(declare::types([native]).contains("type WorldSample = { position: Vector3; angleDegrees: number };"));
+}
+
+#[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
-  assert_eq!(declare::signature(native("COPY_VM_STRING_TO_BUFFER")), None);
+  assert_eq!(declare::signature(native("APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS")), None);
   assert_eq!(
     declared("TEXT_LABEL_TO_STRING"),
     "textLabelToString(label: null, reserved: bigint | number): bigint"
@@ -122,6 +327,8 @@ fn the_types_are_those_the_signatures_name() {
   assert!(all.contains("type KeyedRecordState = { first: number; second: number; flags: number };\n"));
   assert!(all.contains("type ScopedPlacement = { position: Vector3; heading: number };\n"));
   assert!(all.contains("type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };\n"));
+  assert!(all.contains("type KeyedRecordData = { key: number; position: Vector3; typeHash: number };\n"));
+  assert!(all.contains("type UiQueueMessage = { eventHash: number; detail: number };\n"));
   let interaction = declare::types([native("TRY_GET_PED_INTERACTION_TASK_C9843C43")]);
   assert!(
     interaction
@@ -129,6 +336,11 @@ fn the_types_are_those_the_signatures_name() {
   );
   assert!(interaction.contains("type Entity = "));
   assert!(interaction.contains("type Guid128 = "));
+  let target = declare::types([native("TRY_GET_PLAYER_COMPONENT_STATE_DATA")]);
+  assert!(target.contains(
+    "type InteractionTargetState = { entity: Entity | null; relativePosition: Vector3; position: Vector3 };\n"
+  ));
+  assert!(target.contains("type Entity = "));
   assert!(
     all.contains("/** `blip`: 16 hex digits, as a command gave it. */\ntype Blip = string & GameType<\"blip\">;\n")
   );
