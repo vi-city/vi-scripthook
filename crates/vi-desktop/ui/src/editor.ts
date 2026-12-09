@@ -1,7 +1,11 @@
 import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/editor/editor.worker.js?worker";
 import TsWorker from "monaco-editor/language/typescript/ts.worker.js?worker";
+import { conf as cssConf, language as cssGrammar } from "monaco-editor/languages/definitions/css/css.js";
+import { conf as htmlConf, language as htmlGrammar } from "monaco-editor/languages/definitions/html/html.js";
 import { language as javascriptGrammar } from "monaco-editor/languages/definitions/javascript/javascript.js";
+
+import { languageOf } from "./kinds";
 
 // A snippet is the body of an async function (`crates/vi-js/src/eval.rs`), which TypeScript's checker does not know:
 // a `return` or an `await` at the top is no mistake here. Nor is one name declared in two open snippets, which the
@@ -44,6 +48,8 @@ export interface Editor {
   setScriptPlaces(places: string[]): void;
   /** The selection and the line it starts on, or the whole text from line one. */
   code(): { source: string; firstLine: number } | null;
+  /** What is selected, when it is part of one line: what a search is likely to be for. */
+  selected(): string | null;
   markError(line: number | null): void;
   /** Puts the cursor at `at` in the file shown, or selects it, and scrolls to it. */
   reveal(at: monaco.IRange | monaco.IPosition | undefined): void;
@@ -72,7 +78,24 @@ const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\n]*)$/;
  */
 export async function editorReady(): Promise<void> {
   await Promise.all([document.fonts.load(`${FONT_SIZE}px ${FONT}`), document.fonts.load(`italic ${FONT_SIZE}px ${FONT}`)]);
+  readDocuments();
   await colourCalls();
+}
+
+/**
+ * RML and RCSS are RmlUi's HTML and CSS, so they are read with Monaco's grammars for those, under names of their
+ * own: Monaco's checkers of HTML and CSS know the web's elements and properties, not RmlUi's, and are left out.
+ */
+function readDocuments(): void {
+  const documents = [
+    ["rml", htmlConf, htmlGrammar],
+    ["rcss", cssConf, cssGrammar],
+  ] as const;
+  for (const [id, conf, grammar] of documents) {
+    monaco.languages.register({ id });
+    monaco.languages.setLanguageConfiguration(id, conf);
+    monaco.languages.setMonarchTokensProvider(id, grammar);
+  }
 }
 
 /**
@@ -150,6 +173,9 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
       { token: "identifier", foreground: "e4e6eb" },
       { token: "type.identifier", foreground: "6cb6f5" },
       { token: "function", foreground: "6cb6f5" },
+      { token: "tag", foreground: "6cb6f5" },
+      { token: "attribute.name", foreground: "b692f6" },
+      { token: "attribute.value", foreground: "9ad48b" },
     ],
     colors: {
       "editor.background": "#0f1114",
@@ -251,7 +277,7 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
   // A file's place in its folders is kept in its address, for the checker to find what it imports.
   const uri = (name: string) => monaco.Uri.parse(`file:///${name.split("/").map(encodeURIComponent).join("/")}`);
   const open = (name: string, text: string) => {
-    const model = monaco.editor.createModel(text, "javascript", uri(name));
+    const model = monaco.editor.createModel(text, languageOf(name), uri(name));
     model.onDidChangeContent(() => {
       errorMark.clear();
       const current = [...models].find(([, candidate]) => candidate === model);
@@ -319,7 +345,10 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
     },
     knows: (name) => models.has(name),
     know(name, text) {
-      if (!models.has(name)) void give(open(name, text)).then(recheck);
+      if (models.has(name)) return;
+      const model = open(name, text);
+      // The checker reads scripts alone.
+      if (model.getLanguageId() === "javascript") void give(model).then(recheck);
     },
     keepOnly(names) {
       for (const name of [...models.keys()]) if (!names.has(name) && name !== shown) this.close(name);
@@ -360,6 +389,12 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
         return { source: model.getValueInRange(selection), firstLine: selection.startLineNumber };
       }
       return { source: model.getValue(), firstLine: 1 };
+    },
+    selected() {
+      const selection = editor.getSelection();
+      const model = editor.getModel();
+      if (!model || !selection || selection.isEmpty() || selection.startLineNumber !== selection.endLineNumber) return null;
+      return model.getValueInRange(selection);
     },
     markError(line) {
       const model = editor.getModel();

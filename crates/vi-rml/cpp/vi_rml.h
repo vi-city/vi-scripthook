@@ -75,8 +75,14 @@ int32_t vi_rml_create(const ViRmlOptions* options, ViRml** out, int32_t* hresult
 void vi_rml_destroy(ViRml* ui);
 int32_t vi_rml_resize(ViRml* ui, int32_t width, int32_t height, int32_t* hresult);
 
-// A font file (.ttf, .otf). A fallback font is asked for the characters the font of an element lacks.
+// A font file (.ttf, .otf). A fallback font is asked for the characters the font of an element lacks. The file is
+// the caller's own choice: `vi_rml_confine` does not hold it back.
 int32_t vi_rml_load_font(ViRml* ui, const char* path, size_t path_length, int32_t fallback);
+
+// From now on a document, and whatever it names (style sheets, images, templates), is read only from under these
+// folders: `roots` are their paths, a line each. None at all lets no file be read. Before the first call any
+// file is read.
+int32_t vi_rml_confine(ViRml* ui, const char* roots, size_t roots_length);
 
 // A loaded document is shown at once. Its number is never zero and never given again.
 int32_t vi_rml_load_document(ViRml* ui, const char* path, size_t path_length, uint32_t* document);

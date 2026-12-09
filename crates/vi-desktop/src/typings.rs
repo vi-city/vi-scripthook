@@ -120,9 +120,11 @@ declare const mouse: {
  */
 declare const ui: {
   /**
-   * Loads the document of an `.rml` file and shows it. A script that is a folder names a file of its folder
-   * (`menu.rml`); any script may give a full path. Text is in the font family `Segoe UI`, or in one `loadFont`
-   * brought.
+   * Loads the document of an `.rml` file and shows it. The file is named by a path from the script's own folder
+   * (`menu.rml`, `pages/map.rml`), and by a snippet from the snippets folder. Nothing outside that folder is
+   * read: a full path, or one that leads out of it, throws, and a document reads the style sheets and images it
+   * names only under the folders of the scripts. A script that is one file has no files. Text is in the font
+   * family `Segoe UI`, or in one `loadFont` brought.
    */
   load(file: string): number;
   /**

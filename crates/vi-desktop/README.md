@@ -52,6 +52,19 @@ the Resources tab (`?resources=racing` with that script picked).
   again`). The `+` of `snippets` and `scripts` makes a file or folder at the top. A file is saved as it is typed.
   The editor knows every script's files, so what one imports from another (`./track/layout.js`, `script:racing`)
   is completed and checked.
+
+  The tree shows every file, not the `.js` ones alone: a script's documents (`.rml`), style sheets (`.rcss`),
+  fonts and whatever else it is made of, each with an icon of its kind; names a dot begins are left out. A new
+  file's name gets `.js` only when it is given no ending. A text file opens in the editor, RML and RCSS read as
+  the HTML and CSS they are, with none of the checking a script has. A file that is not text (a font, a picture,
+  or text past two megabytes) opens as a card with its kind, its size and a button that shows it in its folder.
+  With a file of a script in front, of any kind, Run is `Reload` of that script; a file that is neither a
+  script's nor a snippet has nothing to run.
+- **Search** (Ctrl+Shift+F) looks for a text in the text files of the snippets and of every folder of scripts, over
+  the window: in any case unless `Aa` (Alt+C) is on, inside words unless `ab` (Alt+W) is, and as a regular
+  expression with `.*` (Alt+R). What is selected in the editor is what it starts with. The matches show file by
+  file, each with its line; the arrows move among them and Enter opens the file with the match selected. The first
+  500 are told. What is being typed is saved first, as the files are read from the disk.
 - **Turning a script off** unloads it at once, if the game runs, and keeps it out of every start and reload until
   it is turned on, which loads it. The list is the file `.turned-off` of the scripts folder, which the scripthook
   reads too (`crates/vi-js/README.md`).

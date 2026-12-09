@@ -11,7 +11,8 @@ use crate::{
   game::{Game, GameState, Lasting, Log, Run},
   places::Places,
   resources::{History, Monitor},
-  snippets::{SnippetError, Snippets},
+  search::{Finder, Match, NotAPattern, Query},
+  snippets::{Content, SnippetError, Snippets},
 };
 
 pub struct Desk {
@@ -19,6 +20,25 @@ pub struct Desk {
   settings_file: PathBuf,
   places: Mutex<Places>,
   costs: Mutex<History>,
+}
+
+/// A search tells this many matches, and says when there were more.
+const MOST_FOUND: usize = 500;
+
+/// What a search found, file by file.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Found {
+  pub files: Vec<FoundIn>,
+  /// Whether there are more matches than are told here.
+  pub more: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FoundIn {
+  pub place: Place,
+  /// The file, by its path in the place with `/`.
+  pub name: String,
+  pub matches: Vec<Match>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -51,6 +71,7 @@ pub enum DeskError {
   NoFolder(Place),
   Snippet(SnippetError),
   Link(LinkError),
+  Pattern(NotAPattern),
 }
 
 impl fmt::Display for DeskError {
@@ -64,6 +85,7 @@ impl fmt::Display for DeskError {
         f.write_str("the scripthook no longer takes scripts from this folder: its settings have changed")
       }
       DeskError::Snippet(error) => error.fmt(f),
+      DeskError::Pattern(error) => error.fmt(f),
       DeskError::Link(error) => error.fmt(f),
     }
   }
@@ -223,6 +245,46 @@ impl Desk {
 
   pub fn read(&self, place: Place, name: &str) -> Result<String, DeskError> {
     Ok(self.files(place)?.read(name)?)
+  }
+
+  /// Every match of `query` in the text files of every place, in the places' order: the first `MOST_FOUND` of them.
+  pub fn search(&self, query: &Query) -> Result<Found, DeskError> {
+    let mut found = Found::default();
+    let Some(finder) = Finder::new(query).map_err(DeskError::Pattern)? else {
+      return Ok(found);
+    };
+    let mut left = MOST_FOUND;
+    for (place, dir) in self.dirs() {
+      let files = Snippets::new(dir);
+      for name in files.list()? {
+        // A file that is not text, or gone since it was listed, has nothing to find.
+        let Ok(Content::Text(text)) = files.content(&name) else {
+          continue;
+        };
+        // One more than may be told, to know whether there are more.
+        let mut matches = finder.matches(&text, left + 1);
+        found.more = matches.len() > left;
+        matches.truncate(left);
+        left -= matches.len();
+        if !matches.is_empty() {
+          found.files.push(FoundIn { place, name, matches });
+        }
+        if found.more {
+          return Ok(found);
+        }
+      }
+    }
+    Ok(found)
+  }
+
+  /// What the file holds: its text, or how large it is when it is none the editor shows.
+  pub fn content(&self, place: Place, name: &str) -> Result<Content, DeskError> {
+    Ok(self.files(place)?.content(name)?)
+  }
+
+  /// Where the file is on the disk, for Windows to show it in its folder.
+  pub fn place_of(&self, place: Place, name: &str) -> Result<PathBuf, DeskError> {
+    Ok(self.files(place)?.place_of(name)?)
   }
 
   pub fn write(&self, place: Place, name: &str, text: &str) -> Result<(), DeskError> {

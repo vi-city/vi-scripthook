@@ -1,6 +1,9 @@
 //! Documents drawn into memory by the processor, so the pixels are the same on every machine.
 
-use std::path::PathBuf;
+use std::{
+  fs,
+  path::{Path, PathBuf},
+};
 
 use parking_lot::{Mutex, MutexGuard};
 use vi_rml::{Device, Error, Size, Ui};
@@ -145,6 +148,73 @@ fn what_cannot_be_done_is_an_error_that_says_which() {
 
   drop(ui);
   Ui::in_memory(SIZE, Device::Software).expect("a Ui again, once the first is gone");
+}
+
+/// A folder with a document that names two style sheets: its own, which colours `#mine` red, and one of the
+/// folder `beside` it, which colours `#theirs` blue.
+fn folders(test: &str) -> (PathBuf, PathBuf) {
+  let top = Path::new(env!("CARGO_TARGET_TMPDIR")).join("confined").join(test);
+  let (own, beside) = (top.join("own"), top.join("beside"));
+  for folder in [&own, &beside] {
+    fs::create_dir_all(folder).expect("a folder for the test");
+  }
+  let rules = |id: &str, left: u32, colour: &str| {
+    format!(
+      "#{id} {{ position: absolute; left: {left}px; top: 10px; width: 50px; height: 50px; background: {colour}; }}"
+    )
+  };
+  let page = "body { display: block; width: 100%; height: 100%; } div { display: block; }";
+  fs::write(own.join("own.rcss"), format!("{page} {}", rules("mine", 20, "#ff0000"))).expect("a style sheet");
+  fs::write(beside.join("theirs.rcss"), rules("theirs", 120, "#0000ff")).expect("a style sheet");
+  let rml = r#"<rml><head><link type="text/rcss" href="own.rcss"/><link type="text/rcss" href="../beside/theirs.rcss"/>
+               </head><body><div id="mine"/><div id="theirs"/></body></rml>"#;
+  fs::write(own.join("menu.rml"), rml).expect("the document");
+  fs::write(
+    beside.join("menu.rml"),
+    rml.replace("../beside/theirs.rcss", "theirs.rcss"),
+  )
+  .expect("a document");
+  (own, beside)
+}
+
+#[test]
+fn a_confined_ui_reads_what_a_document_names_only_under_its_folders() {
+  let _alone = alone();
+  let (own, beside) = folders("confined");
+  let mut ui = ui();
+  ui.confine(std::slice::from_ref(&own)).expect("the folder");
+  ui.load_document(&own.join("menu.rml"))
+    .expect("a document of the folder");
+  let pixels = drawn(&mut ui);
+  assert_eq!(pixel(&pixels, 45, 35), [255, 0, 0, 255], "its own style sheet is read");
+  assert_eq!(
+    pixel(&pixels, 145, 35),
+    [0, 0, 0, 0],
+    "the one beside its folder is not"
+  );
+
+  let outside = ui.load_document(&beside.join("menu.rml"));
+  assert!(matches!(outside, Err(Error::Refused { .. })), "{outside:?}");
+  ui.confine(&[]).expect("no folder at all");
+  let none = ui.load_document(&own.join("menu.rml"));
+  assert!(matches!(none, Err(Error::Refused { .. })), "{none:?}");
+  ui.load_font(&system_font(), true)
+    .expect("a font is the program's own choice, whatever the folders");
+}
+
+#[test]
+fn a_ui_that_is_not_confined_reads_what_a_document_names_anywhere() {
+  let _alone = alone();
+  let (own, _) = folders("free");
+  let mut ui = ui();
+  ui.load_document(&own.join("menu.rml")).expect("the document");
+  let pixels = drawn(&mut ui);
+  assert_eq!(pixel(&pixels, 45, 35), [255, 0, 0, 255]);
+  assert_eq!(
+    pixel(&pixels, 145, 35),
+    [0, 0, 255, 255],
+    "the style sheet beside its folder is read too"
+  );
 }
 
 #[test]

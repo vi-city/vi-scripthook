@@ -47,6 +47,8 @@ cc = { version = "1", features = ["parallel"] }
 minhook = "0.9"
 # The pictures an example of `vi-rml` writes.
 png = "0.18"
+# Regular expressions, for the desktop app's search of the files.
+regex = "1.13"
 # Telling `vi-desktop` when its folders change on disk, a burst of changes gathered into one.
 notify-debouncer-full = "0.6"
 parking_lot = "0.12"

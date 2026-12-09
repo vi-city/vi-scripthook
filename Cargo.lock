@@ -4118,6 +4118,7 @@ version = "0.1.0"
 dependencies = [
  "notify-debouncer-full",
  "parking_lot",
+ "regex",
  "serde",
  "serde_json",
  "tauri",

@@ -23,9 +23,11 @@ import { createConsole } from "./output";
 import { ask } from "./dialog";
 import { createDisk } from "./disk";
 import { createFollow } from "./follow";
+import { glyphOf, isCode, labelOf, sized } from "./kinds";
 import { type Folders, isScripts, leftOut, scriptsOf, titleOf } from "./places";
 import { type Moved, followImports, relative } from "./imports";
 import { resizable } from "./resize";
+import { createSearch } from "./search";
 import { type FileRef, createSidebar } from "./sidebar";
 import { createGameActions } from "./titlebar";
 
@@ -87,6 +89,7 @@ async function start(): Promise<void> {
   const actions = must<HTMLElement>("#actions");
   const noticeBar = must<HTMLElement>("#notice");
   const editorEmpty = must<HTMLElement>("#editor-empty");
+  const fileOther = must<HTMLElement>("#file-other");
   const monitorHost = must<HTMLElement>("#monitor");
   const statusBar = must<HTMLElement>("#status-bar");
   const titleBar = must<HTMLElement>("#title-bar");
@@ -110,6 +113,10 @@ async function start(): Promise<void> {
   let toldFolders = "";
   const scriptPlaces = () => places.filter((info) => isScripts(info.place));
   let open: FileRef[] = [];
+  /** The open files that are not text, by their keys: how many bytes each is. The editor holds nothing of them. */
+  const others = new Map<string, number>();
+  /** What the editor is to show for a file in front: its key, or nothing for one that is not text. */
+  const inEditor = (file: FileRef | null) => (file !== null && !others.has(key(file)) ? key(file) : null);
   let active: FileRef | null = null;
   let position: Position = { line: 1, column: 1 };
   let running = false;
@@ -216,7 +223,8 @@ async function start(): Promise<void> {
     await app.rename(file.place, file.name, to);
     const went: Moved = (name) => (name === file.name ? to : null);
     moved(file.place, went);
-    const scripts = !file.name.includes("/") && !to.includes("/") ? [file.name, to].map(scriptName) : null;
+    const atTop = !file.name.includes("/") && !to.includes("/");
+    const scripts = atTop && isCode(file.name) && isCode(to) ? [file.name, to].map(scriptName) : null;
     await afterMoving(file.place, before, went, scripts);
   }
 
@@ -254,6 +262,24 @@ async function start(): Promise<void> {
     await app.deleteFolder(place, folder);
     await loadFolders();
   }
+
+  const search = createSearch(must<HTMLElement>("#search"), {
+    // What is still being typed is searched too: the files are read from the disk.
+    search: (query) => saveAll().then(() => app.search(query)),
+    open: (file, at) => {
+      const range = {
+        startLineNumber: at.line,
+        startColumn: at.column,
+        endLineNumber: at.line,
+        endColumn: at.column + at.length,
+      };
+      void openFile(file).then(() => editor.reveal(range));
+    },
+    placed: (place) => {
+      const info = places.find((candidate) => candidate.place === place);
+      return info ? titleOf(info) : place;
+    },
+  });
 
   const monitor = createMonitor(monitorHost, {
     select: (name) => {
@@ -316,7 +342,7 @@ async function start(): Promise<void> {
     if (ofScripts && name.includes("/")) {
       const from = name.split("/").slice(0, -1);
       for (const file of folders[place]?.names ?? []) {
-        if (file === name || !file.startsWith(`${from[0]}/`)) continue;
+        if (file === name || !isCode(file) || !file.startsWith(`${from[0]}/`)) continue;
         files.push(relative(from, file.split("/")));
       }
     }
@@ -333,6 +359,11 @@ async function start(): Promise<void> {
       const renamed: FileRef = { place, name: to };
       editor.rename(key(file), key(renamed));
       disk.rename(key(file), key(renamed));
+      const bytes = others.get(key(file));
+      if (bytes !== undefined) {
+        others.delete(key(file));
+        others.set(key(renamed), bytes);
+      }
       if (same(active, file)) active = renamed;
       return renamed;
     });
@@ -355,6 +386,8 @@ async function start(): Promise<void> {
     const updated: string[] = [];
     const follow = async (inPlace: Place, names: Iterable<string>, moves: Moved) => {
       for (const was of names) {
+        // Only a script's own code imports.
+        if (!isCode(was)) continue;
         const now = moves(was) ?? was;
         const text = await app.read(inPlace, now).catch(() => null);
         if (text === null) continue;
@@ -434,7 +467,7 @@ async function start(): Promise<void> {
   /** Every script's files, given to the checker, so that what one imports from another is checked and completed. */
   async function knowScripts(): Promise<void> {
     const files = scriptPlaces().flatMap(({ place }) =>
-      (folders[place]?.names ?? []).map((name): FileRef => ({ place, name })),
+      (folders[place]?.names ?? []).filter(isCode).map((name): FileRef => ({ place, name })),
     );
     editor.keepOnly(new Set([...files.map(key), ...open.map(key)]));
     for (const file of files) {
@@ -447,12 +480,17 @@ async function start(): Promise<void> {
   async function openFile(file: FileRef): Promise<void> {
     follow.kept(file);
     if (!open.some((candidate) => same(candidate, file))) {
-      const text = await app.read(file.place, file.name).catch(failed(`${file.name} could not be opened`));
-      if (text === undefined) return;
+      const content = await app.content(file.place, file.name).catch(failed(`${file.name} could not be opened`));
+      if (content === undefined) return;
       open.push(file);
-      disk.seen(key(file), text);
-      editor.show(key(file), text);
-    } else editor.show(key(file));
+      if ("text" in content) {
+        disk.seen(key(file), content.text);
+        editor.show(key(file), content.text);
+      } else {
+        others.set(key(file), content.bytes);
+        editor.show(null);
+      }
+    } else editor.show(inEditor(file));
     active = file;
     monitorFront = false;
     render();
@@ -529,13 +567,14 @@ async function start(): Promise<void> {
     open.splice(at, 1);
     const text = editor.text(key(file));
     editor.close(key(file));
+    others.delete(key(file));
     // A script's file is still there for the others to import: the checker keeps it, as it was in the tab.
-    const stays = isScripts(file.place) && (folders[file.place]?.names.includes(file.name) ?? false);
+    const stays = isScripts(file.place) && isCode(file.name) && (folders[file.place]?.names.includes(file.name) ?? false);
     if (stays && text !== null) editor.know(key(file), text);
     disk.forget(key(file));
     if (same(active, file)) {
       active = open[Math.min(at, open.length - 1)] ?? null;
-      editor.show(active && key(active));
+      editor.show(inEditor(active));
     }
     render();
   }
@@ -544,14 +583,21 @@ async function start(): Promise<void> {
 
   /** Ctrl+Enter and the button beside the tabs: a snippet is run, a script is loaded by a reload. */
   /** The script the file open belongs to: its folder at the top of the scripts, or the file itself there. */
-  const scriptOfActive = () => (active && isScripts(active.place) ? (active.name.split("/")[0] ?? null) : null);
+  function scriptOfActive(): string | null {
+    if (active === null || !isScripts(active.place)) return null;
+    // A file at the top that is no code is no script, and belongs to none: a read-me beside the scripts.
+    return active.name.includes("/") || isCode(active.name) ? (active.name.split("/")[0] ?? null) : null;
+  }
+  /** Whether the file open is code run on request: a snippet. */
+  const snippetIsActive = () => active !== null && active.place === "snippets" && isCode(active.name);
 
   /** Ctrl+Enter and the button beside the tabs: a snippet is run, a script is loaded again, it alone. */
   async function primaryAction(): Promise<void> {
     if (monitorFront) return;
     const script = scriptOfActive();
-    if (script === null) await run();
-    else if (!reloading) await reloadOne(script).catch(failed(`${script} was not reloaded`));
+    if (script !== null) {
+      if (!reloading) await reloadOne(script).catch(failed(`${script} was not reloaded`));
+    } else if (snippetIsActive()) await run();
   }
 
   /** Saves what is typed, and loads the script `script` again from its files; the others go on. */
@@ -636,7 +682,7 @@ async function start(): Promise<void> {
   }
 
   async function install(replace: boolean): Promise<void> {
-    if (active?.place !== "snippets") return;
+    if (active === null || !snippetIsActive()) return;
     const name = active.name;
     await saveNow(active);
     const installed = await disk
@@ -759,7 +805,7 @@ async function start(): Promise<void> {
             title: `${info?.dir ?? placed}\\${file.name.replace(/\//g, "\\")}`,
             onclick: () => void openFile(file),
           },
-          icon("file"),
+          icon(glyphOf(file.name)),
           h("span", { class: "name" }, fileName(file)),
           apart !== null && h("span", { class: "where" }, apart),
           disk.stateOf(key(file)) === "changed" && h("span", { class: "disk-changed", title: "Changed on disk" }),
@@ -801,6 +847,8 @@ async function start(): Promise<void> {
     const turnedOff = script !== null && (folders.scripts?.off.includes(script) ?? false);
     // A script the game does not take from its folder, or takes from an earlier one, is not loaded from here.
     const out = script !== null && active !== null ? leftOut(places, folders, active.place, script) : null;
+    // A file that is neither a script's nor a snippet has nothing to run or load: a read-me, a snippet's document.
+    const idle = !forScript && !snippetIsActive();
     const installButton = h(
       "button",
       {
@@ -824,7 +872,7 @@ async function start(): Promise<void> {
               : forScript
                 ? `Save, and load ${script} again; the other scripts go on`
                 : "Run in the game",
-        disabled: !present || nothing || running || reloading || turnedOff || out !== null,
+        disabled: !present || nothing || idle || running || reloading || turnedOff || out !== null,
         onclick: () => void primaryAction(),
       },
       icon(forScript ? "reload" : "play", 13),
@@ -846,9 +894,27 @@ async function start(): Promise<void> {
         icon("stopped", 13),
         left > 1 ? `Stop ${left} runs` : "Stop",
       );
-    fill(actions, stopButton, !forScript && !nothing && installButton, primary);
+    fill(actions, stopButton, snippetIsActive() && installButton, primary);
     editorEmpty.hidden = !nothing || monitorFront;
+    renderOther();
     if (nothing && !editorEmpty.firstChild) fill(editorEmpty, startScreen());
+  }
+
+  /** In place of the editor, for a file in front that is not text: what it is, and a way to it on the disk. */
+  function renderOther(): void {
+    const file = monitorFront ? null : active;
+    const bytes = file === null ? undefined : others.get(key(file));
+    fileOther.hidden = bytes === undefined;
+    if (file === null || bytes === undefined) return;
+    const reveal = () => void app.reveal(file.place, file.name).catch(failed(`${file.name} could not be shown`));
+    fill(
+      fileOther,
+      icon(glyphOf(file.name), 28),
+      h("div", { class: "title" }, fileName(file)),
+      h("div", { class: "facts" }, `${labelOf(file.name)}  ·  ${sized(bytes)}`),
+      h("div", { class: "body" }, "Not a text file: the app lists it here, and does not open it."),
+      h("button", { class: "action", onclick: reveal }, icon("folderOpen", 13), "Show in folder"),
+    );
   }
 
   function renderStatus(): void {
@@ -877,11 +943,14 @@ async function start(): Promise<void> {
       }
     }
     if (!inTheApp) left.append(h("span", { class: "stat" }, "stand-in data: not the app"));
+    const shown = monitorFront ? null : active;
+    const bytes = shown === null ? undefined : others.get(key(shown));
     const right = h(
       "div",
       { class: "group right" },
-      active !== null && !monitorFront && h("span", {}, `Ln ${position.line}, Col ${position.column}`),
-      h("span", {}, "JavaScript"),
+      shown !== null && bytes === undefined && h("span", {}, `Ln ${position.line}, Col ${position.column}`),
+      bytes !== undefined && h("span", {}, sized(bytes)),
+      h("span", {}, shown === null ? "JavaScript" : labelOf(shown.name)),
       h("span", { class: "mono" }, PIPE),
     );
     fill(statusBar, left, right);
@@ -990,6 +1059,12 @@ async function start(): Promise<void> {
     if (event.ctrlKey && (event.key === "n" || event.key === "N")) {
       event.preventDefault();
       sidebar.start(event.shiftKey ? "script" : "snippet");
+      return;
+    }
+    // By the key and not the letter it types: the keyboard may be set to another alphabet.
+    if (event.ctrlKey && event.shiftKey && event.code === "KeyF") {
+      event.preventDefault();
+      search.open(monitorFront ? null : editor.selected());
       return;
     }
     if (event.ctrlKey && event.key === "Enter" && !event.defaultPrevented) void primaryAction();

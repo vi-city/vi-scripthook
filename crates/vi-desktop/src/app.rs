@@ -1,15 +1,17 @@
 //! The window, and the commands its front end calls. Each command is a thin call into `desk`, run off the window's
 //! thread: a request to the game waits for the game.
 
-use std::{thread, time::Duration};
+use std::{process::Command, thread, time::Duration};
 
 use tauri::{AppHandle, Emitter, Manager, async_runtime};
 use vi_link::PIPE;
 
 use crate::{
-  desk::{Desk, Folder, Installed, Place, PlaceInfo},
+  desk::{Desk, DeskError, Folder, Found, Installed, Place, PlaceInfo},
   game::{GameState, Lasting, Log, Run},
   resources::Monitor,
+  search::Query,
+  snippets::Content,
   typings,
   watch::Watch,
 };
@@ -85,8 +87,29 @@ async fn folder(app: AppHandle, place: Place) -> Result<Folder, String> {
 }
 
 #[tauri::command]
-async fn file_read(app: AppHandle, place: Place, name: String) -> Result<String, String> {
-  text(off_the_window(app, move |desk| desk.read(place, &name)).await)
+async fn file_read(app: AppHandle, place: Place, name: String) -> Result<Content, String> {
+  text(off_the_window(app, move |desk| desk.content(place, &name)).await)
+}
+
+/// Opens the file's folder in Windows' own file manager, with the file picked in it.
+#[tauri::command]
+async fn file_reveal(app: AppHandle, place: Place, name: String) -> Result<(), String> {
+  let shown = off_the_window(app, move |desk| {
+    let file = desk.place_of(place, &name)?;
+    // Explorer answers with a code that says nothing of whether it showed the file: only its start can fail.
+    Command::new("explorer.exe")
+      .arg("/select,")
+      .arg(file)
+      .spawn()
+      .map(drop)
+      .map_err(|error| DeskError::Snippet(error.into()))
+  });
+  text(shown.await)
+}
+
+#[tauri::command]
+async fn search(app: AppHandle, query: Query) -> Result<Found, String> {
+  text(off_the_window(app, move |desk| desk.search(&query)).await)
 }
 
 #[tauri::command]
@@ -192,7 +215,9 @@ pub fn run_app() -> tauri::Result<()> {
       places,
       folder,
       file_read,
+      file_reveal,
       file_write,
+      search,
       file_create,
       file_rename,
       file_delete,
