@@ -111,9 +111,10 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: Vec<Value<'js>>) -> rquic
     let arg = if takes(parameter) { args.next() } else { None };
     let given = arg.filter(|arg| !arg.is_null() && !arg.is_undefined());
     let passed = match (parameter.param, given) {
-      // What a command only writes always has somewhere to go, so the script gets as many values every time.
+      // What a command writes always has somewhere to go, so the script gets as many values every time: only a
+      // reference the command reads and no more is zero for `null`.
       (Param::Reference { pointee, bytes, access }, given)
-        if given.is_some() || !parameter.nullable || access == Access::Out =>
+        if given.is_some() || !parameter.nullable || access != Access::In =>
       {
         let at = laid.slots.len();
         if let Some(given) = given.filter(|_| access != Access::Out) {
