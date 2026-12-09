@@ -73,8 +73,18 @@ pub fn direct_layout(event_hash: u32, vtable: u32, writer: u32) -> Option<Layout
   (event_hash == hash && writer == target).then_some(Layout { bytes, reference: None })
 }
 
-pub fn clear_inline_text_padding(vtable: u32, bytes: &mut [u8]) -> Option<()> {
+pub fn clear_unused_payload_bytes(vtable: u32, bytes: &mut [u8]) -> Option<()> {
   match vtable {
+    // 0x1426F44C0 writes a byte and DWORD at offsets 32 and 36, then copies the gap.
+    0x0622_5D30 | 0x062B_7BD0 => bytes.get_mut(33..36)?.fill(0),
+    // 0x1426FB730 initializes the byte at 44. The writer includes its trailing alignment.
+    0x0623_1790 | 0x062C_2000 => bytes.get_mut(45..48)?.fill(0),
+    // 0x1438E1414 initializes the fields around these gaps. Both ID-276 writers copy the entire record.
+    0x0651_D600 | 0x0651_DA70 => {
+      bytes.get_mut(60..64)?.fill(0);
+      bytes.get_mut(92..96)?.fill(0);
+      bytes.get_mut(120..128)?.fill(0);
+    }
     // 0x145D229A0 initializes byte 12 to NUL. 0x14323AE80 copies up to 127 characters plus NUL.
     0x063A_6980 | 0x063A_69F0 | 0x063D_C2D0 => clear_text_tail(bytes.get_mut(12..140)?)?,
     // The copies at 0x14323C0B8/0x14323C132 and 0x14323C15F terminate each field separately.

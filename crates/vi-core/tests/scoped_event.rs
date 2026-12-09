@@ -24,34 +24,66 @@ fn direct_event_snapshots_include_network_records_and_check_the_writer() {
 
 #[test]
 fn scoped_event_inline_text_preserves_content_and_clears_the_unused_tail() {
-  use vi_core::scoped_event::payload::clear_inline_text_padding;
+  use vi_core::scoped_event::payload::clear_unused_payload_bytes;
 
   let mut bytes = [0xAB; 140];
   bytes[12..16].copy_from_slice(b"abc\0");
-  assert_eq!(clear_inline_text_padding(0x0618_7370, &mut bytes), Some(()));
+  assert_eq!(clear_unused_payload_bytes(0x0618_7370, &mut bytes), Some(()));
   assert_eq!(bytes[139], 0xAB);
-  assert_eq!(clear_inline_text_padding(0x063D_C2D0, &mut bytes), Some(()));
+  assert_eq!(clear_unused_payload_bytes(0x063D_C2D0, &mut bytes), Some(()));
   assert_eq!(&bytes[..12], &[0xAB; 12]);
   assert_eq!(&bytes[12..15], b"abc");
   assert_eq!(&bytes[15..], &[0; 125]);
-  assert_eq!(clear_inline_text_padding(0x063D_C2D0, &mut [0xAB; 140]), None);
+  assert_eq!(clear_unused_payload_bytes(0x063D_C2D0, &mut [0xAB; 140]), None);
 
   let mut cloud = [0xAB; 140];
   cloud[12] = 0;
-  assert_eq!(clear_inline_text_padding(0x063A_6980, &mut cloud), Some(()));
+  assert_eq!(clear_unused_payload_bytes(0x063A_6980, &mut cloud), Some(()));
   assert_eq!(&cloud[..12], &[0xAB; 12]);
   assert_eq!(&cloud[12..], &[0; 128]);
 
   let mut presence = [0xAB; 272];
   presence[4..8].copy_from_slice(b"abc\0");
   presence[144..146].copy_from_slice(b"d\0");
-  assert_eq!(clear_inline_text_padding(0x063D_C260, &mut presence), Some(()));
+  assert_eq!(clear_unused_payload_bytes(0x063D_C260, &mut presence), Some(()));
   assert_eq!(&presence[..4], &[0xAB; 4]);
   assert_eq!(&presence[4..7], b"abc");
   assert_eq!(&presence[7..132], &[0; 125]);
   assert_eq!(&presence[132..144], &[0xAB; 12]);
   assert_eq!(presence[144], b'd');
   assert_eq!(&presence[145..], &[0; 127]);
+}
+
+#[test]
+fn scoped_event_record_alignment_is_cleared_for_both_class_variants() {
+  use vi_core::scoped_event::payload::{clear_unused_payload_bytes, direct_layout};
+
+  for (vtable, writer) in [(0x0622_5D30, 0x026F_44C0), (0x062B_7BD0, 0x026F_4810)] {
+    let layout = direct_layout(0x9D8E_CCC2, vtable, writer).expect("engine record");
+    let mut bytes = vec![0xAB; usize::from(layout.bytes)];
+    assert_eq!(clear_unused_payload_bytes(vtable, &mut bytes), Some(()));
+    assert_eq!(&bytes[..33], &[0xAB; 33]);
+    assert_eq!(&bytes[33..36], &[0; 3]);
+    assert_eq!(&bytes[36..], &[0xAB; 4]);
+  }
+  for vtable in [0x0623_1790, 0x062C_2000] {
+    let layout = direct_layout(0x61A6_74E4, vtable, 0x026D_FFA0).expect("engine record");
+    let mut bytes = vec![0xAB; usize::from(layout.bytes)];
+    assert_eq!(clear_unused_payload_bytes(vtable, &mut bytes), Some(()));
+    assert_eq!(&bytes[..45], &[0xAB; 45]);
+    assert_eq!(&bytes[45..], &[0; 3]);
+  }
+  for (vtable, writer) in [(0x0651_D600, 0x026F_4BD0), (0x0651_DA70, 0x0255_0C70)] {
+    let layout = direct_layout(0xED53_F1A6, vtable, writer).expect("engine record");
+    let mut bytes = vec![0xAB; usize::from(layout.bytes)];
+    assert_eq!(clear_unused_payload_bytes(vtable, &mut bytes), Some(()));
+    assert_eq!(&bytes[..60], &[0xAB; 60]);
+    assert_eq!(&bytes[60..64], &[0; 4]);
+    assert_eq!(&bytes[64..92], &[0xAB; 28]);
+    assert_eq!(&bytes[92..96], &[0; 4]);
+    assert_eq!(&bytes[96..120], &[0xAB; 24]);
+    assert_eq!(&bytes[120..], &[0; 8]);
+  }
 }
 
 #[test]

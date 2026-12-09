@@ -160,7 +160,7 @@ fn serialize(
   let status = unsafe { target(object, bytes.as_mut_ptr(), u32::from(layout.bytes)) };
   let payload = (status == 0)
     .then(|| {
-      payload::clear_inline_text_padding(vtable, bytes).ok_or(ReadError::InvalidPayload)?;
+      payload::clear_unused_payload_bytes(vtable, bytes).ok_or(ReadError::InvalidPayload)?;
       copy_payload(events.base, bytes, layout, text)
     })
     .transpose()?;
