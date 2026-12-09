@@ -70,7 +70,8 @@ impl NativeDepth {
     }
     // SAFETY: the dispatch on this thread initializes slot zero before entering the handler.
     let tls = unsafe { tls_slots.read() };
-    if tls.is_null() {
+    // SAFETY: the dispatcher is on the verified thread, with its initialized game TLS.
+    if tls.is_null() || !unsafe { has_current_script(tls) } {
       return None;
     }
     // SAFETY: the verified game TLS has an optional pointer to the current VM's state.
@@ -103,6 +104,23 @@ impl NativeDepth {
     unsafe { ptr::write(counter, previous + 1) };
     Some(Self { counter, previous })
   }
+}
+
+/// # Safety
+/// `tls` is the game TLS of the active dispatch thread.
+unsafe fn has_current_script(tls: *const u8) -> bool {
+  // SAFETY: build 1.0.2.1 lookup 0x144F61F00 reads the current script through this TLS field.
+  let script = unsafe { tls.add(0x1478).cast::<*const u8>().read() };
+  if script.is_null() {
+    return false;
+  }
+  // SAFETY: the current script lives on the dispatch thread and holds its registered program at +8.
+  let program = unsafe { script.add(8).cast::<*const u8>().read() };
+  if program.is_null() {
+    return false;
+  }
+  // SAFETY: the current program stays live while the script executes. The registry ID is at +0x348.
+  unsafe { program.add(0x348).cast::<u32>().read() != 0 }
 }
 
 impl Drop for NativeDepth {
