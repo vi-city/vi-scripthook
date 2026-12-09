@@ -348,6 +348,34 @@ impl EventStartData {
   }
 }
 
+// Build 1.0.2.1, 0x143C1BBF0 writes an aligned vector eight bytes after its destination pointer.
+#[repr(C, align(16))]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct WorldSample([u64; 6]);
+
+impl WorldSample {
+  pub fn from_cells([header, xy, zw, value]: [u64; 4]) -> Self {
+    Self([0, header, xy, zw, value, 0])
+  }
+
+  pub fn to_cells(self) -> [u64; 4] {
+    let [_, header, xy, zw, value, _] = self.0;
+    [header, xy, zw, value]
+  }
+
+  pub fn position(&self) -> Vector3 {
+    Vector3::from_cells([self.0[2], self.0[3]])
+  }
+
+  pub fn angle_degrees(&self) -> f32 {
+    f32::from_bits(self.0[4] as u32)
+  }
+
+  pub(crate) fn sample_ptr(&mut self) -> *mut u64 {
+    self.0.as_mut_ptr().wrapping_add(1)
+  }
+}
+
 pub(crate) fn pair(low: u32, high: u32) -> u64 {
   u64::from(low) | (u64::from(high) << 32)
 }

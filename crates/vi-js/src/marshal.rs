@@ -29,7 +29,7 @@ use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};
 use vi_natives::{
   InteractionTargetState, KeyedRecordData, KeyedRecordState, PedInteractionTask, ScopedPlacement, SharedState24,
-  SpatialContextPositions, UiQueueMessage, VolumeComponent30Data, signature::Value as Kind,
+  SpatialContextPositions, UiQueueMessage, VolumeComponent30Data, WorldSample, signature::Value as Kind,
 };
 
 /// The cells of a call. Nearly every command takes fewer than these hold in place, so a call asks the heap for none.
@@ -171,7 +171,8 @@ pub fn push_cells<'js>(
     | Kind::InteractionTargetState
     | Kind::KeyedRecordData
     | Kind::UiQueueMessage
-    | Kind::SharedState24 => Err(Exception::throw_type(
+    | Kind::SharedState24
+    | Kind::WorldSample => Err(Exception::throw_type(
       ctx,
       &format!("{name}: this record is output-only"),
     )),
@@ -254,6 +255,13 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::CameraStateRecord => packed_records::camera_state_from_cells(ctx, cells)?,
     Kind::SkyCameraSwitchParameters => packed_records::sky_camera_switch_from_cells(ctx, cells)?,
     Kind::EventStartData => packed_records::event_start_from_cells(ctx, cells)?,
+    Kind::WorldSample => {
+      let sample = WorldSample::from_cells(std::array::from_fn(|index| cells[index]));
+      let record = Object::new(ctx.clone())?;
+      record.set("position", vector3_object(ctx, sample.position())?)?;
+      record.set("angleDegrees", sample.angle_degrees())?;
+      record.into_value()
+    }
     Kind::Opaque { cells: count, .. } => opaque_from_cells(ctx, &cells[..usize::from(count)])?,
   })
 }

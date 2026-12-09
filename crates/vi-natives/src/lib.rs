@@ -40,7 +40,7 @@ pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
 pub use records::{
   CameraStateRecord, EventStartData, InteractionTargetState, KeyedRecordData, KeyedRecordState, PedInteractionTask,
   ScopedPlacement, SharedState24, SkyCameraSwitchParameters, SpatialContextPositions, UiQueueMessage,
-  VolumeComponent30Data,
+  VolumeComponent30Data, WorldSample,
 };
 pub use text::VmString;
 pub use vi_core::call::{Vector2, Vector3, Vector4};

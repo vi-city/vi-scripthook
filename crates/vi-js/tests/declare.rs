@@ -233,6 +233,16 @@ fn native_descriptors_are_declared_with_their_dependent_types() {
 }
 
 #[test]
+fn world_sample_is_a_typed_output() {
+  let native = native("FIND_RANDOM_WORLD_SAMPLE_AT_COORD");
+  assert_eq!(
+    declare::signature(native).as_deref(),
+    Some("(position: Vector3): [boolean, WorldSample]")
+  );
+  assert!(declare::types([native]).contains("type WorldSample = { position: Vector3; angleDegrees: number };"));
+}
+
+#[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
   assert_eq!(declare::signature(native("GET_LINKED_COMPONENT_FLOAT_5A8")), None);
   assert_eq!(

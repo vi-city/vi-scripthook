@@ -34,6 +34,7 @@ pub enum Value {
   CameraStateRecord,
   SkyCameraSwitchParameters,
   EventStartData,
+  WorldSample,
   /// A packed sequence of 32-bit fields in byte order.
   Dwords {
     name: &'static str,
@@ -56,7 +57,7 @@ impl Value {
       Value::InteractionTargetState | Value::SkyCameraSwitchParameters => 8,
       Value::KeyedRecordData | Value::EventStartData => 7,
       Value::UiQueueMessage | Value::SharedState24 => 3,
-      Value::SpatialContextPositions | Value::CameraStateRecord => 4,
+      Value::SpatialContextPositions | Value::CameraStateRecord | Value::WorldSample => 4,
       Value::Dwords { count, .. } => usize::from(count).div_ceil(2),
       Value::Opaque { cells, .. } => usize::from(cells),
       _ => 1,
@@ -71,12 +72,21 @@ impl Value {
       Value::SpatialContextPositions => align_of::<crate::SpatialContextPositions>(),
       Value::CameraStateRecord => align_of::<crate::CameraStateRecord>(),
       Value::SkyCameraSwitchParameters => align_of::<crate::SkyCameraSwitchParameters>(),
+      Value::WorldSample => align_of::<crate::WorldSample>(),
       Value::Opaque {
         name: "activityTransitionParameters",
         ..
       } => align_of::<crate::types::ActivityTransitionParameters>(),
       Value::Opaque { name: "guid128", .. } => align_of::<crate::types::Guid128>(),
       _ => align_of::<u64>(),
+    }
+  }
+
+  /// Offset from the record base to the field requiring `reference_alignment`.
+  pub fn reference_alignment_offset(self) -> usize {
+    match self {
+      Value::WorldSample => size_of::<u64>(),
+      _ => 0,
     }
   }
 }

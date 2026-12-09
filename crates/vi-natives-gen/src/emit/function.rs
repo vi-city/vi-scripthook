@@ -65,6 +65,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::CameraStateRecord => "crate::CameraStateRecord".to_owned(),
     Plain::SkyCameraSwitchParameters => "crate::SkyCameraSwitchParameters".to_owned(),
     Plain::EventStartData => "crate::EventStartData".to_owned(),
+    Plain::WorldSample => "crate::WorldSample".to_owned(),
     Plain::Opaque { name, .. } | Plain::Dwords { name, .. } => format!("crate::types::{}", names::type_name(name)),
   }
 }
@@ -121,6 +122,7 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::CameraStateRecord
     | Plain::SkyCameraSwitchParameters
     | Plain::EventStartData
+    | Plain::WorldSample
     | Plain::Dwords { .. } => Passing {
       before: vec![format!("let {local} = {name}.to_cells();")],
       cells: (0..plain.cells()).map(|cell| format!("{local}[{cell}]")).collect(),
@@ -178,6 +180,7 @@ fn pass_temporary(name: &str, local: &str, pointee: Plain, bytes: u32, access: A
 /// bytes than the value's cells hold.
 fn address(value: &str, pointee: Plain, access: Access) -> String {
   match (pointee, access) {
+    (Plain::WorldSample, Access::Out) => format!("{value}.sample_ptr() as u64"),
     (Plain::Opaque { .. }, Access::In) => format!("{value}.0.as_ptr() as u64"),
     (Plain::Opaque { .. }, Access::InOut) => format!("{value}.0.as_mut_ptr() as u64"),
     (Plain::Opaque { cells, .. }, Access::Out) => {
@@ -262,6 +265,7 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::CameraStateRecord
     | Plain::SkyCameraSwitchParameters
     | Plain::EventStartData
+    | Plain::WorldSample
     | Plain::Dwords { .. } => {
       format!("{}::from_cells(__ret)", plain_type(plain))
     }

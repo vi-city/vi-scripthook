@@ -21,6 +21,7 @@ type VolumeComponent30Data = { position: Vector3; key: number; status: boolean }
 type KeyedRecordData = { position: Vector3; typeHash: number };
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
+type WorldSample = { position: Vector3; angleDegrees: number };
 type SpatialContextPositions = { primary: Vector3; secondary: Vector3 };
 type InteractionActionSettings = {
   fields: readonly [dword0: number, dword4: number, dword8: number, dword12: number]; text: string | null;
@@ -324,6 +325,7 @@ fn given_type(kind: Value) -> String {
     Value::CameraStateRecord => "CameraStateRecord".to_owned(),
     Value::SkyCameraSwitchParameters => "SkyCameraSwitchParameters".to_owned(),
     Value::EventStartData => "EventStartData".to_owned(),
+    Value::WorldSample => "WorldSample".to_owned(),
     Value::Dwords { name, .. } => type_name(name),
     Value::Opaque { name, cells: 2.. } => format!("{} | null", type_name(name)),
     Value::Opaque { name, .. } => type_name(name),

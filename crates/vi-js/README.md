@@ -155,6 +155,7 @@ start and say which.
 | `interactionTargetState`               | an output object `{ entity, relativePosition, position }` with an optional Entity and two Vector3 values. The target variant determines which vector the native fills. |
 | `keyedRecordData`                       | an output object `{ position, typeHash }` with a Vector3 and a 32-bit hash |
 | `sharedState24`                        | an output object `{ dword0, dword4, dword8 }` with signed 32-bit fields named by byte offset |
+| `worldSample`                          | an output object `{ position, angleDegrees }` with a Vector3 and an angle in degrees |
 | `spatialContextPositions`              | an object `{ primary, secondary }` with two Vector3 values |
 | packed DWORD records                  | a fixed-length tuple of 32-bit integers in byte order |
 | `cameraStateRecord`                    | a tuple of eight float32 values in byte order |

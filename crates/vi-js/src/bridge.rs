@@ -197,7 +197,8 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
           return Err(fail(format!("{}: {name} is missing", native.name)));
         }
         let alignment = pointee.reference_alignment();
-        let at = laid.slots.len().next_multiple_of(alignment / size_of::<u64>());
+        let offset = pointee.reference_alignment_offset() / size_of::<u64>();
+        let at = (laid.slots.len() + offset).next_multiple_of(alignment / size_of::<u64>()) - offset;
         laid.slots.resize(at, 0);
         laid.slot_alignment = laid.slot_alignment.max(alignment);
         if let Some(given) = given.filter(|_| access != Access::Out) {

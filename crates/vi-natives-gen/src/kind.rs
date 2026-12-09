@@ -41,6 +41,7 @@ pub enum Plain {
   CameraStateRecord,
   SkyCameraSwitchParameters,
   EventStartData,
+  WorldSample,
   Dwords {
     name: &'static str,
     count: u32,
@@ -61,7 +62,7 @@ impl Plain {
       Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => 8,
       Plain::KeyedRecordData | Plain::EventStartData => 7,
       Plain::UiQueueMessage | Plain::SharedState24 => 3,
-      Plain::SpatialContextPositions | Plain::CameraStateRecord => 4,
+      Plain::SpatialContextPositions | Plain::CameraStateRecord | Plain::WorldSample => 4,
       Plain::Dwords { count, .. } => count.div_ceil(2),
       Plain::Opaque { cells, .. } => cells,
       _ => 1,
@@ -205,6 +206,7 @@ fn shape(layout: Layout) -> Shape {
     "cameraStateRecord" => Shape::Plain(Plain::CameraStateRecord),
     "skyCameraSwitchParameters" => Shape::Plain(Plain::SkyCameraSwitchParameters),
     "eventStartData" => Shape::Plain(Plain::EventStartData),
+    "worldSample" => Shape::Plain(Plain::WorldSample),
     "interactionActionSettings" => Shape::InputRecord(InputRecord::InteractionActionSettings),
     "vehicleManagementEventData" => Shape::InputRecord(InputRecord::VehicleManagementEventData),
     "uiStateEventData" => Shape::InputRecord(InputRecord::UiStateEventData),
@@ -259,6 +261,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::PedInteractionTask => Some(&[40]),
     Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => Some(&[64]),
     Plain::KeyedRecordData | Plain::EventStartData => Some(&[52]),
+    Plain::WorldSample => Some(&[28]),
     Plain::UiQueueMessage | Plain::SharedState24 => Some(&[24]),
     Plain::SpatialContextPositions | Plain::CameraStateRecord => Some(&[32]),
     Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Dwords { .. } | Plain::Opaque { .. } => None,
@@ -328,6 +331,7 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
         | Plain::KeyedRecordData
         | Plain::UiQueueMessage
         | Plain::SharedState24
+        | Plain::WorldSample
     )
   ) && parameter.direction != Some(Direction::Out)
   {
