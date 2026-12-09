@@ -21,6 +21,7 @@ fn value(plain: Plain) -> String {
     Plain::KeyedRecordData => "V::KeyedRecordData".to_owned(),
     Plain::KeyCodeInfo => "V::KeyCodeInfo".to_owned(),
     Plain::ScopedRecordQueryResult => "V::ScopedRecordQueryResult".to_owned(),
+    Plain::TaggedParameterRecord => "V::TaggedParameterRecord".to_owned(),
     Plain::ScriptContextSlotFlags => "V::ScriptContextSlotFlags".to_owned(),
     Plain::UiQueueMessage => "V::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "V::SharedState24".to_owned(),

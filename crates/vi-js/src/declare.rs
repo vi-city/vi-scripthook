@@ -21,6 +21,15 @@ type VolumeComponent30Data = { position: Vector3; key: number; status: boolean }
 type KeyedRecordData = { key: number; position: Vector3; typeHash: number };
 type KeyCodeInfo = { key: number; codes: number[] };
 type ScopedRecordQueryResult = { initialized: boolean; value: number; tag: number };
+type TaggedParameterKind = 7 | 8 | 10 | 11 | 12 | 13 | 14 | 15;
+type TaggedParameterWords<N extends number> = readonly number[] & { readonly length: N };
+type TaggedParameterResult =
+  | { kind: 7 | 10 | 13; words: TaggedParameterWords<48> }
+  | { kind: 8; words: TaggedParameterWords<12> }
+  | { kind: 11; words: TaggedParameterWords<8> }
+  | { kind: 12; words: TaggedParameterWords<20> }
+  | { kind: 14; words: TaggedParameterWords<16> }
+  | { kind: 15; words: TaggedParameterWords<2> };
 type ScriptContextFlagGroup = { flags64: bigint; flags32: number };
 type ScriptContextSlotFlags = {
   flags: number;
@@ -444,6 +453,7 @@ fn given_type(kind: Value) -> String {
     Value::KeyedRecordData => "KeyedRecordData".to_owned(),
     Value::KeyCodeInfo => "KeyCodeInfo".to_owned(),
     Value::ScopedRecordQueryResult => "ScopedRecordQueryResult".to_owned(),
+    Value::TaggedParameterRecord => "TaggedParameterResult".to_owned(),
     Value::ScriptContextSlotFlags => "ScriptContextSlotFlags".to_owned(),
     Value::UiQueueMessage => "UiQueueMessage".to_owned(),
     Value::SharedState24 => "SharedState24".to_owned(),
@@ -463,6 +473,7 @@ fn given_type(kind: Value) -> String {
 fn taken_type(kind: Value) -> String {
   match kind {
     Value::Hash { wide: false } => "number | bigint".to_owned(),
+    Value::TaggedParameterRecord => "TaggedParameterKind".to_owned(),
     Value::Int { bits: 64, .. } | Value::Hash { wide: true } | Value::Raw => "bigint | number".to_owned(),
     _ => given_type(kind),
   }

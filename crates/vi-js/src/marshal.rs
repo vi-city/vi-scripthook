@@ -30,6 +30,7 @@ mod scoped_query;
 mod script_context;
 mod shape_tests;
 mod spatial_requests;
+mod tagged_parameter;
 mod task_requests;
 mod transport;
 
@@ -169,6 +170,7 @@ pub fn push_cells<'js>(
     Kind::EventStartData => packed_records::push_event_start(ctx, name, value, cells),
     Kind::ItemInteractionStartParameters => task_requests::push_item_interaction(ctx, name, value, cells),
     Kind::ScriptContextSlotFlags => script_context::push_flags(ctx, name, value, cells),
+    Kind::TaggedParameterRecord => tagged_parameter::push_record(ctx, name, value, cells),
     Kind::ScopedPlacement
     | Kind::VolumeComponent30Data
     | Kind::PedInteractionTask
@@ -256,6 +258,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::KeyedRecordData => keyed_record_from_cells(ctx, cells)?,
     Kind::KeyCodeInfo => key_code_info_from_cells(ctx, cells)?,
     Kind::ScopedRecordQueryResult => scoped_query::result_from_cells(ctx, pair())?,
+    Kind::TaggedParameterRecord => tagged_parameter::from_cells(ctx, cells)?,
     Kind::ScriptContextSlotFlags => script_context::flags_from_cells(ctx, cells)?,
     Kind::UiQueueMessage => ui_queue_message_from_cells(ctx, cells)?,
     Kind::SharedState24 => shared_state_from_cells(ctx, cells)?,

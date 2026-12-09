@@ -5608,24 +5608,24 @@ pub unsafe fn try_dispatch_player_controller_action(parameters: &crate::types::P
   __ret[0] != 0
 }
 
-/// `TRY_DISPATCH_TAGGED_PARAMETER_REQUEST` (`0xE519187503FADA24`), name confidence 98 of 100. Returns whether the
-/// selected parameter handler accepted the request.
+/// `TRY_DISPATCH_TAGGED_PARAMETER_REQUEST` (`0xE519187503FADA24`), name confidence 98 of 100. Returns true if the
+/// indexed list entry exists and matches the selected record type. The record receives the entry's packed fields.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_dispatch_tagged_parameter_request(
-  first_selector: u32,
-  second_selector: u32,
-  options: u32,
-  parameters: *mut ::core::ffi::c_void,
+  registry_key: u32,
+  list_key: u32,
+  entry_index: u32,
+  record_type: &mut crate::TaggedParameterRecord,
 ) -> bool {
   let mut __args = [
-    u64::from(first_selector),
-    u64::from(second_selector),
-    u64::from(options),
-    parameters as u64,
+    u64::from(registry_key),
+    u64::from(list_key),
+    u64::from(entry_index),
+    record_type.reset_payload() as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.

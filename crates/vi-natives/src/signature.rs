@@ -30,6 +30,7 @@ pub enum Value {
   KeyedRecordData,
   KeyCodeInfo,
   ScopedRecordQueryResult,
+  TaggedParameterRecord,
   ScriptContextSlotFlags,
   UiQueueMessage,
   SharedState24,
@@ -59,6 +60,7 @@ impl Value {
       Value::ScopedPlacement | Value::VolumeComponent30Data | Value::KeyCodeInfo => 6,
       Value::ScriptContextSlotFlags => 8,
       Value::ScopedRecordQueryResult => 2,
+      Value::TaggedParameterRecord => 25,
       Value::PedInteractionTask => 5,
       Value::InteractionTargetState | Value::SkyCameraSwitchParameters => 8,
       Value::ItemInteractionStartParameters => 9,
@@ -80,6 +82,7 @@ impl Value {
       Value::CameraStateRecord => align_of::<crate::CameraStateRecord>(),
       Value::SkyCameraSwitchParameters => align_of::<crate::SkyCameraSwitchParameters>(),
       Value::WorldSample => align_of::<crate::WorldSample>(),
+      Value::TaggedParameterRecord => align_of::<crate::TaggedParameterRecord>(),
       Value::Opaque {
         name: "activityTransitionParameters",
         ..
@@ -92,7 +95,7 @@ impl Value {
   /// Offset from the record base to the field requiring `reference_alignment`.
   pub fn reference_alignment_offset(self) -> usize {
     match self {
-      Value::WorldSample => size_of::<u64>(),
+      Value::WorldSample | Value::TaggedParameterRecord => size_of::<u64>(),
       _ => 0,
     }
   }

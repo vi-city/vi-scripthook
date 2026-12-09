@@ -38,6 +38,7 @@ mod script_context;
 mod shape_tests;
 pub mod signature;
 mod spatial_requests;
+mod tagged_parameter;
 mod task_requests;
 mod text;
 
@@ -71,6 +72,7 @@ pub use scoped_query::{
 pub use script_context::{ScriptContextFlagGroup, ScriptContextSlotFlags};
 pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
 pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
+pub use tagged_parameter::{TaggedParameterKind, TaggedParameterRecord};
 pub use task_requests::{
   IkPointAtParameters, ItemInteractionStartParameters, MeleeTaskParameters, SpecialAbilityParameters,
   SpecialAbilitySlot, TransportEntryParameters,

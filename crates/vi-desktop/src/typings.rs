@@ -225,6 +225,7 @@ fn value_note(kind: Value) -> String {
     Value::InteractionTargetState => "an interaction target { entity, relativePosition, position }".to_owned(),
     Value::KeyedRecordData => "a keyed record { position, typeHash }".to_owned(),
     Value::ScriptContextSlotFlags => "script context flags { flags, groups, extraFlags }".to_owned(),
+    Value::TaggedParameterRecord => "a tagged parameter kind and packed DWORD payload".to_owned(),
     Value::ScopedRecordQueryResult => "scoped query result { initialized, value, tag }".to_owned(),
     Value::KeyCodeInfo => "a key-code record { key, codes }".to_owned(),
     Value::SharedState24 => "three signed 32-bit fields { dword0, dword4, dword8 }".to_owned(),

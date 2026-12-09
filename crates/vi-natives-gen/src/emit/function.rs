@@ -61,6 +61,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::KeyedRecordData => "crate::KeyedRecordData".to_owned(),
     Plain::KeyCodeInfo => "crate::KeyCodeInfo".to_owned(),
     Plain::ScopedRecordQueryResult => "crate::ScopedRecordQueryResult".to_owned(),
+    Plain::TaggedParameterRecord => "crate::TaggedParameterRecord".to_owned(),
     Plain::ScriptContextSlotFlags => "crate::ScriptContextSlotFlags".to_owned(),
     Plain::UiQueueMessage => "crate::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "crate::SharedState24".to_owned(),
@@ -143,6 +144,7 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::ScriptContextSlotFlags
     | Plain::KeyCodeInfo
     | Plain::ScopedRecordQueryResult
+    | Plain::TaggedParameterRecord
     | Plain::UiQueueMessage
     | Plain::SharedState24
     | Plain::SpatialContextPositions
@@ -216,6 +218,7 @@ fn pass_temporary(name: &str, local: &str, pointee: Plain, bytes: u32, access: A
 fn address(value: &str, pointee: Plain, access: Access) -> String {
   match (pointee, access) {
     (Plain::WorldSample, Access::Out) => format!("{value}.sample_ptr() as u64"),
+    (Plain::TaggedParameterRecord, Access::InOut) => format!("{value}.reset_payload() as u64"),
     (Plain::Opaque { .. }, Access::In) => format!("{value}.0.as_ptr() as u64"),
     (Plain::Opaque { .. }, Access::InOut) => format!("{value}.0.as_mut_ptr() as u64"),
     (Plain::Opaque { cells, .. }, Access::Out) => {
@@ -301,6 +304,7 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::ScriptContextSlotFlags
     | Plain::KeyCodeInfo
     | Plain::ScopedRecordQueryResult
+    | Plain::TaggedParameterRecord
     | Plain::UiQueueMessage
     | Plain::SharedState24
     | Plain::SpatialContextPositions

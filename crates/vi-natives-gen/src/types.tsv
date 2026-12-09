@@ -349,6 +349,7 @@ stageRequestOptions	1	-
 stageRequestParameters	4	32
 stageUpdatePayload	4	32
 statId	2	12
+taggedParameterRecord	25	200
 taskSequenceId	1	4
 taskSlotTarget	6	48
 taskSubmissionParameters	12	96

@@ -37,6 +37,7 @@ pub enum Plain {
   KeyedRecordData,
   KeyCodeInfo,
   ScopedRecordQueryResult,
+  TaggedParameterRecord,
   ScriptContextSlotFlags,
   UiQueueMessage,
   SharedState24,
@@ -64,6 +65,7 @@ impl Plain {
       Plain::ScopedPlacement | Plain::VolumeComponent30Data | Plain::KeyCodeInfo => 6,
       Plain::ScriptContextSlotFlags => 8,
       Plain::ScopedRecordQueryResult => 2,
+      Plain::TaggedParameterRecord => 25,
       Plain::PedInteractionTask => 5,
       Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => 8,
       Plain::ItemInteractionStartParameters => 9,
@@ -255,6 +257,7 @@ fn shape(layout: Layout) -> Shape {
     "keyedRecordData" => Shape::Plain(Plain::KeyedRecordData),
     "keyCodeInfo" => Shape::Plain(Plain::KeyCodeInfo),
     "scopedRecordQueryResult" => Shape::Plain(Plain::ScopedRecordQueryResult),
+    "taggedParameterRecord" => Shape::Plain(Plain::TaggedParameterRecord),
     "scriptContextSlotFlags" => Shape::Plain(Plain::ScriptContextSlotFlags),
     "uiQueueMessage" => Shape::Plain(Plain::UiQueueMessage),
     "sharedState24" => Shape::Plain(Plain::SharedState24),
@@ -334,6 +337,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::Int { .. } | Plain::Float | Plain::Hash { wide: false } => Some(&[4]),
     Plain::Vector3 => Some(&[16]),
     Plain::KeyedRecordState | Plain::ScopedRecordQueryResult => Some(&[12]),
+    Plain::TaggedParameterRecord => Some(&[200]),
     Plain::ScopedPlacement | Plain::KeyCodeInfo => Some(&[48]),
     Plain::VolumeComponent30Data => Some(&[46]),
     Plain::PedInteractionTask => Some(&[40]),
@@ -436,8 +440,10 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
       problem: Problem::OutputOnly,
     });
   }
-  if matches!(shape, Shape::Plain(Plain::ScriptContextSlotFlags))
-    && (parameter.direction != Some(Direction::InOut) || parameter.nullable)
+  if matches!(
+    shape,
+    Shape::Plain(Plain::ScriptContextSlotFlags | Plain::TaggedParameterRecord)
+  ) && (parameter.direction != Some(Direction::InOut) || parameter.nullable)
   {
     return Err(KindError {
       ty: ty.to_owned(),
@@ -476,6 +482,12 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
 pub fn ret(layouts: &Layouts, ty: &str) -> Result<Ret, KindError> {
   Ok(match known(layouts, ty)?.1 {
     Shape::Void => Ret::Void,
+    Shape::Plain(Plain::TaggedParameterRecord) => {
+      return Err(KindError {
+        ty: ty.to_owned(),
+        problem: Problem::InOutOnly,
+      });
+    }
     Shape::Plain(plain) => Ret::Plain(plain),
     Shape::InputRecord(_) | Shape::EntityReference => return Err(input_record_reference(ty)),
     Shape::InputCell(_) => {

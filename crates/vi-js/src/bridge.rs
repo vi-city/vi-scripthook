@@ -116,6 +116,7 @@ pub(crate) fn requires_reference_input(kind: Kind) -> bool {
       | Kind::EventStartData
       | Kind::ItemInteractionStartParameters
       | Kind::ScriptContextSlotFlags
+      | Kind::TaggedParameterRecord
   )
 }
 
