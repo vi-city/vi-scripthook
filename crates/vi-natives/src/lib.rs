@@ -26,6 +26,7 @@ mod descriptors;
 mod entity_reference;
 mod generated;
 mod handles;
+mod hash32_array;
 mod input_records;
 mod invoker;
 mod records;
@@ -46,6 +47,7 @@ pub use entity_reference::{
 };
 pub use generated::{NATIVES, SUBTYPES, commands, types};
 pub use handles::Subtype;
+pub use hash32_array::{Hash32ArrayError, PackedHash32Array};
 pub use input_records::{
   InputRecordCells, InteractionActionSettings, PreparedInputRecord, UiStateEventData, VehicleManagementEventData,
 };

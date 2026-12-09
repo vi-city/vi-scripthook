@@ -67,6 +67,7 @@ goStraightToCoordParameters	10	80
 guid128	2	16
 handlePair	2	16
 hash32	1	4
+packedHash32Array	1	-
 hash32CellSpan	2	16
 hash32Span	2	-
 hash64	1	8

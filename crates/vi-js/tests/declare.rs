@@ -327,7 +327,7 @@ fn the_types_are_those_the_signatures_name() {
   assert!(all.contains("type KeyedRecordState = { first: number; second: number; flags: number };\n"));
   assert!(all.contains("type ScopedPlacement = { position: Vector3; heading: number };\n"));
   assert!(all.contains("type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };\n"));
-  assert!(all.contains("type KeyedRecordData = { position: Vector3; typeHash: number };\n"));
+  assert!(all.contains("type KeyedRecordData = { key: number; position: Vector3; typeHash: number };\n"));
   assert!(all.contains("type UiQueueMessage = { eventHash: number; detail: number };\n"));
   let interaction = declare::types([native("TRY_GET_PED_INTERACTION_TASK_C9843C43")]);
   assert!(

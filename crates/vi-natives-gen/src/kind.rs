@@ -123,6 +123,7 @@ pub enum Param {
   Text,
   InputRecord(InputRecord),
   EntityReference,
+  PackedHash32Array,
   ShapeTestEntityList,
   SpecialAbilitySlot,
   ByteBufferOut {
@@ -262,6 +263,7 @@ fn shape(layout: Layout) -> Shape {
     "specialAbilitySlot" => Shape::InputCell(Param::SpecialAbilitySlot),
     "itemInteractionStartParameters" => Shape::Plain(Plain::ItemInteractionStartParameters),
     "shapeTestEntityList" => Shape::InputCell(Param::ShapeTestEntityList),
+    "packedHash32Array" => Shape::InputCell(Param::PackedHash32Array),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -286,7 +288,7 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
   let valid_bytes = match shape {
     Shape::InputRecord(record) => layout.reference_bytes == Some(record.bytes()),
     Shape::EntityReference => layout.reference_bytes == Some(8),
-    Shape::InputCell(Param::ShapeTestEntityList) => layout.reference_bytes.is_none(),
+    Shape::InputCell(Param::ShapeTestEntityList | Param::PackedHash32Array) => layout.reference_bytes.is_none(),
     Shape::InputCell(Param::SpecialAbilitySlot) => layout.reference_bytes == Some(4),
     _ => true,
   };

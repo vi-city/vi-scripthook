@@ -17,7 +17,7 @@ use rquickjs::{Array, Ctx, Exception, Function, Object, TypedArray, Value, funct
 use smallvec::SmallVec;
 use tracing::error;
 use vi_natives::{
-  EntityReference, NativeInfo, Parameter, ShapeTestEntityList, VmString,
+  EntityReference, NativeInfo, PackedHash32Array, Parameter, ShapeTestEntityList, VmString,
   signature::{Access, Param, Value as Kind},
   types::Entity,
 };
@@ -72,6 +72,7 @@ enum Passed {
   InputRecord(usize),
   EntityList(usize),
   EntityReference(usize),
+  PackedHash32Array(usize),
   /// The address of a cell of the slots.
   Slot(usize),
   ByteBuffer(usize),
@@ -94,6 +95,7 @@ struct Laid<'js> {
   input_records: SmallVec<[ParsedInputRecord; 1]>,
   entity_lists: SmallVec<[ShapeTestEntityList; 1]>,
   entity_handles: SmallVec<[Entity; 1]>,
+  hash_arrays: SmallVec<[PackedHash32Array; 1]>,
   /// What the references point at: zero where the script passed nothing.
   slots: Cells,
   slot_alignment: usize,
@@ -260,6 +262,18 @@ fn lay_entity_reference(
   Ok(Passed::EntityReference(at))
 }
 
+fn lay_hash32_array<'js>(
+  ctx: &Ctx<'js>,
+  name: &str,
+  given: Option<&Value<'js>>,
+  arrays: &mut SmallVec<[PackedHash32Array; 1]>,
+) -> rquickjs::Result<Passed> {
+  let given = given.ok_or_else(|| Exception::throw_type(ctx, &format!("{name}: expected an array of hashes")))?;
+  let at = arrays.len();
+  arrays.push(marshal::packed_hash32_array(ctx, name, given)?);
+  Ok(Passed::PackedHash32Array(at))
+}
+
 fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Laid<'js>> {
   let fail = |message: String| Exception::throw_type(ctx, &message);
   let mut arguments = args.iter();
@@ -321,6 +335,7 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
       }
       (Param::Value(kind), given) => lay_value(ctx, native, name, kind, given, &mut laid.values)?,
       (Param::EntityReference, given) => lay_entity_reference(name, given, &mut laid.entity_handles)?,
+      (Param::PackedHash32Array, given) => lay_hash32_array(ctx, name, given, &mut laid.hash_arrays)?,
       (Param::SpecialAbilitySlot, given) => lay_special_ability_slot(ctx, name, given, &mut laid.values)?,
       (Param::Text, given) => {
         let text = given.and_then(Value::as_string).and_then(|text| text.to_string().ok());
@@ -377,6 +392,7 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
       Passed::InputRecord(index) => cells.push(records[index].as_ptr() as u64),
       Passed::EntityList(index) => cells.push(laid.entity_lists[index].as_ptr() as u64),
       Passed::EntityReference(index) => cells.push(entity_references[index].as_ptr() as u64),
+      Passed::PackedHash32Array(index) => cells.push(laid.hash_arrays[index].as_ptr() as u64),
       Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
       Passed::ByteBuffer(index) => {
         let bytes = laid.byte_buffers[index]

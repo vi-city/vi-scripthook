@@ -5893,24 +5893,24 @@ pub unsafe fn try_find_registry_slot_along_spatial_query(
   __ret[0] as i32
 }
 
-/// `TRY_FIND_SCOPED_ENTRY_EXCLUDING_KEYS` (`0xAC4B7EBCA298778F`), name confidence 97 of 100. Returns whether the query
-/// selected a matching identifier and wrote it to the output.
+/// `TRY_FIND_SCOPED_ENTRY_EXCLUDING_KEYS` (`0xAC4B7EBCA298778F`), name confidence 97 of 100. True when the query
+/// selects a nearby entry. Writes the matching ID and the copied entry record on success.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_find_scoped_entry_excluding_keys(
-  query: *mut ::core::ffi::c_void,
+  position: &crate::Vector3,
   matched_id: &mut u32,
-  options: *mut ::core::ffi::c_void,
-  excluded_ids: crate::types::ManagedHash32Array,
+  entry: &mut crate::KeyedRecordData,
+  excluded_ids: &crate::PackedHash32Array,
 ) -> bool {
   let mut __args = [
-    query as u64,
+    ::core::ptr::from_ref(position) as u64,
     ::core::ptr::from_mut(matched_id) as u64,
-    options as u64,
-    excluded_ids.0[0],
+    ::core::ptr::from_mut(entry) as u64,
+    excluded_ids.as_ptr() as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.

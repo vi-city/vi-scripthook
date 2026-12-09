@@ -130,6 +130,7 @@ pub enum Param {
   InputRecord(InputRecord),
   ShapeTestEntityList,
   EntityReference,
+  PackedHash32Array,
   SpecialAbilitySlot,
   /// A caller-owned byte buffer sized by the named input's position in the native parameter list.
   ByteBufferOut {

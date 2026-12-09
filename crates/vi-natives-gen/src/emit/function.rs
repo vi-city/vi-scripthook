@@ -103,6 +103,7 @@ fn param_type(passed: &Passed) -> String {
     Param::ByteBufferOut { .. } => "&mut [u8]".to_owned(),
     Param::ShapeTestEntityList => "&crate::ShapeTestEntityList".to_owned(),
     Param::EntityReference => "&crate::EntityReference".to_owned(),
+    Param::PackedHash32Array => "&crate::PackedHash32Array".to_owned(),
     Param::SpecialAbilitySlot => "crate::SpecialAbilitySlot".to_owned(),
     Param::Pointer { constant: true } => "*const ::core::ffi::c_void".to_owned(),
     Param::Pointer { constant: false } => "*mut ::core::ffi::c_void".to_owned(),
@@ -233,6 +234,7 @@ fn pass(passed: &Passed, index: usize) -> Passing {
     Param::ByteBufferOut { .. } => one(format!("{name}.as_mut_ptr() as u64")),
     Param::ShapeTestEntityList => one(format!("{name}.as_ptr() as u64")),
     Param::EntityReference => one(format!("{name}.as_ptr() as u64")),
+    Param::PackedHash32Array => one(format!("{name}.as_ptr() as u64")),
     Param::SpecialAbilitySlot => one(format!("{name} as u64")),
     Param::Pointer { .. } => one(format!("{name} as u64")),
     Param::Reference { pointee, bytes, access } => {

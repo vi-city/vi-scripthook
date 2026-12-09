@@ -18,7 +18,7 @@ type Vector4 = { x: number; y: number; z: number; w: number };
 type KeyedRecordState = { first: number; second: number; flags: number };
 type ScopedPlacement = { position: Vector3; heading: number };
 type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };
-type KeyedRecordData = { position: Vector3; typeHash: number };
+type KeyedRecordData = { key: number; position: Vector3; typeHash: number };
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
 type WorldSample = { position: Vector3; angleDegrees: number };
@@ -123,7 +123,11 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
           name: "entity",
           cells: 2,
         }),
-        Param::Text | Param::Pointer | Param::ByteBufferOut { .. } | Param::SpecialAbilitySlot => {}
+        Param::Text
+        | Param::Pointer
+        | Param::ByteBufferOut { .. }
+        | Param::SpecialAbilitySlot
+        | Param::PackedHash32Array => {}
       }
     }
   }
@@ -333,6 +337,7 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
       Param::InputRecord(record) => taken.push((parameter.name, format!("{record:?}"), true)),
       Param::ShapeTestEntityList => taken.push((parameter.name, "readonly Entity[]".to_owned(), true)),
       Param::EntityReference => taken.push((parameter.name, "Entity | null".to_owned(), true)),
+      Param::PackedHash32Array => taken.push((parameter.name, "readonly (number | bigint)[]".to_owned(), true)),
       Param::SpecialAbilitySlot => taken.push((parameter.name, "0 | 1".to_owned(), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Pointer if parameter.nullable => taken.push((parameter.name, "null".to_owned(), false)),

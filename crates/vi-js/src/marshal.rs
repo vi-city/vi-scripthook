@@ -20,6 +20,7 @@
 //! |                                             | `null` for one of two cells or more that is all zero      |
 
 mod descriptors;
+mod hash32_array;
 mod input_records;
 mod packed_records;
 mod render_record;
@@ -28,6 +29,7 @@ mod spatial_requests;
 mod task_requests;
 mod transport;
 
+pub(super) use hash32_array::packed_hash32_array;
 pub(super) use input_records::ParsedInputRecord;
 use rquickjs::{Array, BigInt, Ctx, Exception, Object, Value};
 pub(super) use shape_tests::shape_test_entity_list;
@@ -295,6 +297,7 @@ fn interaction_target_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs
 fn keyed_record_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::Result<Value<'js>> {
   let data = KeyedRecordData::from_cells(std::array::from_fn(|index| cells[index]));
   let record = Object::new(ctx.clone())?;
+  record.set("key", f64::from(data.key()))?;
   record.set("position", vector3_object(ctx, data.position())?)?;
   record.set("typeHash", f64::from(data.type_hash()))?;
   Ok(record.into_value())

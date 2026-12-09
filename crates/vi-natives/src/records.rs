@@ -163,6 +163,10 @@ impl KeyedRecordData {
   pub fn type_hash(&self) -> u32 {
     (self.0[4] >> 32) as u32
   }
+
+  pub fn key(&self) -> u32 {
+    self.0[0] as u32
+  }
 }
 
 // Build 1.0.2.1, IDA 0x144035E90: three cells. Script 947d998bd81f7ac1 uses the event hash at +0x00

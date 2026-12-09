@@ -218,6 +218,7 @@ fn param_words(param: Param) -> String {
     Param::InputRecord(record) => format!("a {record:?} input record"),
     Param::ShapeTestEntityList => "an array of Entity handles to ignore".to_owned(),
     Param::EntityReference => "an Entity handle or null".to_owned(),
+    Param::PackedHash32Array => "an array of 32-bit hashes".to_owned(),
     Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
     Param::Pointer => "a raw pointer, which a script cannot pass".to_owned(),
     Param::Reference { pointee, access, .. } => {

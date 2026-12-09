@@ -1,6 +1,10 @@
 use std::ffi::CStr;
 
-use crate::{VmString, records::pair};
+use crate::{
+  VmString,
+  hash32_array::{cells_for, pack_dwords},
+  records::pair,
+};
 
 const RECORD_CELLS: usize = 20;
 
@@ -103,13 +107,10 @@ fn vm_dwords(values: &[u32], limit: usize) -> Option<Nested<'static>> {
   }
   // Build 1.0.2.1, 0x141A20F20 and 0x144A99500 use count (+0x08), stride (+0x10) and inline DWORDs (+0x28).
   // These spatial and event workers copy the data before queueing it.
-  let mut cells = vec![0; 5 + count.div_ceil(2)];
-  cells[1] = count as u64;
-  cells[2] = size_of::<u32>() as u64;
-  for (index, &value) in values[..count].iter().enumerate() {
-    cells[5 + index / 2] |= u64::from(value) << (32 * (index % 2));
-  }
-  Some(Nested::Dwords(cells.into_boxed_slice()))
+  Some(Nested::Dwords(pack_dwords(
+    &values[..count],
+    Vec::with_capacity(cells_for(count)),
+  )))
 }
 
 impl<A: AsRef<[u32]>> VehicleManagementEventData<A> {
