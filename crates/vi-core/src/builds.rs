@@ -5,12 +5,49 @@ pub struct KnownBuild {
   pub version: &'static str,
   pub time_date_stamp: u32,
   pub size_of_image: u32,
+  pub programs: Programs,
+}
+
+/// Where a build keeps its script programs and the functions that place one, by RVA: what it takes to put a
+/// program into the game that the game did not load itself. Read in IDA (vi-decompiler,
+/// `.tmp/authoring/LOADING.md`, which says what each does and what it requires).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Programs {
+  /// `program* (u32 number)`: the loaded program of this number, or null.
+  pub by_number: u32,
+  /// `void (program*)`: the last step of placing a program, once its pointers are real: it fills in the rows of
+  /// the programs it takes from, each of which must be loaded.
+  pub finish: u32,
+  /// `u32* (store*, u32* handle, u32 number)`: takes a free slot of the store for the program of this number.
+  pub add_slot: u32,
+  /// `slot* (store*, u32 handle)`: the slot, whose first eight bytes are the program's address.
+  pub slot: u32,
+  /// `void (program*)`: one more holder of the program, which must be in the store.
+  pub add_reference: u32,
+  /// `thread* (u32 number)`: the script thread of this number, or null.
+  pub thread_by_number: u32,
+  /// The store of programs, and the table of functions its first eight bytes point at.
+  pub store: u32,
+  pub store_vtable: u32,
+  /// The table of functions a placed program's first eight bytes point at.
+  pub program_vtable: u32,
 }
 
 pub const KNOWN_BUILDS: &[KnownBuild] = &[KnownBuild {
   version: "1.0.2.1",
   time_date_stamp: 0x6AF7_83D4,
   size_of_image: 0x0B06_D000,
+  programs: Programs {
+    by_number: 0x052F_FC50,
+    finish: 0x03E0_9470,
+    add_slot: 0x0299_4200,
+    slot: 0x04DA_24A0,
+    add_reference: 0x01CC_36E0,
+    thread_by_number: 0x04F6_1F30,
+    store: 0x09DD_7BC8,
+    store_vtable: 0x0630_9050,
+    program_vtable: 0x0654_FD08,
+  },
 }];
 
 pub fn identify(headers: &PeHeaders) -> Option<&'static KnownBuild> {

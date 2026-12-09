@@ -7,8 +7,9 @@ use crate::{
   pe::{ImageView, SECTION_EXECUTE},
 };
 
-/// The start of the function every call of a method of a script goes through, the game's commands among them: it
-/// finds the method's handler by the method's index and calls it with a `CallContext`. Checked in IDA on build
+/// The start of the function a script's calls of the methods of the VM's own types go through: it finds the
+/// method's handler by the method's index and calls it with a `CallContext`. A script's calls of the game's
+/// commands do not: the interpreter calls a command's handler itself (0x3DE7411). Checked in IDA on build
 /// 1.0.2.1, where it is at RVA `0x3DE2250`, called from the interpreter loop (`0x3DE2550`) and from the VM's
 /// `invoke` (`0x3DE1F10`). Signature: `u32 (vm*, u32 method, u64* args, u64* ret, i32 argc)`, `argc` -1 for the
 /// method's own count. The `??` are the `jb` past the table lookup and the table's RIP-relative address.
@@ -85,13 +86,7 @@ pub fn frame_counter(image: &ImageView<'_>, handler: u32) -> Result<u32, VmError
   // The first call in the handler is the reader's; a byte that only looks like a call leads to code that is not it.
   (0..code.len().saturating_sub(4))
     .filter(|&at| code[at] == CALL_REL32)
-    .find_map(|at| {
-      let rel = i32::from_le_bytes(code[at + 1..at + 5].try_into().ok()?);
-      let reader = handler
-        .checked_add(u32::try_from(at + 5).ok()?)?
-        .checked_add_signed(rel)?;
-      counter_read_by(image, reader)
-    })
+    .find_map(|at| counter_read_by(image, call_target(image, handler, at)?))
     .ok_or(VmError::NotFound)
 }
 
@@ -102,4 +97,16 @@ fn counter_read_by(image: &ImageView<'_>, reader: u32) -> Option<u32> {
   }
   let disp = i32::from_le_bytes(code[2..6].try_into().ok()?);
   reader.checked_add(6)?.checked_add_signed(disp)
+}
+
+/// Where the `call rel32` at `at` bytes into the function at `function` leads.
+fn call_target(image: &ImageView<'_>, function: u32, at: usize) -> Option<u32> {
+  let code = image.slice(function, at + 5)?;
+  if code[at] != CALL_REL32 {
+    return None;
+  }
+  let rel = i32::from_le_bytes(code[at + 1..at + 5].try_into().ok()?);
+  function
+    .checked_add(u32::try_from(at + 5).ok()?)?
+    .checked_add_signed(rel)
 }
