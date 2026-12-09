@@ -58,8 +58,10 @@ zip's `examples` folder has two more, and `vi-scripthook.d.ts` makes another edi
 
 ## Build from source
 
-Windows, with Rust 1.94.0 (`rust-toolchain.toml` picks it), nightly rustfmt, and Node with pnpm for the desktop
-app's front end. The game's files are not in the repository; the tools look for them two folders above it.
+Windows, with Rust 1.94.0 (`rust-toolchain.toml` picks it), nightly rustfmt, the Visual Studio C++ build tools, and
+Node with pnpm for the desktop app's front end. RmlUi and FreeType are submodules: clone with `--recursive`, or run
+`git submodule update --init`. The game's files are not in the repository; the tools look for them two folders
+above it.
 
 ```powershell
 cargo xtask deploy
@@ -90,6 +92,7 @@ written by and what each crate does.
 | `vi-natives-gen`, `vi-natives` | The native prototypes of vi-decompiler turned into Rust wrappers, and what they need at run time. |
 | `vi-js` | The script engine: QuickJS realms, timers, imports between scripts, what each costs. |
 | `vi-link` | The named pipe between the scripthook and the programs that drive it. |
+| `vi-rml` | The scripts' documents: RmlUi, drawn into the game's own frames. [README](crates/vi-rml/README.md) |
 | `vi-scripthook` | The DLL in the game: the tick, the commands, the link. |
 | `vi-mcp` | The MCP server. [README](crates/vi-mcp/README.md) |
 | `vi-desktop` | The desktop app (Tauri). [README](crates/vi-desktop/README.md) |

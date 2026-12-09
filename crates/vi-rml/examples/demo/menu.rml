@@ -1,0 +1,21 @@
+<rml>
+<head>
+	<title>vi_rml demo</title>
+	<link type="text/rcss" href="menu.rcss"/>
+</head>
+<body>
+	<div id="menu">
+		<div id="title">vi_rml</div>
+		<div id="path">Main Menu · Головне меню</div>
+		<div id="row-0" class="row selected"><span>Player</span><span class="more">›</span></div>
+		<div id="row-1" class="row"><span>Vehicle</span><span class="more">›</span></div>
+		<div id="row-2" class="row"><span>Time &amp; Weather</span><span class="more">›</span></div>
+		<div id="row-3" class="row"><span>Noclip</span><span id="value-3" class="value on">On</span></div>
+		<div id="row-4" class="row"><span>Never wanted</span><span id="value-4" class="value">Off</span></div>
+		<div id="footer">
+			<span id="clock">not running</span>
+			<div id="dot"/>
+		</div>
+	</div>
+</body>
+</rml>

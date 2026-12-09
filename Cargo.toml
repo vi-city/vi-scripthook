@@ -34,13 +34,19 @@ vi-link = { path = "crates/vi-link" }
 vi-natives = { path = "crates/vi-natives" }
 vi-natives-gen = { path = "crates/vi-natives-gen" }
 vi-process = { path = "crates/vi-process" }
+vi-rml = { path = "crates/vi-rml" }
 
 # The HTTP server under `rmcp`'s HTTP transport, for `vi-mcp` alone.
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 # The link's named pipe: listener, streams and the pipe's access rights.
 interprocess = "2.4"
+# FreeType and RmlUi for `vi-rml`, compiled from their sources (its submodules): a crate of FreeType's would
+# build it, but tells no other build script where its headers are, and RmlUi needs them.
+cc = { version = "1", features = ["parallel"] }
 # Inline hooks on the game's functions: MinHook, the C library, built from the source the crate carries.
 minhook = "0.9"
+# The pictures an example of `vi-rml` writes.
+png = "0.18"
 # Telling `vi-desktop` when its folders change on disk, a burst of changes gathered into one.
 notify-debouncer-full = "0.6"
 parking_lot = "0.12"
@@ -63,6 +69,8 @@ toml = "1"
 tokio = { version = "1", features = ["rt", "macros", "io-std", "net"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+# Direct3D 12 by hand, for a test of `vi-rml` that presents frames of its own: `windows-sys` has no COM.
+windows = "0.62"
 windows-sys = "0.61"
 # The release package `cargo xtask dist` makes, for `xtask` alone. Deflate through zlib-rs, and nothing else.
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

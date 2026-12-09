@@ -19,6 +19,8 @@ Series build, run on Windows by larp, whose network commands are stubbed out: th
   on the game's script threads; F11 in the game's window reloads them. `crates/vi-js/README.md` says what a script
   sees and how the engine works, and is kept true to the code; `examples/` has scripts to copy there.
 - The toolchain is Rust 1.94.0 (`rust-toolchain.toml`). Nightly is used for rustfmt only.
+- RmlUi and FreeType are git submodules (`crates/vi-rml/vendor/`), compiled from source by that crate's `build.rs`:
+  a clone needs `git submodule update --init`. Nothing in them is edited here.
 
 Workspace layout. A crate appears with the work that fills it; no empty placeholder crates.
 
@@ -65,6 +67,13 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   `\\.\pipe\vi-scripthook` they cross as one line of JSON each way per connection (`pipe`: `Server`, `Client`). The
   pipe is open to its owner's programs on this machine only. Windows only. No game, no engine: its tests run a real
   pipe inside the test process.
+- `crates/vi-rml` (`vi-rml`): documents of RML and RCSS (RmlUi's HTML and CSS) drawn into a program's picture —
+  RmlUi with its documents, drawing into memory or a window (`ui`), laid over the frames its own process presents
+  by a hook on DXGI's `Present` (`in_frame`), or shown in a click-through window over another program's
+  (`overlay`, with `window`). Its C++ half is `cpp/`: the DirectX 11 surface RmlUi's own renderer draws on
+  (`surface`), the textures two devices share and the Direct3D 12 that lays a frame over a back buffer
+  (`frames`), and the plain C functions Rust calls (`vi_rml`, declared again in `ffi`). Windows only. Nothing
+  of the game or of the scripts. `crates/vi-rml/README.md` is kept true to the code.
 - `crates/vi-scripthook` (`vi-scripthook`, the DLL `vi_scripthook.dll`): the scripthook itself — finds the game's
   image among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
   (`handlers`), hooks the VM's dispatch of commands with MinHook (`PLAYER_PED_ID`'s handler where it is not found)
@@ -135,10 +144,13 @@ Hard requirements:
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
    `crates/vi-natives/src/generated/` (the generated wrappers) and `invoker.rs` (the host's function pointer);
    `crates/vi-js/src/bridge.rs` (a script's call of a command);
+   `crates/vi-rml/src/ffi.rs` and `ui.rs` (the C++ layer over RmlUi), `window.rs` (Windows' windows) and
+   `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
    of the game's handlers) and `tick.rs` (MinHook's hook, and the detour the game calls). Among the tests:
    `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs` and the `crates/vi-js/tests/` files
-   `scripts.rs`, `costs.rs`, `volume_component.rs` and `ped_interaction.rs`.
+   `scripts.rs`, `costs.rs`, `volume_component.rs` and `ped_interaction.rs`, and the `crates/vi-rml/tests/` files
+   `overlay.rs` and `in_frame.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.
