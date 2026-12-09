@@ -24,6 +24,8 @@ const DOES_ENTITY_EXIST: u64 = 0xD1F0_E988_2BD4_2914;
 const SET_HOUR_IN_EPOCH_SECONDS: u64 = 0xCE75_0273_2F02_8AF2;
 const FILL_KEYED_LOOKUP_RECORD_HEADER: u64 = 0xCF7B_019C_E3A9_2DC9;
 const GET_KEYED_RECORD_STATE_DWORDS: u64 = 0xF775_795F_F626_DC2A;
+const TRY_GET_SCOPED_PROP_PLACEMENT: u64 = 0xD8EC_7AB1_44E0_E2FC;
+const TRY_GET_SCOPED_SCENARIO_PLACEMENT: u64 = 0x03E9_775F_2B42_18A4;
 const REMOVE_WEAPON_FROM_PED_BY_GUID: u64 = 0x6E7E_EB7A_AE3C_48EA;
 const CONJUGATE_QUATERNION: u64 = 0xD428_C97C_C219_B340;
 
@@ -70,6 +72,14 @@ unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
         assert_eq!(args.len(), 2);
         assert_eq!(args[0], 42);
         *(args[1] as *mut [u32; 3]) = [0x12, 0x8000_0001, u32::MAX];
+        ret[0] = 1;
+      }
+      TRY_GET_SCOPED_PROP_PLACEMENT | TRY_GET_SCOPED_SCENARIO_PLACEMENT if args[0] == 42 => {
+        assert_eq!(args.len(), 3);
+        assert_eq!(args[1], 7);
+        let [xy, zw] = Vector3::new(1.25, -2.5, 3.75).to_cells();
+        let heading = u64::from((-1.5_f32).to_bits());
+        *(args[2] as *mut [u64; 6]) = [xy, zw, u64::MAX, heading, u64::MAX, u64::MAX];
         ret[0] = 1;
       }
       REMOVE_WEAPON_FROM_PED_BY_GUID if args[2] != 0 => ret[0] = (*(args[2] as *const [u64; 2]))[1],
@@ -524,6 +534,26 @@ fn keyed_record_state_returns_three_unsigned_fields() {
     .eval(
       "const [ok, state] = natives.getKeyedRecordStateDwords(42);
        return ok && state.first === 18 && state.second === 2147483649 && state.flags === 4294967295;",
+      None,
+      Instant::now(),
+    )
+    .expect("the code compiles");
+  assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
+}
+
+#[test]
+fn scoped_placement_returns_position_and_heading_for_both_commands() {
+  let engine = engine(&[]);
+  let id = engine
+    .eval(
+      "for (const lookup of [natives.tryGetScopedPropPlacement, natives.tryGetScopedScenarioPlacement]) {
+         const [ok, { position, heading }] = lookup(42, 7);
+         if (!ok || position.x !== 1.25 || position.y !== -2.5 || position.z !== 3.75 || heading !== -1.5)
+           return false;
+         const [found, empty] = lookup(0, 7);
+         if (found || empty.position.x !== 0 || empty.heading !== 0) return false;
+       }
+       return true;",
       None,
       Instant::now(),
     )

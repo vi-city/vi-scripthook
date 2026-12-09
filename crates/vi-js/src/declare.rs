@@ -16,6 +16,7 @@ type Vector3 = { x: number; y: number; z: number };
 /** Four numbers: a quaternion is one. */
 type Vector4 = { x: number; y: number; z: number; w: number };
 type KeyedRecordState = { first: number; second: number; flags: number };
+type ScopedPlacement = { position: Vector3; heading: number };
 declare const __gameType: unique symbol;
 /**
  * What tells a value of one of the game's types from a plain string, and from a value of another type. It is there
@@ -192,6 +193,7 @@ fn given_type(kind: Value) -> String {
     Value::Vector3 => "Vector3".to_owned(),
     Value::Vector4 => "Vector4".to_owned(),
     Value::KeyedRecordState => "KeyedRecordState".to_owned(),
+    Value::ScopedPlacement => "ScopedPlacement".to_owned(),
     Value::Opaque { name, cells: 2.. } => format!("{} | null", type_name(name)),
     Value::Opaque { name, .. } => type_name(name),
   }

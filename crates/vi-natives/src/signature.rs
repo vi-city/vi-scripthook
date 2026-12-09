@@ -23,6 +23,7 @@ pub enum Value {
   /// Four floats in two cells: a quaternion is one.
   Vector4,
   KeyedRecordState,
+  ScopedPlacement,
   /// A value that is only carried from one command to another: a handle, an identifier, a record. `name` is its type
   /// in the prototypes (`ped`, `inventoryId`). An entity is one of two cells; all zero names nothing.
   Opaque {
@@ -35,6 +36,7 @@ impl Value {
   pub fn cells(self) -> usize {
     match self {
       Value::Vector3 | Value::Vector4 | Value::KeyedRecordState => 2,
+      Value::ScopedPlacement => 6,
       Value::Opaque { cells, .. } => usize::from(cells),
       _ => 1,
     }

@@ -27,7 +27,7 @@ mod text;
 pub use generated::{NATIVES, SUBTYPES, commands, types};
 pub use handles::Subtype;
 pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
-pub use records::KeyedRecordState;
+pub use records::{KeyedRecordState, ScopedPlacement};
 pub use text::VmString;
 pub use vi_core::call::{Vector2, Vector3, Vector4};
 

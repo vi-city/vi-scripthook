@@ -46,6 +46,14 @@ fn values_are_declared_as_a_script_passes_and_gets_them() {
 #[test]
 fn what_a_command_writes_through_references_is_declared_as_an_array() {
   assert_eq!(
+    declared("TRY_GET_SCOPED_PROP_PLACEMENT"),
+    "tryGetScopedPropPlacement(propKey: number | bigint, placementKey: number | bigint): [boolean, ScopedPlacement]"
+  );
+  assert_eq!(
+    declared("TRY_GET_SCOPED_SCENARIO_PLACEMENT"),
+    "tryGetScopedScenarioPlacement(scenarioKey: number | bigint, placementKey: number | bigint): [boolean, ScopedPlacement]"
+  );
+  assert_eq!(
     declared("GET_KEYED_RECORD_STATE_DWORDS"),
     "getKeyedRecordStateDwords(lookupKey: number): [boolean, KeyedRecordState]"
   );
@@ -100,6 +108,7 @@ fn the_types_are_those_the_signatures_name() {
   let all = declare::types(vi_natives::NATIVES);
   assert!(all.contains("type Vector3 = { x: number; y: number; z: number };\n"));
   assert!(all.contains("type KeyedRecordState = { first: number; second: number; flags: number };\n"));
+  assert!(all.contains("type ScopedPlacement = { position: Vector3; heading: number };\n"));
   assert!(
     all.contains("/** `blip`: 16 hex digits, as a command gave it. */\ntype Blip = string & GameType<\"blip\">;\n")
   );

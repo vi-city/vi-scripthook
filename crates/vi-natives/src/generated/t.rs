@@ -9014,9 +9014,13 @@ pub unsafe fn try_get_scoped_entity_int(
 pub unsafe fn try_get_scoped_prop_placement(
   prop_key: u32,
   placement_key: u32,
-  placement: *mut ::core::ffi::c_void,
+  placement: &mut crate::ScopedPlacement,
 ) -> bool {
-  let mut __args = [u64::from(prop_key), u64::from(placement_key), placement as u64];
+  let mut __args = [
+    u64::from(prop_key),
+    u64::from(placement_key),
+    ::core::ptr::from_mut(placement) as u64,
+  ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD8EC7AB144E0E2FC, &mut __args, &mut __ret) };
@@ -9055,9 +9059,13 @@ pub unsafe fn try_get_scoped_record_by_key_pair(
 pub unsafe fn try_get_scoped_scenario_placement(
   scenario_key: u32,
   placement_key: u32,
-  placement: *mut ::core::ffi::c_void,
+  placement: &mut crate::ScopedPlacement,
 ) -> bool {
-  let mut __args = [u64::from(scenario_key), u64::from(placement_key), placement as u64];
+  let mut __args = [
+    u64::from(scenario_key),
+    u64::from(placement_key),
+    ::core::ptr::from_mut(placement) as u64,
+  ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x03E9775F2B4218A4, &mut __args, &mut __ret) };

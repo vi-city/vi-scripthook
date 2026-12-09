@@ -7,6 +7,7 @@
 //! | a whole number of 64 bits, hash64, cell     | bigint (a number is taken too)                            |
 //! | vector2, vector3, vector4 and quaternion    | `{ x, y }`, `{ x, y, z }`, `{ x, y, z, w }`               |
 //! | keyedRecordState                           | `{ first, second, flags }`                                |
+//! | scopedPlacement                            | output object `{ position, heading }`                    |
 //! | vmString                                    | string                                                    |
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
@@ -14,7 +15,7 @@
 use rquickjs::{BigInt, Ctx, Exception, Object, Value};
 use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};
-use vi_natives::{KeyedRecordState, signature::Value as Kind};
+use vi_natives::{KeyedRecordState, ScopedPlacement, signature::Value as Kind};
 
 /// The cells of a call. Nearly every command takes fewer than these hold in place, so a call asks the heap for none.
 pub type Cells = SmallVec<[u64; 16]>;
@@ -136,6 +137,10 @@ pub fn push_cells<'js>(
       cells.extend(state.to_cells());
       Ok(())
     }
+    Kind::ScopedPlacement => Err(Exception::throw_type(
+      ctx,
+      &format!("{name}: scoped placement is output-only"),
+    )),
     Kind::Opaque { name: ty, cells: count } => {
       let count = usize::from(count);
       push_opaque(value, count, cells).ok_or_else(|| {
@@ -191,6 +196,14 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
       record.set("first", f64::from(state.first))?;
       record.set("second", f64::from(state.second))?;
       record.set("flags", f64::from(state.flags))?;
+      record.into_value()
+    }
+    Kind::ScopedPlacement => {
+      let placement = ScopedPlacement::from_cells(std::array::from_fn(|index| cells[index]));
+      let Vector3 { x, y, z, .. } = placement.position();
+      let record = Object::new(ctx.clone())?;
+      record.set("position", object(ctx, &[("x", x), ("y", y), ("z", z)])?)?;
+      record.set("heading", f64::from(placement.heading()))?;
       record.into_value()
     }
     Kind::Opaque { cells: count, .. } => {

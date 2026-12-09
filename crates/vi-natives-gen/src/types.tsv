@@ -271,6 +271,7 @@ scopedCommandPayload	4	32
 scopedEntityQuery	29	228
 scopedEntitySelection	3	22
 scopedEntryInformation	6	48
+scopedPlacement	6	48
 scopedRecordSnapshot	10	80
 scopedRecordTaggedValue	2	12
 scriptAreaEntryData	32	256

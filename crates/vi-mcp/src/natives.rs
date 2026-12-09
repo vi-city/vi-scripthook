@@ -191,6 +191,7 @@ fn value_words(value: Value) -> String {
     Value::Vector3 => "vector3".to_owned(),
     Value::Vector4 => "vector4 or quaternion".to_owned(),
     Value::KeyedRecordState => "keyed record state: three unsigned 32-bit fields".to_owned(),
+    Value::ScopedPlacement => "scoped placement { position, heading }".to_owned(),
     Value::Opaque { name, cells } => format!("{name}, {cells} cell(s) a script only carries"),
   }
 }
