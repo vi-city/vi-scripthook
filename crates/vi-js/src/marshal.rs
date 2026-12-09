@@ -22,10 +22,12 @@
 mod descriptors;
 mod input_records;
 mod packed_records;
+mod shape_tests;
 mod spatial_requests;
 
 pub(super) use input_records::ParsedInputRecord;
 use rquickjs::{Array, BigInt, Ctx, Exception, Object, Value};
+pub(super) use shape_tests::shape_test_entity_list;
 use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};
 use vi_natives::{

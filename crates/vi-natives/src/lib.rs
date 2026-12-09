@@ -24,6 +24,7 @@ mod handles;
 mod input_records;
 mod invoker;
 mod records;
+mod shape_tests;
 pub mod signature;
 mod spatial_requests;
 mod text;
@@ -43,6 +44,7 @@ pub use records::{
   ScopedPlacement, SharedState24, SkyCameraSwitchParameters, SpatialContextPositions, UiQueueMessage,
   VolumeComponent30Data, WorldSample,
 };
+pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
 pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
 pub use text::VmString;
 pub use vi_core::call::{Vector2, Vector3, Vector4};

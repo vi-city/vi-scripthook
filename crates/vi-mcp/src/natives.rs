@@ -215,6 +215,7 @@ fn param_words(param: Param) -> String {
     Param::Text => "a string".to_owned(),
     Param::ByteBufferOut { .. } => "an output byte buffer sized by another argument".to_owned(),
     Param::InputRecord(record) => format!("a {record:?} input record"),
+    Param::ShapeTestEntityList => "an array of Entity handles to ignore".to_owned(),
     Param::Pointer => "a raw pointer, which a script cannot pass".to_owned(),
     Param::Reference { pointee, access, .. } => {
       let how = match access {

@@ -198,6 +198,10 @@ A negative `radius` selects the preset supplied in `radiusPreset`.
 The bridge passes the first five `groupKeys` and first sixteen `overrideKeys`. Use an empty array for no keys.
 `requestVolumeLock` takes that record as `collection` along with the DWORDs at byte offsets 48 and 72.
 
+`startShapeTestBoxWithIgnoredEntities(position, dimensions, rotation, ignoredEntities, rotationOrder, traceFlags, options)`
+takes an array of Entity handles and returns a ShapeTestId for `getShapeTestResult`. Pass `[]` when no entities
+should be ignored.
+
 The descriptor commands accept `descriptor: { guid, registryId }`. A nonzero `registryId` selects the registry
 entry by ID. Set it to zero to select by GUID. `tryQueueDescriptorRequest` uses the volume handle from
 `getVolumeIdByKey`, or `null` when the request supplies the alternative DWORD at byte offset 24.

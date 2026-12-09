@@ -250,6 +250,20 @@ fn spatial_requests_declare_their_records_and_nested_keys() {
 }
 
 #[test]
+fn shape_test_declares_an_entity_list_and_a_pollable_id() {
+  let native = native("START_SHAPE_TEST_BOX_WITH_IGNORED_ENTITIES");
+  assert_eq!(
+    declare::signature(native).as_deref(),
+    Some(
+      "(position: Vector3, dimensions: Vector3, rotation: Vector3, ignoredEntities: readonly Entity[], rotationOrder: number, traceFlags: number, options: number): ShapeTestId"
+    )
+  );
+  let types = declare::types([native]);
+  assert!(types.contains("type Entity = "));
+  assert!(types.contains("type ShapeTestId = "));
+}
+
+#[test]
 fn world_sample_is_a_typed_output() {
   let native = native("FIND_RANDOM_WORLD_SAMPLE_AT_COORD");
   assert_eq!(

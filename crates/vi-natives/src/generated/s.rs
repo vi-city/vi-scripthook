@@ -23710,8 +23710,8 @@ pub unsafe fn start_shape_test_box(
   crate::types::ShapeTestId(__ret)
 }
 
-/// `START_SHAPE_TEST_BOX_WITH_IGNORED_ENTITIES` (`0x50842C300C43409C`), name confidence 96 of 100. Returns the signed
-/// identifier produced by the spatial query, or zero if no record was created.
+/// `START_SHAPE_TEST_BOX_WITH_IGNORED_ENTITIES` (`0x50842C300C43409C`), name confidence 96 of 100. Starts a box shape
+/// test with an ignore list and returns its ID for polling, or zero when no query was created.
 ///
 /// # Safety
 ///
@@ -23721,11 +23721,11 @@ pub unsafe fn start_shape_test_box_with_ignored_entities(
   position: crate::Vector3,
   dimensions: crate::Vector3,
   rotation: crate::Vector3,
-  ignored_entities: *mut ::core::ffi::c_void,
-  mode: u32,
-  flags: u32,
+  ignored_entities: &crate::ShapeTestEntityList,
   rotation_order: u32,
-) -> i32 {
+  trace_flags: u32,
+  options: u32,
+) -> crate::types::ShapeTestId {
   let __p0 = position.to_cells();
   let __p1 = dimensions.to_cells();
   let __p2 = rotation.to_cells();
@@ -23736,15 +23736,15 @@ pub unsafe fn start_shape_test_box_with_ignored_entities(
     __p1[1],
     __p2[0],
     __p2[1],
-    ignored_entities as u64,
-    u64::from(mode),
-    u64::from(flags),
+    ignored_entities.as_ptr() as u64,
     u64::from(rotation_order),
+    u64::from(trace_flags),
+    u64::from(options),
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x50842C300C43409C, &mut __args, &mut __ret) };
-  __ret[0] as i32
+  crate::types::ShapeTestId(__ret)
 }
 
 /// `START_SHAPE_TEST_CAPSULE` (`0x7075537FD7A862E4`), name confidence 99 of 100. ID for polling the issued capsule

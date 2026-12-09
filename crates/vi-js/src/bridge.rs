@@ -17,7 +17,7 @@ use rquickjs::{Array, Ctx, Exception, Function, Object, TypedArray, Value, funct
 use smallvec::SmallVec;
 use tracing::error;
 use vi_natives::{
-  NativeInfo, Parameter, VmString,
+  NativeInfo, Parameter, ShapeTestEntityList, VmString,
   signature::{Access, Param, Value as Kind},
 };
 
@@ -69,6 +69,7 @@ enum Passed {
   Cells(usize, usize),
   Text(usize),
   InputRecord(usize),
+  EntityList(usize),
   /// The address of a cell of the slots.
   Slot(usize),
   ByteBuffer(usize),
@@ -89,6 +90,7 @@ struct Laid<'js> {
   values: Cells,
   texts: SmallVec<[CString; 2]>,
   input_records: SmallVec<[ParsedInputRecord; 1]>,
+  entity_lists: SmallVec<[ShapeTestEntityList; 1]>,
   /// What the references point at: zero where the script passed nothing.
   slots: Cells,
   slot_alignment: usize,
@@ -179,6 +181,31 @@ fn byte_buffer<'js>(
   TypedArray::from_value(array)
 }
 
+fn lay_value<'js>(
+  ctx: &Ctx<'js>,
+  native: &NativeInfo,
+  name: &str,
+  kind: Kind,
+  given: Option<&Value<'js>>,
+  cells: &mut Cells,
+) -> rquickjs::Result<Passed> {
+  // The all-zero multi-cell handle is how the VM represents a missing object.
+  let null = Value::new_null(ctx.clone());
+  let given = match given {
+    None if matches!(kind, Kind::Opaque { cells: 2.., .. }) => &null,
+    None => {
+      return Err(Exception::throw_type(
+        ctx,
+        &format!("{}: {name} is missing", native.name),
+      ));
+    }
+    Some(given) => given,
+  };
+  let at = cells.len();
+  marshal::push_cells(ctx, name, kind, given, cells)?;
+  Ok(Passed::Cells(at, kind.cells()))
+}
+
 fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Laid<'js>> {
   let fail = |message: String| Exception::throw_type(ctx, &message);
   let mut arguments = args.iter();
@@ -231,18 +258,14 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
           .push(ParsedInputRecord::parse(ctx, name, record, given)?);
         Passed::InputRecord(index)
       }
-      // Null is a value of its own for a kind that has one: an entity that is none.
-      (Param::Value(kind), given) => {
-        let null = Value::new_null(ctx.clone());
-        let given = match given {
-          None if matches!(kind, Kind::Opaque { cells: 2.., .. }) => &null,
-          None => return Err(fail(format!("{}: {name} is missing", native.name))),
-          Some(given) => given,
-        };
-        let at = laid.values.len();
-        marshal::push_cells(ctx, name, kind, given, &mut laid.values)?;
-        Passed::Cells(at, kind.cells())
+      (Param::ShapeTestEntityList, given) => {
+        let given = given.ok_or_else(|| fail(format!("{}: {name} is missing", native.name)))?;
+        laid
+          .entity_lists
+          .push(marshal::shape_test_entity_list(ctx, name, given)?);
+        Passed::EntityList(laid.entity_lists.len() - 1)
       }
+      (Param::Value(kind), given) => lay_value(ctx, native, name, kind, given, &mut laid.values)?,
       (Param::Text, given) => {
         let text = given.and_then(Value::as_string).and_then(|text| text.to_string().ok());
         let text = text.and_then(|text| CString::new(text).ok());
@@ -283,6 +306,7 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
       Passed::Cells(at, count) => cells.extend_from_slice(&laid.values[at..at + count]),
       Passed::Text(index) => cells.push(strings[index].as_cell()),
       Passed::InputRecord(index) => cells.push(records[index].as_ptr() as u64),
+      Passed::EntityList(index) => cells.push(laid.entity_lists[index].as_ptr() as u64),
       Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
       Passed::ByteBuffer(index) => {
         let bytes = laid.byte_buffers[index]

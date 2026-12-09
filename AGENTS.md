@@ -140,7 +140,8 @@ Hard requirements:
    `crates/vi-core/tests/call.rs`, `crates/vi-natives/tests/wrappers.rs` and the `crates/vi-js/tests/` files
    `scripts.rs`, `costs.rs`, `volume_component.rs`, `ped_interaction.rs`, `interaction_target.rs` and
    `fixed_output_records.rs`, `sized_output_buffer.rs`, `native_input_records.rs`, `native_dword_records.rs` and
-   `camera_event_records.rs`, `native_embedded_records.rs`, `native_descriptors.rs`, `spatial_requests.rs`.
+   `camera_event_records.rs`, `native_embedded_records.rs`, `native_descriptors.rs`, `spatial_requests.rs` and
+   `shape_test_entities.rs`.
 9. Domain types enforce their invariants through constructors; fields are public only on plain records that have none
    (what a file's headers say, the game's own layouts).
 10. Locks: `parking_lot::{Mutex, RwLock}` for short synchronous sections. Never `std::sync::Mutex`.
