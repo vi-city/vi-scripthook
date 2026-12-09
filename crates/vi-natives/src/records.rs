@@ -1,4 +1,7 @@
-use crate::Vector3;
+use crate::{
+  Vector3,
+  types::{Entity, Guid128},
+};
 
 // Build 1.0.2.1, IDA 0x142AFAFC0: three DWORDs at +0x00, +0x04 and +0x08, with shared flags ORed into the last.
 #[repr(C)]
@@ -74,5 +77,38 @@ impl VolumeComponent30Data {
 
   pub fn status(&self) -> bool {
     self.0[5] as u8 != 0
+  }
+}
+
+// Build 1.0.2.1, IDA 0x143C2AA10 and 0x143C2A890: the handle writer at 0x1402A6520 takes +0x04,
+// the GUID writer at 0x141079700 takes +0x14, and the final DWORD at +0x24 is written directly.
+#[repr(transparent)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct PedInteractionTask([u64; 5]);
+
+impl PedInteractionTask {
+  pub fn from_cells(cells: [u64; 5]) -> Self {
+    Self(cells)
+  }
+
+  pub fn to_cells(self) -> [u64; 5] {
+    self.0
+  }
+
+  fn pair_after_dword(&self, cell: usize) -> [u64; 2] {
+    let [low, middle, high] = [self.0[cell], self.0[cell + 1], self.0[cell + 2]];
+    [low >> 32 | middle << 32, middle >> 32 | high << 32]
+  }
+
+  pub fn entity(&self) -> Entity {
+    Entity(self.pair_after_dword(0))
+  }
+
+  pub fn guid(&self) -> Guid128 {
+    Guid128(self.pair_after_dword(2))
+  }
+
+  pub fn state_value(&self) -> i32 {
+    (self.0[4] >> 32) as i32
   }
 }

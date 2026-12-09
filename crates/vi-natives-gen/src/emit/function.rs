@@ -56,6 +56,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::KeyedRecordState => "crate::KeyedRecordState".to_owned(),
     Plain::ScopedPlacement => "crate::ScopedPlacement".to_owned(),
     Plain::VolumeComponent30Data => "crate::VolumeComponent30Data".to_owned(),
+    Plain::PedInteractionTask => "crate::PedInteractionTask".to_owned(),
     Plain::Opaque { name, .. } => format!("crate::types::{}", names::type_name(name)),
   }
 }
@@ -91,7 +92,8 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::Vector4
     | Plain::KeyedRecordState
     | Plain::ScopedPlacement
-    | Plain::VolumeComponent30Data => Passing {
+    | Plain::VolumeComponent30Data
+    | Plain::PedInteractionTask => Passing {
       before: vec![format!("let {local} = {name}.to_cells();")],
       cells: (0..plain.cells()).map(|cell| format!("{local}[{cell}]")).collect(),
       after: Vec::new(),
@@ -210,7 +212,8 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::Vector4
     | Plain::KeyedRecordState
     | Plain::ScopedPlacement
-    | Plain::VolumeComponent30Data => {
+    | Plain::VolumeComponent30Data
+    | Plain::PedInteractionTask => {
       format!("{}::from_cells(__ret)", plain_type(plain))
     }
     Plain::Opaque { .. } => format!("{}(__ret)", plain_type(plain)),

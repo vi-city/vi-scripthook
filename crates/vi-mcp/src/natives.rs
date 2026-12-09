@@ -193,6 +193,7 @@ fn value_words(value: Value) -> String {
     Value::KeyedRecordState => "keyed record state: three unsigned 32-bit fields".to_owned(),
     Value::ScopedPlacement => "scoped placement { position, heading }".to_owned(),
     Value::VolumeComponent30Data => "volume component data { position, key, status }".to_owned(),
+    Value::PedInteractionTask => "ped interaction task { entity, guid, stateValue }".to_owned(),
     Value::Opaque { name, cells } => format!("{name}, {cells} cell(s) a script only carries"),
   }
 }

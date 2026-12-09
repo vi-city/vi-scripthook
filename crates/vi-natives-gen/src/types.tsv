@@ -232,6 +232,7 @@ pedComponentThresholds	3	20
 pedControllerParameters	7	56
 pedGroup	2	16
 pedInteractionStateData	10	80
+pedInteractionTask	5	40
 pedLinkedSpatialTaskParameters	10	80
 pedSpatialTaskParameters	16	128
 pedStateParameters	6	48

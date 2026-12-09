@@ -9,6 +9,7 @@
 //! | keyedRecordState                           | `{ first, second, flags }`                                |
 //! | scopedPlacement                            | output object `{ position, heading }`                    |
 //! | volumeComponent30Data                      | output object `{ position, key, status }`                |
+//! | pedInteractionTask                         | output object `{ entity, guid, stateValue }`             |
 //! | vmString                                    | string                                                    |
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
@@ -16,7 +17,9 @@
 use rquickjs::{BigInt, Ctx, Exception, Object, Value};
 use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};
-use vi_natives::{KeyedRecordState, ScopedPlacement, VolumeComponent30Data, signature::Value as Kind};
+use vi_natives::{
+  KeyedRecordState, PedInteractionTask, ScopedPlacement, VolumeComponent30Data, signature::Value as Kind,
+};
 
 /// The cells of a call. Nearly every command takes fewer than these hold in place, so a call asks the heap for none.
 pub type Cells = SmallVec<[u64; 16]>;
@@ -138,7 +141,7 @@ pub fn push_cells<'js>(
       cells.extend(state.to_cells());
       Ok(())
     }
-    Kind::ScopedPlacement | Kind::VolumeComponent30Data => Err(Exception::throw_type(
+    Kind::ScopedPlacement | Kind::VolumeComponent30Data | Kind::PedInteractionTask => Err(Exception::throw_type(
       ctx,
       &format!("{name}: this record is output-only"),
     )),
@@ -214,6 +217,34 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
       record.set("position", object(ctx, &[("x", x), ("y", y), ("z", z)])?)?;
       record.set("key", f64::from(data.key()))?;
       record.set("status", data.status())?;
+      record.into_value()
+    }
+    Kind::PedInteractionTask => {
+      let task = PedInteractionTask::from_cells(std::array::from_fn(|index| cells[index]));
+      let record = Object::new(ctx.clone())?;
+      record.set(
+        "entity",
+        from_cells(
+          ctx,
+          Kind::Opaque {
+            name: "entity",
+            cells: 2,
+          },
+          &task.entity().0,
+        )?,
+      )?;
+      record.set(
+        "guid",
+        from_cells(
+          ctx,
+          Kind::Opaque {
+            name: "guid128",
+            cells: 2,
+          },
+          &task.guid().0,
+        )?,
+      )?;
+      record.set("stateValue", task.state_value())?;
       record.into_value()
     }
     Kind::Opaque { cells: count, .. } => {

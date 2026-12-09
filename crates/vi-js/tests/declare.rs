@@ -46,6 +46,14 @@ fn values_are_declared_as_a_script_passes_and_gets_them() {
 #[test]
 fn what_a_command_writes_through_references_is_declared_as_an_array() {
   assert_eq!(
+    declared("TRY_GET_PED_INTERACTION_TASK_C9843C43"),
+    "tryGetPedInteractionTaskC9843c43(ped: Ped | null): [boolean, PedInteractionTask]"
+  );
+  assert_eq!(
+    declared("TRY_GET_PED_INTERACTION_TASK_E4B1CF68"),
+    "tryGetPedInteractionTaskE4b1cf68(ped: Ped | null): [boolean, PedInteractionTask]"
+  );
+  assert_eq!(
     declared("TRY_GET_VOLUME_COMPONENT_30_DATA"),
     "tryGetVolumeComponent30Data(volume: VolumeId): [boolean, VolumeComponent30Data]"
   );
@@ -114,6 +122,13 @@ fn the_types_are_those_the_signatures_name() {
   assert!(all.contains("type KeyedRecordState = { first: number; second: number; flags: number };\n"));
   assert!(all.contains("type ScopedPlacement = { position: Vector3; heading: number };\n"));
   assert!(all.contains("type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };\n"));
+  let interaction = declare::types([native("TRY_GET_PED_INTERACTION_TASK_C9843C43")]);
+  assert!(
+    interaction
+      .contains("type PedInteractionTask = { entity: Entity | null; guid: Guid128 | null; stateValue: number };\n")
+  );
+  assert!(interaction.contains("type Entity = "));
+  assert!(interaction.contains("type Guid128 = "));
   assert!(
     all.contains("/** `blip`: 16 hex digits, as a command gave it. */\ntype Blip = string & GameType<\"blip\">;\n")
   );

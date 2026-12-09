@@ -8266,9 +8266,9 @@ pub unsafe fn try_get_ped_component_float_808(ped: crate::types::Ped, value: &mu
 #[inline]
 pub unsafe fn try_get_ped_interaction_task_c9843c43(
   ped: crate::types::Ped,
-  interaction: *mut ::core::ffi::c_void,
+  interaction: &mut crate::PedInteractionTask,
 ) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], interaction as u64];
+  let mut __args = [ped.0[0], ped.0[1], ::core::ptr::from_mut(interaction) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x2479A6CCC3FDE36C, &mut __args, &mut __ret) };
@@ -8284,9 +8284,9 @@ pub unsafe fn try_get_ped_interaction_task_c9843c43(
 #[inline]
 pub unsafe fn try_get_ped_interaction_task_e4b1cf68(
   ped: crate::types::Ped,
-  interaction: *mut ::core::ffi::c_void,
+  interaction: &mut crate::PedInteractionTask,
 ) -> bool {
-  let mut __args = [ped.0[0], ped.0[1], interaction as u64];
+  let mut __args = [ped.0[0], ped.0[1], ::core::ptr::from_mut(interaction) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE50CC3D9642FC865, &mut __args, &mut __ret) };

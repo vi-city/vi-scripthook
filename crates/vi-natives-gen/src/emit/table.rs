@@ -16,6 +16,7 @@ fn value(plain: Plain) -> String {
     Plain::KeyedRecordState => "V::KeyedRecordState".to_owned(),
     Plain::ScopedPlacement => "V::ScopedPlacement".to_owned(),
     Plain::VolumeComponent30Data => "V::VolumeComponent30Data".to_owned(),
+    Plain::PedInteractionTask => "V::PedInteractionTask".to_owned(),
     Plain::Opaque { name, cells } => format!("V::Opaque {{ name: \"{name}\", cells: {cells} }}"),
   }
 }
