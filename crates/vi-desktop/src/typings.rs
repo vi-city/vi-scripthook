@@ -2,8 +2,8 @@ use std::fmt::Write;
 
 use vi_js::declare;
 use vi_natives::{
-  NATIVES, NativeInfo,
-  signature::{Access, Param, Value},
+  NATIVES, NativeInfo, Parameter,
+  signature::{Access, Param, TaskResult, Value},
 };
 
 const GLOBALS: &str = "
@@ -34,6 +34,47 @@ declare function clearTimeout(id: number | undefined): void;
 declare function clearInterval(id: number | undefined): void;
 /** Stops what `setTimeout`, `setInterval` or `setTick` started. */
 declare function clearTick(id: number | undefined): void;
+
+/** What a signal's listeners are called with. */
+interface AbortEvent {
+  readonly type: \"abort\";
+  readonly target: AbortSignal;
+  readonly currentTarget: AbortSignal;
+}
+
+/**
+ * Says to whoever it was handed to that the work should stop, as on the web. An `AbortController` has one; the
+ * others are made by `AbortSignal.abort`, `AbortSignal.timeout` and `AbortSignal.any`.
+ */
+declare class AbortSignal {
+  private constructor();
+  readonly aborted: boolean;
+  /**
+   * What it was aborted with: what `abort` was given, or else a `DOMException` named `AbortError`, `TimeoutError`
+   * after a timeout. `undefined` until then.
+   */
+  readonly reason: any;
+  /** Called when it aborts, among the listeners. */
+  onabort: ((this: AbortSignal, event: AbortEvent) => void) | null;
+  /** Throws `reason` once it is aborted. */
+  throwIfAborted(): void;
+  /** Calls `listener` when it aborts, once, in the order the listeners were added. `abort` is its only event. */
+  addEventListener(type: \"abort\", listener: (this: AbortSignal, event: AbortEvent) => void): void;
+  removeEventListener(type: \"abort\", listener: (this: AbortSignal, event: AbortEvent) => void): void;
+  /** A signal that is aborted already. */
+  static abort(reason?: unknown): AbortSignal;
+  /** A signal that aborts in the first frame at least `ms` later. It is a timeout of the script until then. */
+  static timeout(ms: number): AbortSignal;
+  /** A signal that aborts when the first of `signals` does, with its reason. */
+  static any(signals: Iterable<AbortSignal>): AbortSignal;
+}
+
+/** Aborts its `signal`, which is handed to what should be stoppable. */
+declare class AbortController {
+  readonly signal: AbortSignal;
+  /** Aborts the signal and calls its listeners, the first time. `reason` is what the signal then holds. */
+  abort(reason?: unknown): void;
+}
 
 /**
  * The keyboard and the mouse's buttons, while the game's window is in front. What is asked is answered for the
@@ -68,6 +109,43 @@ declare const mouse: {
   position(): { x: number; y: number } | null;
 };
 
+/**
+ * Documents shown in the game's picture: menus and the like, written in RML and RCSS (RmlUi's HTML and CSS) and
+ * drawn over every frame of the game. A document is known by the number `load` gives.
+ *
+ * What is asked is done before the next frame is drawn, and not waited for: what fails then (a file that is no
+ * document, an id no element has) is said in the log, not thrown. A script's documents are closed with the script,
+ * and a snippet's when its run is stopped.
+ * `[ui] enabled = false` in `vi_scripthook_conf.toml` turns it off; off, these throw.
+ */
+declare const ui: {
+  /**
+   * Loads the document of an `.rml` file and shows it. A script that is a folder names a file of its folder
+   * (`menu.rml`); any script may give a full path. Text is in the font family `Segoe UI`, or in one `loadFont`
+   * brought.
+   */
+  load(file: string): number;
+  /**
+   * Brings the font of a `.ttf` or `.otf` file, named as `load` names a file. Documents loaded afterwards name it
+   * in `font-family` by the family the file says it is, and pick among a family's files by `font-weight` and
+   * `font-style`. It stays for as long as the game runs.
+   */
+  loadFont(file: string): void;
+  /** Closes a document this script loaded. */
+  close(document: number): void;
+  /** Shows a document, or hides it with all it holds. */
+  show(document: number, visible: boolean): void;
+  /** Replaces what is inside the element of this id with `rml`. */
+  setContent(document: number, id: string, rml: string): void;
+  /** Gives the element of this id a class, or takes it away. */
+  setClass(document: number, id: string, name: string, on: boolean): void;
+  /**
+   * Sets one property of the element's own style, written as a style sheet writes it: `left` and `120px`. For what
+   * changes every frame, such as where an element is; what a class can say belongs in the style sheet.
+   */
+  setStyle(document: number, id: string, property: string, value: string): void;
+};
+
 /** Written to `vi_scripthook.log`, and shown in the console. */
 declare const console: {
   log(...values: unknown[]): void;
@@ -83,6 +161,7 @@ pub fn declarations() -> String {
   text.push_str("\n/** The game's commands. */\ndeclare const natives: {\n");
   for native in NATIVES {
     member(&mut text, native);
+    raw_member(&mut text, native);
     for other in declare::aliases(native) {
       alias(&mut text, native, &other);
     }
@@ -108,7 +187,12 @@ fn member(text: &mut String, native: &NativeInfo) {
   }
   let mut tags = String::new();
   // Writing to a `String` cannot fail.
-  for (param, note) in parameter_notes(native) {
+  let mut notes = parameter_notes(declare::own_parameters(native));
+  if native.task.is_some() {
+    let signal = "an `AbortSignal` that cancels the task when it aborts, if the script wants one";
+    notes.push((declare::SIGNAL.to_owned(), signal.to_owned()));
+  }
+  for (param, note) in notes {
     let _ = writeln!(tags, "   * @param {param} {note}");
   }
   if let Some(note) = return_note(native) {
@@ -140,13 +224,41 @@ fn alias(text: &mut String, native: &NativeInfo, alias: &str) {
     text,
     "  /**\n   * @deprecated Another name for `{name}`, the same command: use that.\n   */\n  {alias}{signature};"
   );
+  if let Some(signature) = declare::raw_signature(native) {
+    let _ = writeln!(
+      text,
+      "  /**\n   * @deprecated Another name for `{}`, the same command: use that.\n   */\n  {}{signature};",
+      declare::raw_name(&name),
+      declare::raw_name(alias)
+    );
+  }
+}
+
+/// An async command once more, as the member that takes all the command does and gives its task.
+fn raw_member(text: &mut String, native: &NativeInfo) {
+  let Some(signature) = declare::raw_signature(native) else {
+    return;
+  };
+  let name = declare::name(native);
+  let mut tags = String::new();
+  // Writing to a `String` cannot fail.
+  for (param, note) in parameter_notes(native.params) {
+    let _ = writeln!(tags, "   * @param {param} {note}");
+  }
+  let _ = writeln!(
+    text,
+    "  /**\n   * `{}` as the game's own scripts call it: with the index of the type of its task, and giving the \
+     task. `{name}` works that index out and gives a promise.\n   *\n{tags}   * @returns the task: its `status`, \
+     and `cells(count)` of its result\n   */\n  {}{signature};",
+    native.name,
+    declare::raw_name(&name)
+  );
 }
 
 /// What each parameter a script passes is, in a few words, in the order it passes them.
-fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
-  native
-    .params
-    .iter()
+fn parameter_notes<'a>(parameters: impl IntoIterator<Item = &'a Parameter>) -> Vec<(String, String)> {
+  parameters
+    .into_iter()
     .filter_map(|parameter| {
       let note = match parameter.param {
         Param::Value(kind) => value_note(kind),
@@ -185,6 +297,13 @@ fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
 }
 
 fn return_note(native: &NativeInfo) -> Option<String> {
+  if let Some(of) = native.task {
+    return Some(match of.result() {
+      TaskResult::Nothing => "a promise that settles when the game ends the task".to_owned(),
+      TaskResult::Value { value, .. } => format!("a promise of {}", value_note(value)),
+      TaskResult::Boxed => "a promise of the cells of the struct the task's result refers to, or of `null`".to_owned(),
+    });
+  }
   let written: Vec<String> = native
     .params
     .iter()
@@ -230,6 +349,7 @@ fn value_note(kind: Value) -> String {
     Value::ScopedPlacement => "a scoped placement { position, heading }".to_owned(),
     Value::VolumeComponent30Data => "volume component data { position, key, status }".to_owned(),
     Value::PedInteractionTask => "a ped interaction task { entity, guid, stateValue }".to_owned(),
+    Value::CancellationToken => "an `AbortSignal` that cancels the command's task when it aborts, or `null`".to_owned(),
     Value::InteractionTargetState => "an interaction target { entity, relativePosition, position }".to_owned(),
     Value::KeyedRecordData => "a keyed record { position, typeHash }".to_owned(),
     Value::ScriptContextSlotFlags => "script context flags { flags, groups, extraFlags }".to_owned(),

@@ -25,6 +25,7 @@
 //!   bridge uses the host's managed output scope and copies the fields.
 
 mod buffer;
+mod cancellation;
 mod descriptors;
 mod entity_reference;
 mod generated;
@@ -43,9 +44,13 @@ pub mod signature;
 mod spatial_requests;
 mod tagged_parameter;
 mod task_requests;
+mod tasks;
 mod text;
 
 pub use buffer::ByteBufferLengthError;
+pub use cancellation::{
+  CancellationSource, CancellationToken, MakeSource, Source, SourcesAlreadySet, WeakCancellationSource, set_sources,
+};
 pub use descriptors::{
   DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, ObjectComponentSpatialDescriptor,
   TaskSlotPositionMode, TaskSlotTarget, TrackedLookupRecord,
@@ -53,7 +58,7 @@ pub use descriptors::{
 pub use entity_reference::{
   EntityReference, EntityResolver, EntityResolverAlreadySet, EntityResolverUnavailable, set_entity_resolver,
 };
-pub use generated::{NATIVES, SUBTYPES, commands, types};
+pub use generated::{NATIVES, SUBTYPES, TASK_TYPES, commands, types};
 pub use handles::Subtype;
 pub use hash32_array::{Hash32ArrayError, PackedHash32Array};
 pub use input_records::{
@@ -83,6 +88,9 @@ pub use task_requests::{
   IkPointAtParameters, ItemInteractionStartParameters, MeleeTaskParameters, SpecialAbilityParameters,
   SpecialAbilitySlot, TransportEntryParameters,
 };
+pub use tasks::{
+  Boxed, HeldTask, PLAIN_TASK, TaskHost, TaskType, TasksAlreadySet, adopt, set_tasks, type_index, type_of,
+};
 pub use text::VmString;
 pub use vi_core::call::{Vector2, Vector3, Vector4};
 
@@ -99,6 +107,9 @@ pub struct NativeInfo {
   pub comment: &'static str,
   pub params: &'static [Parameter],
   pub ret: Option<signature::Value>,
+  /// What the command's task is of, for an async command: one that returns a task, and takes a token for it and,
+  /// last, the index of its type.
+  pub task: Option<signature::TaskOf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

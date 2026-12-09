@@ -6573,7 +6573,7 @@ pub unsafe fn get_initial_respawn_data_async(
   search_flags: u32,
   origin: crate::Vector3,
   reserved: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let __p3 = origin.to_cells();
@@ -6584,7 +6584,7 @@ pub unsafe fn get_initial_respawn_data_async(
     __p3[0],
     __p3[1],
     reserved,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -18359,7 +18359,7 @@ pub unsafe fn get_vehicle_ratings_async(
   rating_options: u32,
   include_option_a: bool,
   include_option_b: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -18368,7 +18368,7 @@ pub unsafe fn get_vehicle_ratings_async(
     u64::from(rating_options),
     u64::from(include_option_a),
     u64::from(include_option_b),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -19198,7 +19198,7 @@ pub unsafe fn get_year_from_epoch_seconds(epoch_seconds: i32) -> i32 {
 pub unsafe fn give_item_to_ped_async(
   ped: crate::types::Ped,
   parameters: crate::types::GiveItemParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -19210,7 +19210,7 @@ pub unsafe fn give_item_to_ped_async(
     parameters.0[3],
     parameters.0[4],
     parameters.0[5],
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];

@@ -5,7 +5,8 @@
 //! What a command writes through references comes back with its result: one value as it is, several as an array,
 //! the result first, if it has one, then what each reference holds after the call. `null` is zero in the cell, for
 //! a parameter the prototypes say may be. A command that takes a raw pointer cannot be called from a script, unless
-//! the pointer may be zero.
+//! the pointer may be zero. An async command's cancellation token is an `AbortSignal`, or `null` (`token`), and
+//! the command is there twice: as a function that gives a promise, and under its name and `_raw` (`tasks`).
 //!
 //! `unsafe`: a call runs a handler of the game on cells built here.
 
@@ -14,16 +15,18 @@
 mod faction_trace;
 mod managed_output;
 mod outfit_counts;
+mod result;
 
 use std::ffi::CString;
 
 use managed_output::{ManagedSnapshot, ManagedStorage};
 use outfit_counts::outfit_counters;
-use rquickjs::{Array, Ctx, Exception, Function, Object, TypedArray, Value, function::Rest, qjs};
+use result::finish;
+use rquickjs::{Ctx, Exception, Function, Object, TypedArray, Value, function::Rest, qjs};
 use smallvec::SmallVec;
 use tracing::error;
 use vi_natives::{
-  EntityReference, NativeInfo, PackedHash32Array, Parameter, ShapeTestEntityList, VmString,
+  CancellationSource, EntityReference, NativeInfo, PackedHash32Array, Parameter, ShapeTestEntityList, VmString,
   signature::{Access, ManagedOutput, Param, Value as Kind},
   types::Entity,
 };
@@ -31,26 +34,53 @@ use vi_natives::{
 use crate::{
   marshal::{self, Cells, ParsedInputRecord},
   meter,
+  tasks::Forms,
+  token,
 };
+
+/// What an async command's other function is named by: the one that takes all the command does, and gives the
+/// task.
+pub(crate) const RAW: &str = "_raw";
 
 pub fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
   let natives = Object::new(ctx.clone())?;
+  let forms = Forms::new(ctx)?;
   for native in vi_natives::NATIVES {
-    let function = Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
-      call(&ctx, native, &args.0)
-    })?;
+    let (function, raw) = match native.task {
+      Some(of) => {
+        let (promised, raw) = forms.of(ctx, native, of)?;
+        (promised, Some(raw))
+      }
+      None => {
+        let call = move |ctx: Ctx<'js>, args: Rest<Value<'js>>| call(&ctx, native, &args.0);
+        (Function::new(ctx.clone(), call)?, None)
+      }
+    };
     // A command is there under its name and under every other name it is known by: one function.
     for name in std::iter::once(native.name).chain(native.aliases.iter().copied()) {
       let name = camel_case(name);
-      // No two commands may share a name, nor take one every object has.
-      if natives.contains_key(name.as_str())? {
-        error!(command = native.name, "the name {name} is taken already");
-        return Err(Exception::throw_type(ctx, &format!("two commands are named {name}")));
+      add(ctx, &natives, native, name.clone(), &function)?;
+      if let Some(raw) = &raw {
+        add(ctx, &natives, native, name + RAW, raw)?;
       }
-      natives.set(name, function.clone())?;
     }
   }
   ctx.globals().set("natives", natives)
+}
+
+/// No two commands may share a name, nor take one every object has.
+fn add<'js>(
+  ctx: &Ctx<'js>,
+  natives: &Object<'js>,
+  native: &NativeInfo,
+  name: String,
+  function: &Function<'js>,
+) -> rquickjs::Result<()> {
+  if natives.contains_key(name.as_str())? {
+    error!(command = native.name, "the name {name} is taken already");
+    return Err(Exception::throw_type(ctx, &format!("two commands are named {name}")));
+  }
+  natives.set(name, function.clone())
 }
 
 /// `GET_ENTITY_COORDS` as `getEntityCoords`. A command known only by its hash keeps its name as it is,
@@ -81,6 +111,8 @@ enum Passed {
   PackedHash32Array(usize),
   /// The address of a cell of the slots.
   Slot(usize),
+  /// The token of one of the sources, as it is when the command is called.
+  Token(usize),
   IndirectSlot {
     pointer: usize,
     target: usize,
@@ -107,6 +139,8 @@ struct Laid<'js> {
   passed: SmallVec<[Passed; 8]>,
   values: Cells,
   texts: SmallVec<[CString; 2]>,
+  /// What the signals passed as tokens cancel: kept here through the call.
+  sources: SmallVec<[CancellationSource; 1]>,
   input_records: SmallVec<[ParsedInputRecord; 1]>,
   entity_lists: SmallVec<[ShapeTestEntityList; 1]>,
   entity_handles: SmallVec<[Entity; 1]>,
@@ -131,7 +165,7 @@ pub(crate) fn requires_reference_input(kind: Kind) -> bool {
   )
 }
 
-fn takes(parameter: &Parameter) -> bool {
+pub(crate) fn takes(parameter: &Parameter) -> bool {
   !matches!(
     parameter.param,
     Param::ByteBufferOut { .. }
@@ -365,6 +399,11 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
         Passed::ByteBuffer(index)
       }
       (_, None) if parameter.nullable => Passed::Zero,
+      (Param::Value(Kind::CancellationToken), None) => Passed::Zero,
+      (Param::Value(Kind::CancellationToken), Some(signal)) => {
+        laid.sources.push(token::source(ctx, name, signal)?);
+        Passed::Token(laid.sources.len() - 1)
+      }
       (Param::InputRecord(record), given) => {
         let given = given.ok_or_else(|| fail(format!("{}: {name} is missing", native.name)))?;
         let index = laid.input_records.len();
@@ -419,6 +458,37 @@ fn resolve_entity_references(ctx: &Ctx<'_>, handles: &[Entity]) -> rquickjs::Res
 }
 
 fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
+  run(ctx, native, args, |ret, left| {
+    let result = native.ret.map(|kind| marshal::from_cells(ctx, kind, ret)).transpose()?;
+    finish(ctx, result, left)
+  })
+}
+
+/// The cells the command returns for what a script passed: of a command that writes through no reference.
+pub(crate) fn returned<'js>(
+  ctx: &Ctx<'js>,
+  native: &'static NativeInfo,
+  args: &[Value<'js>],
+) -> rquickjs::Result<Cells> {
+  run(ctx, native, args, |ret, _| Ok(ret.clone()))
+}
+
+/// What a call leaves beside the cells it returned: what the command wrote, and where.
+struct Left<'a, 'js> {
+  slots: &'a mut [u64],
+  written: &'a [Written],
+  byte_buffers: &'a [TypedArray<'js, u8>],
+  snapshot: Option<ManagedSnapshot>,
+}
+
+/// Calls the command, and has `give` make of it what the caller wants: of the cells it returned, and of what it
+/// wrote.
+fn run<'js, R>(
+  ctx: &Ctx<'js>,
+  native: &'static NativeInfo,
+  args: &[Value<'js>],
+  give: impl FnOnce(&Cells, Left<'_, 'js>) -> rquickjs::Result<R>,
+) -> rquickjs::Result<R> {
   let expected = native.params.iter().filter(|parameter| takes(parameter)).count();
   if args.len() > expected {
     let message = format!("{} takes {expected} argument(s), not {}", native.name, args.len());
@@ -445,6 +515,7 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
       Passed::EntityReference(index) => cells.push(entity_references[index].as_ptr() as u64),
       Passed::PackedHash32Array(index) => cells.push(laid.hash_arrays[index].as_ptr() as u64),
       Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
+      Passed::Token(index) => cells.push(laid.sources[index].token().cell()),
       Passed::IndirectSlot { pointer, target } => {
         slots[pointer] = slot_base.wrapping_add(target) as u64;
         cells.push(slot_base.wrapping_add(pointer) as u64);
@@ -491,48 +562,11 @@ fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -
     None
   };
   meter::called(native, began);
-  let result = native
-    .ret
-    .map(|kind| marshal::from_cells(ctx, kind, &ret))
-    .transpose()?;
-  finish(ctx, result, slots, &laid.written, &laid.byte_buffers, snapshot)
-}
-
-fn finish<'js>(
-  ctx: &Ctx<'js>,
-  result: Option<Value<'js>>,
-  slots: &mut [u64],
-  written: &[Written],
-  byte_buffers: &[TypedArray<'js, u8>],
-  mut snapshot: Option<ManagedSnapshot>,
-) -> rquickjs::Result<Value<'js>> {
-  let undefined = Value::new_undefined(ctx.clone());
-  if written.is_empty() {
-    return Ok(result.unwrap_or(undefined));
-  }
-  for written in written {
-    // The handler wrote that many bytes: what is above them in the cell is not the value's.
-    if let Written::Slot { bytes, at, .. } = *written
-      && bytes < 8
-    {
-      slots[at] &= (1 << (bytes * 8)) - 1;
-    }
-  }
-  let written_count = written.len();
-  let mut written = written.iter().map(|written| match *written {
-    Written::Slot { kind, at, .. } => marshal::from_cells(ctx, kind, &slots[at..]),
-    Written::ByteBuffer(index) => Ok(byte_buffers[index].clone().into_value()),
-    Written::Managed => snapshot
-      .take()
-      .map_or_else(|| Ok(Value::new_null(ctx.clone())), |result| result.into_js(ctx)),
-  });
-  // The one value of a command that gives nothing else is that value, not an array of it.
-  if result.is_none() && written_count == 1 {
-    return written.next().unwrap_or(Ok(undefined));
-  }
-  let returned = Array::new(ctx.clone())?;
-  for (index, value) in result.map(Ok).into_iter().chain(written).enumerate() {
-    returned.set(index, value?)?;
-  }
-  Ok(returned.into_value())
+  let left = Left {
+    slots,
+    written: &laid.written,
+    byte_buffers: &laid.byte_buffers,
+    snapshot,
+  };
+  give(&ret, left)
 }

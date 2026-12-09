@@ -112,7 +112,7 @@ pub unsafe fn vi_create_object_async(
   creation_option_c: bool,
   creation_option_d: bool,
   creation_mode: i32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -148,7 +148,7 @@ pub unsafe fn vi_create_object_async_v2(
   reserved: u64,
   creation_option_c: bool,
   creation_mode: i32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -182,7 +182,7 @@ pub unsafe fn vi_create_ped_async(
   creation_option_b: bool,
   creation_option_c: bool,
   reserved: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   creation_mode: i32,
   creation_option_d: bool,
   related_entity: impl Into<crate::types::Entity>,
@@ -225,7 +225,7 @@ pub unsafe fn vi_create_ped_async_v2(
   creation_flags: crate::types::ManagedArray,
   creation_option_d: bool,
   placement_bits: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -264,7 +264,7 @@ pub unsafe fn vi_create_ped_async_v3(
   creation_flags: crate::types::ManagedArray,
   creation_option_d: bool,
   placement_bits: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -303,7 +303,7 @@ pub unsafe fn vi_create_ped_async_v4(
   creation_flags: crate::types::ManagedArray,
   creation_option_d: bool,
   placement_bits: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -339,7 +339,7 @@ pub unsafe fn vi_create_ped_from_model_async(
   creation_option_a: bool,
   creation_option_b: bool,
   reserved: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   creation_mode: i32,
   creation_option_c: bool,
   related_entity: impl Into<crate::types::Entity>,
@@ -378,7 +378,7 @@ pub unsafe fn vi_create_ped_inside_vehicle_async(
   creation_option_a: bool,
   creation_option_b: bool,
   creation_option_c: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -409,7 +409,7 @@ pub unsafe fn vi_create_prop_async(
   position: crate::Vector3,
   rotation: crate::Vector3,
   creation_option: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -435,7 +435,7 @@ pub unsafe fn vi_create_prop_async(
 #[inline]
 pub unsafe fn vi_create_vehicle_async(
   parameters: crate::types::VehicleCreationParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -452,7 +452,7 @@ pub unsafe fn vi_create_vehicle_async(
 #[inline]
 pub unsafe fn vi_create_world_item_async(
   parameters: crate::types::WorldItemCreationParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -560,7 +560,7 @@ pub unsafe fn vi_get_secondary_player_ped() -> crate::types::Ped {
 pub unsafe fn vi_give_item_to_ped_async(
   ped: crate::types::Ped,
   parameters: crate::types::GiveItemParameters,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -705,7 +705,7 @@ pub unsafe fn vi_release_sound_set(sound_set_id: u32) {
 #[inline]
 pub unsafe fn vi_request_model_async(
   model_key: u64,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -723,7 +723,7 @@ pub unsafe fn vi_request_model_async(
 pub unsafe fn vi_request_ped_outfit_async(
   ped: crate::types::Ped,
   outfit_id: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -753,7 +753,7 @@ pub unsafe fn vi_request_ped_profile(profile_hash: u32) {
 #[inline]
 pub unsafe fn vi_request_ptfx_asset_async(
   asset_key: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.
@@ -786,7 +786,7 @@ pub unsafe fn vi_switch_player_character_async(
   switch_option_a: bool,
   switch_option_b: bool,
   switch_option_c: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   // SAFETY: the caller's, by this function's contract.

@@ -30,6 +30,10 @@ pub struct Monitor {
   pub commands: f64,
   /// How long a script may run in one frame before the engine stops it.
   pub budget_ms: f64,
+  /// The bytes every engine holds together: those of the scripts, and the one all code run on request shares.
+  pub memory: u64,
+  /// How many bytes one engine may hold: past them, what allocates in it throws.
+  pub memory_limit: u64,
   /// The stretch in equal parts, oldest first: what the scripts took in the slowest frame of each.
   pub chart: Vec<f64>,
   /// The costliest first.
@@ -50,6 +54,10 @@ pub struct Row {
   pub slowest_ago_s: f64,
   pub commands: f64,
   pub timers: Timers,
+  /// The bytes its engine holds; for code run on request, the engine all such code shares.
+  pub memory: u64,
+  /// How many more bytes than when the stretch began: fewer, when below zero.
+  pub memory_grew: f64,
   /// As `Monitor::chart`, for this script.
   pub history: Vec<f64>,
   /// How long ago the engine stopped a turn of it at the budget, if it did within what is kept.
@@ -63,7 +71,6 @@ pub struct Detail {
   pub in_commands_ms: f64,
   /// The costliest first.
   pub commands: Vec<Command>,
-  pub memory: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -81,6 +88,8 @@ type Counted = (u64, u64);
 pub struct History {
   series: u64,
   budget_micros: u64,
+  memory_limit: u64,
+  runs_memory: u64,
   /// The tick of the first of `frames`.
   first_tick: u64,
   frames: VecDeque<u32>,
@@ -99,15 +108,21 @@ struct Kept {
   first_tick: u64,
   turns: VecDeque<u32>,
   timers: Timers,
-  memory: Option<u64>,
+  memory: u64,
 }
 
 /// What the game had counted when it was asked, which the counts of a stretch are the differences of.
 struct Poll {
   tick: u64,
-  scripts: HashMap<String, Counted>,
+  scripts: HashMap<String, Noted>,
   /// The script asked about, and its commands by name.
   commands: Option<(String, HashMap<String, Counted>)>,
+}
+
+#[derive(Clone, Copy)]
+struct Noted {
+  counted: Counted,
+  memory: u64,
 }
 
 impl History {
@@ -120,7 +135,8 @@ impl History {
     self.first_tick + self.frames.len() as u64
   }
 
-  pub fn take(&mut self, costs: Costs) {
+  /// Takes what the game told when asked about `detail` in particular.
+  pub fn take(&mut self, costs: Costs, detail: Option<&str>) {
     if costs.series != self.series {
       *self = Self {
         series: costs.series,
@@ -128,6 +144,8 @@ impl History {
       };
     }
     self.budget_micros = costs.budget_ms.saturating_mul(1000);
+    self.memory_limit = costs.memory_limit;
+    self.runs_memory = costs.runs_memory;
     self.take_frames(costs.first_tick, &costs.frames, &costs.totals);
     let last = self.next_tick().saturating_sub(1);
     let mut poll = Poll {
@@ -140,7 +158,8 @@ impl History {
       let known = before.iter().position(|kept| kept.name == cost.name);
       let mut kept = known.map_or_else(|| Kept::new(&cost), |at| before.swap_remove(at));
       kept.take(&cost, self.first_tick);
-      poll.note(&cost);
+      kept.memory = cost.memory.unwrap_or(self.runs_memory);
+      poll.note(&cost, kept.memory, detail == Some(cost.name.as_str()));
       self.scripts.push(kept);
     }
     self.polls.push_back(poll);
@@ -202,6 +221,14 @@ impl History {
       slowest_ms: ms(all.iter().copied().max().unwrap_or_default()),
       commands: scripts.iter().map(|row| row.commands).sum(),
       budget_ms: ms(self.budget_micros),
+      memory: self.runs_memory
+        + self
+          .scripts
+          .iter()
+          .filter(|kept| kept.run.is_none())
+          .map(|kept| kept.memory)
+          .sum::<u64>(),
+      memory_limit: self.memory_limit,
       chart: window.bars(&all, CHART_BARS),
       detail: detail.and_then(|name| self.detail(name, &window)),
       scripts,
@@ -230,7 +257,11 @@ impl History {
       .flatten()
       .and_then(|at| (kept.first_tick + at as u64).checked_sub(self.first_tick))
       .and_then(|at| ages.get(usize::try_from(at).ok()?));
-    let (commands, _) = self.counted(window, |poll| poll.scripts.get(&kept.name).copied());
+    let noted = |poll: &Poll| poll.scripts.get(&kept.name).copied();
+    let (commands, _) = self.counted(window, |poll| noted(poll).map(|noted| noted.counted));
+    let memory_grew = self
+      .ends(window, |poll| noted(poll).map(|noted| noted.memory))
+      .map_or(0.0, |(from, to)| to.1 as f64 - from.1 as f64);
     let title = match &kept.run {
       Some(run) => run.name.clone().unwrap_or_else(|| format!("Run {}", run.id)),
       None => kept.name.clone(),
@@ -248,14 +279,16 @@ impl History {
       slowest_ago_s: slowest_at.map_or(0.0, |at| seconds(window.ages[at])),
       commands,
       timers: kept.timers,
+      memory: kept.memory,
+      memory_grew,
       history: window.bars(&turns, HISTORY_BARS),
       stopped_ago_s: stopped.map(|age| seconds(*age)),
     }
   }
 
   fn detail(&self, name: &str, window: &Window<'_>) -> Option<Detail> {
-    let kept = self.scripts.iter().find(|kept| kept.name == name)?;
-    let (_, in_commands_ms) = self.counted(window, |poll| poll.scripts.get(name).copied());
+    self.scripts.iter().find(|kept| kept.name == name)?;
+    let (_, in_commands_ms) = self.counted(window, |poll| poll.scripts.get(name).map(|noted| noted.counted));
     let last = self.polls.back().and_then(|poll| poll.commands_of(name));
     // Asked about for the first time, it has no commands to show yet.
     let names: Vec<&String> = last.map(|commands| commands.keys().collect()).unwrap_or_default();
@@ -281,7 +314,6 @@ impl History {
       name: name.to_owned(),
       in_commands_ms,
       commands,
-      memory: kept.memory,
     })
   }
 
@@ -289,13 +321,22 @@ impl History {
   /// difference between the last time the game was asked and the last time before the stretch, or the first there
   /// is.
   fn counted(&self, window: &Window<'_>, count: impl Fn(&Poll) -> Option<Counted>) -> (f64, f64) {
-    let mut polls = self
-      .polls
-      .iter()
-      .filter_map(|poll| count(poll).map(|counted| (poll.tick, counted)));
-    let Some(mut from) = polls.next() else {
+    let Some((from, to)) = self.ends(window, count) else {
       return (0.0, 0.0);
     };
+    let frames = to.0.saturating_sub(from.0);
+    if frames == 0 {
+      return (0.0, 0.0);
+    }
+    let calls = to.1.0.saturating_sub(from.1.0) as f64 / frames as f64;
+    (calls, ms(to.1.1.saturating_sub(from.1.1)) / frames as f64)
+  }
+
+  /// What `of` was at the two ends of the stretch, each with its tick: the last time the game was asked before the
+  /// stretch, or the first there is, and the last time of all.
+  fn ends<T: Copy>(&self, window: &Window<'_>, of: impl Fn(&Poll) -> Option<T>) -> Option<((u64, T), (u64, T))> {
+    let mut polls = self.polls.iter().filter_map(|poll| Some((poll.tick, of(poll)?)));
+    let mut from = polls.next()?;
     let mut to = from;
     for poll in polls {
       if poll.0 < window.first_tick {
@@ -303,12 +344,7 @@ impl History {
       }
       to = poll;
     }
-    let frames = to.0.saturating_sub(from.0);
-    if frames == 0 {
-      return (0.0, 0.0);
-    }
-    let calls = to.1.0.saturating_sub(from.1.0) as f64 / frames as f64;
-    (calls, ms(to.1.1.saturating_sub(from.1.1)) / frames as f64)
+    Some((from, to))
   }
 }
 
@@ -346,7 +382,7 @@ impl Kept {
       first_tick: 0,
       turns: VecDeque::new(),
       timers: Timers::default(),
-      memory: None,
+      memory: 0,
     }
   }
 
@@ -369,7 +405,6 @@ impl Kept {
       self.first_tick = self.first_tick.max(oldest);
     }
     self.timers = cost.timers;
-    self.memory = cost.memory;
   }
 
   /// The microseconds of its turn in the tick `tick`: none in a tick it had no turn in.
@@ -388,12 +423,14 @@ impl Poll {
     (asked == script).then_some(commands)
   }
 
-  fn note(&mut self, cost: &ScriptCost) {
-    self
-      .scripts
-      .insert(cost.name.clone(), (cost.commands, cost.command_micros));
-    // The game tells the memory of the script asked about, and of no other.
-    if cost.memory.is_some() {
+  /// Notes a script that holds `memory` bytes. `detailed` is the one whose commands the game told one by one.
+  fn note(&mut self, cost: &ScriptCost, memory: u64, detailed: bool) {
+    let noted = Noted {
+      counted: (cost.commands, cost.command_micros),
+      memory,
+    };
+    self.scripts.insert(cost.name.clone(), noted);
+    if detailed {
       let commands = cost
         .by_command
         .iter()

@@ -61,6 +61,8 @@ fn costs(series: u64, after: u64, detail: Option<String>) -> Costs {
   Costs {
     series,
     budget_ms: 200,
+    memory_limit: 64 << 20,
+    runs_memory: 5 << 20,
     first_tick: after + 1,
     frames: vec![16_700, 16_600],
     scripts: vec![script(detail.unwrap_or_else(|| "nothing asked about".to_owned()))],

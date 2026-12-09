@@ -16,6 +16,7 @@
 //! | sharedState24                               | output object `{ dword0, dword4, dword8 }`                |
 //! | spatialContextPositions                     | pair of vectors `{ primary, secondary }`                 |
 //! | vmString                                    | string                                                    |
+//! | managedCancellationToken                    | `AbortSignal` or `null`: `bridge` passes it, not this      |
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
 
@@ -163,6 +164,8 @@ pub fn push_cells<'js>(
       cells.extend(state.to_cells());
       Ok(())
     }
+    // `bridge` passes a token itself: it is no cells a script has.
+    Kind::CancellationToken => one(None, "an AbortSignal or null"),
     Kind::SpatialContextPositions => packed_records::push_spatial_context_positions(ctx, name, value, cells),
     Kind::Dwords { count, .. } => push_dwords(ctx, name, value, usize::from(count), cells),
     Kind::CameraStateRecord => packed_records::push_camera_state(ctx, name, value, cells),
@@ -254,6 +257,8 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
       record.into_value()
     }
     Kind::PedInteractionTask => ped_interaction_from_cells(ctx, cells)?,
+    // No command gives one.
+    Kind::CancellationToken => Value::new_undefined(ctx.clone()),
     Kind::InteractionTargetState => interaction_target_from_cells(ctx, cells)?,
     Kind::KeyedRecordData => keyed_record_from_cells(ctx, cells)?,
     Kind::KeyCodeInfo => key_code_info_from_cells(ctx, cells)?,

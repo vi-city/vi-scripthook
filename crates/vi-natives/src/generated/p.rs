@@ -663,7 +663,7 @@ pub unsafe fn process_inventory_item_list_async(
   items: crate::types::ManagedArray,
   option_a: bool,
   option_b: bool,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
@@ -671,7 +671,7 @@ pub unsafe fn process_inventory_item_list_async(
     items.0[0],
     u64::from(option_a),
     u64::from(option_b),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];

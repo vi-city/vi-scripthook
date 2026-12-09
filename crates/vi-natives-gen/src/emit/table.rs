@@ -17,6 +17,7 @@ fn value(plain: Plain) -> String {
     Plain::ScopedPlacement => "V::ScopedPlacement".to_owned(),
     Plain::VolumeComponent30Data => "V::VolumeComponent30Data".to_owned(),
     Plain::PedInteractionTask => "V::PedInteractionTask".to_owned(),
+    Plain::CancellationToken => "V::CancellationToken".to_owned(),
     Plain::InteractionTargetState => "V::InteractionTargetState".to_owned(),
     Plain::KeyedRecordData => "V::KeyedRecordData".to_owned(),
     Plain::KeyCodeInfo => "V::KeyCodeInfo".to_owned(),
@@ -67,9 +68,13 @@ pub fn row(wrapper: &Wrapper) -> String {
     Ret::Void => "None".to_owned(),
     Ret::Plain(plain) => format!("Some({})", value(plain)),
   };
+  let task = match wrapper.task {
+    Some(task) => format!("Some(K::{})", task.variant()),
+    None => "None".to_owned(),
+  };
   format!(
     "  crate::NativeInfo {{ name: \"{}\", aliases: &{:?}, hash: 0x{:016X}, confidence: {:?}, comment: {:?}, params: \
-     &[{}], ret: {ret} }},\n",
+     &[{}], ret: {ret}, task: {task} }},\n",
     wrapper.command,
     wrapper.aliases,
     wrapper.hash,

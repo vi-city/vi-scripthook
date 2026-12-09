@@ -26,9 +26,9 @@ fn image(text: &[u8]) -> ImageView<'_> {
   ImageView::from_ranges(headers, vec![(TEXT, text)])
 }
 
-/// The dispatch function's opening as the pattern describes it, with `fill` where it says `??`.
-fn dispatch_code(fill: u8) -> Vec<u8> {
-  vm::DISPATCH
+/// The code a pattern describes, with `fill` where it says `??`.
+fn code_of(pattern: &str, fill: u8) -> Vec<u8> {
+  pattern
     .split_whitespace()
     .map(|word| {
       if word == "??" {
@@ -38,6 +38,10 @@ fn dispatch_code(fill: u8) -> Vec<u8> {
       }
     })
     .collect()
+}
+
+fn dispatch_code(fill: u8) -> Vec<u8> {
+  code_of(vm::DISPATCH, fill)
 }
 
 #[test]

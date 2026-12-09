@@ -35,8 +35,7 @@ thread_local! {
   static FRAME: Cell<u64> = const { Cell::new(0) };
 }
 
-/// Records the call and answers with the cells the test set for the command; for some commands, does what their
-/// handlers do with the pointers they are given.
+/// Records the call, answers with the cells the test set, and for some commands writes as their handlers do.
 unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
   CALLS.with_borrow_mut(|calls| calls.push((hash, args.to_vec())));
   ANSWERS.with_borrow(|answers| {
@@ -224,7 +223,7 @@ fn a_call_a_script_gets_wrong_is_an_error_it_can_catch() {
       () => natives.setClockTime(12),
       () => natives.getClockHours(12),
       () => natives.getEntityCoords("not an entity", true),
-      () => natives.getLinkedComponentFloat5a8(0n),
+      () => natives.applyScriptContextSlotParameters(0n),
       () => natives._0x12B59CE98E74147F(0n),
     ];
     let caught = 0;
@@ -575,7 +574,12 @@ fn every_command_is_on_natives_under_its_name_and_its_aliases() {
   let id = engine
     .eval("Object.keys(natives).length", None, Instant::now())
     .expect("the code compiles");
-  let names: usize = vi_natives::NATIVES.iter().map(|native| 1 + native.aliases.len()).sum();
+  // An async command is there twice under each name: as what gives a promise, and as what gives the task.
+  let forms = |native: &vi_natives::NativeInfo| if native.task.is_some() { 2 } else { 1 };
+  let names = vi_natives::NATIVES
+    .iter()
+    .map(|native| forms(native) * (1 + native.aliases.len()));
+  let names: usize = names.sum();
   assert_eq!(engine.eval_result(id), Some(Ok(names.to_string())));
 
   // An alias is the command's own function under another name.

@@ -117,8 +117,25 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
   configure();
   // Every file to the checker, not the shown one alone: what a file imports is checked against the others.
   javascript.setEagerModelSync(true);
-  javascript.setDiagnosticsOptions({ diagnosticCodesToIgnore: NOT_MISTAKES_IN_A_SNIPPET });
+  // Only the file shown is checked, each time it is shown: what it imports may have changed while it was not.
+  javascript.setDiagnosticsOptions({ diagnosticCodesToIgnore: NOT_MISTAKES_IN_A_SNIPPET, onlyVisible: true });
   javascript.addExtraLib(declarations, "file:///vi-scripthook.d.ts");
+
+  // Monaco checks a file again when that file changes, not when a file it imports comes, goes or changes: the
+  // mistake it found in an import stays. A change of its extra libraries is what has it check again without
+  // starting its worker anew, as a change of the options would.
+  let rechecks = 0;
+  const recheck = () => {
+    if (shown !== null) javascript.addExtraLib(`// ${++rechecks}`, "file:///vi-recheck.d.ts");
+  };
+  // The checker is given the files there are when it starts, and after that only a file it is asked about: one that
+  // is not shown is never asked about, so it is given here.
+  const give = (model: monaco.editor.ITextModel) =>
+    monaco.typescript.getJavaScriptWorker().then(
+      (worker) => worker(model.uri),
+      // Refused while there is no checker yet, which is no failure: this file is among those it starts with.
+      () => undefined,
+    );
 
   monaco.editor.defineTheme(THEME, {
     base: "vs-dark",
@@ -286,6 +303,7 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
       models.get(name)?.dispose();
       models.delete(name);
       views.delete(name);
+      recheck();
     },
     rename(from, to) {
       const old = models.get(from);
@@ -295,13 +313,13 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
       const view = shown === from ? editor.saveViewState() : (views.get(from) ?? null);
       const wasShown = shown === from;
       this.close(from);
-      open(to, text);
+      this.know(to, text);
       views.set(to, view);
       if (wasShown) this.show(to);
     },
     knows: (name) => models.has(name),
     know(name, text) {
-      if (!models.has(name)) open(name, text);
+      if (!models.has(name)) void give(open(name, text)).then(recheck);
     },
     keepOnly(names) {
       for (const name of [...models.keys()]) if (!names.has(name) && name !== shown) this.close(name);
@@ -314,6 +332,7 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
       model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
       model.pushStackElement();
       if (view) editor.restoreViewState(view);
+      if (shown !== name) recheck();
     },
     text: (name) => models.get(name)?.getValue() ?? null,
     flash(name, from, to) {

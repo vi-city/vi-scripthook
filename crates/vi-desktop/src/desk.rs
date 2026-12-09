@@ -113,7 +113,7 @@ impl Desk {
     if ask {
       let (series, after) = self.costs.lock().asked();
       match self.game.costs(series, after, detail) {
-        Ok(costs) => self.costs.lock().take(costs),
+        Ok(costs) => self.costs.lock().take(costs, detail),
         Err(LinkError::NoServer | LinkError::NotTicking) => return Ok(None),
         Err(error) => return Err(DeskError::Link(error)),
       }

@@ -55,3 +55,6 @@ The code you run is code in your game: a command called with the wrong values ca
 LICENSE
 
 MIT: LICENSE.txt in this package. https://github.com/vi-city/vi-scripthook has the source.
+
+The scripts' documents are laid out and drawn by RmlUi (MIT, https://github.com/mikke89/RmlUi), with text by
+FreeType: portions of this software are copyright (c) The FreeType Project (www.freetype.org). All rights reserved.

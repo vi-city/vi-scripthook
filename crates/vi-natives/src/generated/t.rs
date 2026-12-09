@@ -3642,12 +3642,12 @@ pub unsafe fn text_block_request(block_key: u32) -> bool {
 #[inline]
 pub unsafe fn text_block_request_async(
   block_key: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   result_type: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(block_key),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(result_type) as u64,
   ];
   let mut __ret = [0u64; 1];

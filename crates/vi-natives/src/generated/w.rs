@@ -10,13 +10,13 @@
 pub unsafe fn wait_for_clock_delay_async(
   clock_mode: u32,
   delay_milliseconds: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(clock_mode),
     u64::from(delay_milliseconds),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -34,12 +34,12 @@ pub unsafe fn wait_for_clock_delay_async(
 #[inline]
 pub unsafe fn wait_for_current_ped_model_resource_async(
   timeout_ms: i32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     i64::from(timeout_ms) as u64,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -58,13 +58,13 @@ pub unsafe fn wait_for_current_ped_model_resource_async(
 pub unsafe fn wait_for_keyed_resource_async(
   resource_key: u32,
   timeout_ms: i32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(resource_key),
     i64::from(timeout_ms) as u64,
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -82,12 +82,12 @@ pub unsafe fn wait_for_keyed_resource_async(
 #[inline]
 pub unsafe fn wait_for_script_owned_operation_async(
   wait_mode: u8,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(wait_mode),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -104,10 +104,10 @@ pub unsafe fn wait_for_script_owned_operation_async(
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn wait_for_shared_pending_operation_async(
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
-  let mut __args = [cancellation_token.0[0], i64::from(task_type_index) as u64];
+  let mut __args = [cancellation_token.cell(), i64::from(task_type_index) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x9F27CDC3B3F9CCBF, &mut __args, &mut __ret) };

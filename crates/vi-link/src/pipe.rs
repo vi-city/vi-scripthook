@@ -22,7 +22,7 @@ use crate::message::{Answer, Costs, Evaluation, Output, Request, Run, Status};
 pub const PIPE: &str = r"\\.\pipe\vi-scripthook";
 /// The version of the requests and answers. One more whenever one of them changes in a way the other side would
 /// misread, so that a program and a scripthook of different releases say so instead.
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 /// The port of this machine on which the scripthook starts the MCP server, itself a client of the pipe.
 pub const MCP_PORT: u16 = 46829;
 
@@ -201,7 +201,7 @@ impl Client {
   }
 
   /// What the scripts cost since the tick `after` of the measuring `series`; zeros for all there is. `detail` names
-  /// the script whose commands and memory are told too.
+  /// the script whose commands are told one by one too.
   pub fn costs(&self, series: u64, after: u64, detail: Option<&str>) -> Result<Costs, LinkError> {
     let request = Request::Costs {
       series,

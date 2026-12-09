@@ -26,6 +26,10 @@ pub struct Costs {
   pub series: u64,
   /// How long a script may run in one tick before it is stopped.
   pub budget: Duration,
+  /// How many bytes one engine may hold: past them, what allocates in it throws.
+  pub memory_limit: u64,
+  /// The bytes the engine of the code run on request holds, which all of `runs` share.
+  pub runs_memory: u64,
   /// The number of the first tick of `frames`.
   pub first_tick: u64,
   /// For each tick, the microseconds since the tick before it.
@@ -62,7 +66,8 @@ pub struct ScriptCost {
   /// The same for each command, the costliest first. Only for the script asked about.
   pub by_command: Vec<CommandCost>,
   pub timers: Timers,
-  /// The bytes its engine holds. Only for the script asked about: counting them walks everything it holds.
+  /// The bytes its engine holds. None for code run on request, which has no engine of its own:
+  /// `Costs::runs_memory`.
   pub memory: Option<u64>,
 }
 

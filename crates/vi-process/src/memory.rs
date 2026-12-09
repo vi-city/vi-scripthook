@@ -1,15 +1,17 @@
-//! `unsafe`: `VirtualQuery` through FFI, and `bytes` hands out memory no Rust code owns.
+//! `unsafe`: `VirtualQuery` and `ReadProcessMemory` through FFI, and `bytes` hands out memory no Rust code owns.
 
 #![allow(unsafe_code)]
 
 use std::{mem, ops::Range, slice};
 
 use windows_sys::Win32::System::{
+  Diagnostics::Debug::ReadProcessMemory,
   Memory::{
-    MEM_COMMIT, MEM_IMAGE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY,
-    PAGE_GUARD, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
+    MEM_COMMIT, MEM_FREE, MEM_IMAGE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE,
+    PAGE_EXECUTE_WRITECOPY, PAGE_GUARD, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
   },
   SystemInformation::{GetSystemInfo, SYSTEM_INFO},
+  Threading::GetCurrentProcess,
 };
 
 pub const PAGE: usize = 0x1000;
@@ -66,6 +68,10 @@ impl Region {
   pub fn is_image(&self) -> bool {
     self.kind == MEM_IMAGE
   }
+
+  pub fn is_free(&self) -> bool {
+    self.state == MEM_FREE
+  }
 }
 
 pub fn is_readable(start: usize, len: usize) -> bool {
@@ -89,6 +95,24 @@ pub fn is_readable(start: usize, len: usize) -> bool {
 pub unsafe fn bytes(address: usize, len: usize) -> Option<&'static [u8]> {
   // SAFETY: the range is committed and readable now, and the caller vouches that it stays so, unchanged.
   is_readable(address, len).then(|| unsafe { slice::from_raw_parts(address as *const u8, len) })
+}
+
+/// Copies what is at `address` into `into`. `false` when any of it cannot be read: this is how memory that may be
+/// gone the next moment is looked at, since Windows fails the copy where a read of one's own would fault.
+pub fn read(address: usize, into: &mut [u8]) -> bool {
+  let mut copied = 0;
+  // SAFETY: the process is this one and the destination is `into`'s own bytes, of the length given. A source that
+  // is not readable makes the call fail, not fault.
+  let done = unsafe {
+    ReadProcessMemory(
+      GetCurrentProcess(),
+      address as *const _,
+      into.as_mut_ptr().cast(),
+      into.len(),
+      &mut copied,
+    )
+  };
+  done != 0 && copied == into.len()
 }
 
 pub fn address_space() -> Range<usize> {

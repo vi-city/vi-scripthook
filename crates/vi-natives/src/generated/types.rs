@@ -118,7 +118,6 @@ crate::handles::opaque_types! {
   ManagedCameraLocation: 1,
   ManagedCameraPhotoMode: 1,
   ManagedCameraPoi: 1,
-  ManagedCancellationToken: 1,
   ManagedCinematicHighlightShot: 1,
   ManagedConstrainedMovementArc: 1,
   ManagedConstrainedMovementBox: 1,

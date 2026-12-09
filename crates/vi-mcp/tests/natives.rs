@@ -84,9 +84,9 @@ fn a_description_says_how_references_are_passed_and_returned() {
   assert!(hour.contains("gives what the command writes through its reference"));
   assert!(!hour.contains("gives an array"));
 
-  let raw = describe(Some("GET_LINKED_COMPONENT_FLOAT_5A8"), None).expect("the command is there");
+  let raw = describe(Some("APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS"), None).expect("the command is there");
   assert!(
-    raw.contains("natives.getLinkedComponentFloat5a8 cannot be called from a script"),
+    raw.contains("natives.applyScriptContextSlotParameters cannot be called from a script"),
     "{raw}"
   );
 }
@@ -105,4 +105,21 @@ fn what_cannot_be_described_says_what_to_give() {
       .expect_err("no such hash")
       .contains("0x0000000000000001")
   );
+}
+
+#[test]
+fn an_async_command_is_described_in_both_its_forms_and_found_by_either_name() {
+  let wait = describe(Some("waitForClockDelayAsync_raw"), None).expect("the command is there");
+  assert!(
+    wait.contains(
+      "natives.waitForClockDelayAsync(clockMode: number, delayMilliseconds: number, signal?: AbortSignal | null): \
+       Promise<void>"
+    ),
+    "{wait}"
+  );
+  assert!(
+    wait.contains("natives.waitForClockDelayAsync_raw(clockMode: number, delayMilliseconds: number, "),
+    "{wait}"
+  );
+  assert_eq!(describe(Some("WAIT_FOR_CLOCK_DELAY_ASYNC"), None).as_ref(), Ok(&wait));
 }

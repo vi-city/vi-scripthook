@@ -1,6 +1,7 @@
 use crate::{
   kind::{Access, InputRecord, ManagedRecord, Param, Plain, Ret},
   names,
+  tasks::Task,
 };
 
 pub struct Wrapper {
@@ -15,6 +16,8 @@ pub struct Wrapper {
   pub function: String,
   pub params: Vec<Passed>,
   pub ret: Ret,
+  /// What the command's task is of, for a command the table of tasks has.
+  pub task: Option<Task>,
 }
 
 pub struct Passed {
@@ -57,6 +60,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::ScopedPlacement => "crate::ScopedPlacement".to_owned(),
     Plain::VolumeComponent30Data => "crate::VolumeComponent30Data".to_owned(),
     Plain::PedInteractionTask => "crate::PedInteractionTask".to_owned(),
+    Plain::CancellationToken => "crate::CancellationToken<'_>".to_owned(),
     Plain::InteractionTargetState => "crate::InteractionTargetState".to_owned(),
     Plain::KeyedRecordData => "crate::KeyedRecordData".to_owned(),
     Plain::KeyCodeInfo => "crate::KeyCodeInfo".to_owned(),
@@ -136,6 +140,7 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     Plain::Bool | Plain::Int { .. } | Plain::Hash { wide: false } => one(format!("u64::from({name})")),
     Plain::Float => one(format!("u64::from({name}.to_bits())")),
     Plain::Vector2 => one(format!("{name}.to_cell()")),
+    Plain::CancellationToken => one(format!("{name}.cell()")),
     Plain::Vector3
     | Plain::Vector4
     | Plain::KeyedRecordState
@@ -322,6 +327,8 @@ fn returned(ret: Ret) -> Option<String> {
       format!("{}::from_cells(__ret)", plain_type(plain))
     }
     Plain::Opaque { .. } => format!("{}(__ret)", plain_type(plain)),
+    // No command returns one: `kind::ret` refuses the type.
+    Plain::CancellationToken => return None,
   })
 }
 

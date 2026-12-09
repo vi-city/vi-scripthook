@@ -44,11 +44,45 @@ fn a_command_becomes_an_unsafe_function_in_the_file_of_its_first_letter() {
   assert!(index.contains(concat!(
     r#"NativeInfo { name: "GET_ENTITY_COORDS", aliases: &[], hash: 0x6C660BB25792A0F9, confidence: Some(99), "#,
     r#"comment: "What it gives.", params: &[X::new("entity", P::Value(V::Opaque { name: "entity", cells: 2 })), "#,
-    r#"X::new("reservedFlag", P::Value(V::Bool))], ret: Some(V::Vector3) }"#
+    r#"X::new("reservedFlag", P::Value(V::Bool))], ret: Some(V::Vector3), task: None }"#
   )));
   // A name the table does not score has no confidence.
   assert!(file(&files, "s.rs").contains("/// `SET_CLOCK_HOURS` (`0x0000000000000002`). What it gives.\n"));
   assert!(index.contains(r#"name: "SET_CLOCK_HOURS", aliases: &[], hash: 0x0000000000000002, confidence: None,"#));
+}
+
+#[test]
+fn an_async_command_takes_a_token_of_the_wrappers_own_type() {
+  let wait = native(
+    Some("WAIT_ASYNC"),
+    &[
+      "cancellationToken: managedCancellationToken?",
+      "taskTypeIndex: typeIndex",
+    ],
+    "managedTask",
+  );
+  let files = generate(&prototypes(&[("0x0000000000000003", wait)]), None, None).expect("the prototypes are valid");
+  let source = file(&files, "w.rs");
+
+  assert!(source.contains(
+    "pub unsafe fn wait_async(cancellation_token: crate::CancellationToken<'_>, task_type_index: i32) -> \
+     crate::types::ManagedTask {"
+  ));
+  assert!(source.contains("let mut __args = [cancellation_token.cell(), i64::from(task_type_index) as u64];"));
+  assert!(file(&files, "mod.rs").contains(r#"X::nullable("cancellationToken", P::Value(V::CancellationToken))"#));
+  // The wrappers only carry no type for it.
+  assert!(!file(&files, "types.rs").contains("ManagedCancellationToken"));
+
+  let layouts = layouts();
+  assert_eq!(
+    kind::param(&layouts, &taken("cancellationToken: managedCancellationToken"), &[]),
+    Ok(Param::Plain(Plain::CancellationToken))
+  );
+  // A token is taken, and never returned.
+  assert_eq!(
+    kind::ret(&layouts, "managedCancellationToken").map_err(|error| error.problem),
+    Err(Problem::TakenOnly)
+  );
 }
 
 #[test]

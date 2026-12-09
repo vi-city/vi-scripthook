@@ -26,6 +26,7 @@ pub struct Config {
   pub log: Log,
   pub mcp: Mcp,
   pub link: Link,
+  pub ui: Ui,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -75,6 +76,18 @@ pub struct Mcp {
 pub struct Link {
   /// The named pipe the scripthook serves, and the MCP server it starts asks.
   pub pipe: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Ui {
+  pub enabled: bool,
+}
+
+impl Default for Ui {
+  fn default() -> Self {
+    Self { enabled: true }
+  }
 }
 
 impl Default for Link {

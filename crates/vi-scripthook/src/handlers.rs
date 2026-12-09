@@ -9,8 +9,53 @@ use vi_core::{
   pe::ImageView,
   vm,
 };
+use vi_natives::{
+  NativeInfo, Source,
+  signature::{Param, Value},
+};
 
-static HANDLERS: OnceLock<HashMap<u64, usize>> = OnceLock::new();
+use crate::{sources, tasks};
+
+/// The prototypes' name for what an async command returns.
+const TASK: &str = "managedTask";
+
+struct Handled {
+  address: usize,
+  /// Where what the command returns is a managed task.
+  task: Option<Async>,
+}
+
+#[derive(Clone, Copy)]
+struct Async {
+  command: &'static str,
+  /// Which of the cells the command takes is its cancellation token.
+  token: Option<usize>,
+}
+
+impl Async {
+  fn of(native: &NativeInfo) -> Option<Self> {
+    matches!(native.ret, Some(Value::Opaque { name: TASK, .. })).then(|| {
+      let mut cell = 0;
+      let mut token = None;
+      for parameter in native.params {
+        let cells = match parameter.param {
+          Param::Value(value) => value.cells(),
+          _ => 1,
+        };
+        if parameter.param == Param::Value(Value::CancellationToken) {
+          token = Some(cell);
+        }
+        cell += cells;
+      }
+      Self {
+        command: native.name,
+        token,
+      }
+    })
+  }
+}
+
+static HANDLERS: OnceLock<HashMap<u64, Handled>> = OnceLock::new();
 
 pub fn register_entity_resolver(base: usize, image: &ImageView<'_>) {
   let rva = match vm::entity_resolver(image) {
@@ -71,7 +116,18 @@ pub unsafe fn register(handlers: HashMap<u64, usize>) -> Result<(), RegisterErro
       example: example.name,
     });
   }
-  HANDLERS.set(handlers).map_err(|_| RegisterError::AlreadyRegistered)?;
+  let tasks: HashMap<u64, Async> = vi_natives::NATIVES
+    .iter()
+    .filter_map(|native| Some((native.hash, Async::of(native)?)))
+    .collect();
+  let handled = handlers
+    .into_iter()
+    .map(|(hash, address)| {
+      let task = tasks.get(&hash).copied();
+      (hash, Handled { address, task })
+    })
+    .collect();
+  HANDLERS.set(handled).map_err(|_| RegisterError::AlreadyRegistered)?;
   vi_natives::set_invoker(invoke).map_err(|_| RegisterError::AlreadyRegistered)
 }
 
@@ -80,7 +136,22 @@ unsafe fn invoke(hash: u64, args: &mut [u64], ret: &mut [u64]) {
     .get()
     .and_then(|handlers| handlers.get(&hash))
     .expect("`register` found a handler for every wrapped command before it set this invoker");
+  let token = handler.task.and_then(|task| task.token);
+  let source = token.and_then(|token| match *args.get(token)? {
+    // An async command given no token is given the scripthook's own, so that its task can be cancelled.
+    0 => {
+      let source = sources::make()?;
+      args[token] = source.token();
+      Some(source)
+    }
+    given => sources::of(given),
+  });
   // SAFETY: `register`'s caller vouched that this is the handler of the command, and the wrapper's caller for the
   // rest.
-  unsafe { call::call(mem::transmute::<usize, Handler>(*handler), args, ret) }
+  unsafe { call::call(mem::transmute::<usize, Handler>(handler.address), args, ret) }
+  if let (Some(task), Some(&made)) = (handler.task, ret.first())
+    && made != 0
+  {
+    tasks::made(task.command, made as usize, source);
+  }
 }

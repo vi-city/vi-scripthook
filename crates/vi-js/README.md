@@ -41,9 +41,11 @@ while (true) {
 | `setInterval(fn, ms, ...args)` | Calls `fn` every `ms`, counted from the tick of the last call: at most once a tick, and a tick that comes late is not made up for. |
 | `setTick(fn)` | Calls `fn` once a tick, from the next one on. When `fn` returns a promise, as an `async` function does, the next call waits for it. |
 | `clearTimeout(id)`, `clearInterval(id)`, `clearTick(id)` | Stop what the number one of the three above returned. They are one function: any of them stops any of the three. |
+| `AbortController`, `AbortSignal` | As on the web: `new AbortController()` has a `signal` and aborts it with `abort(reason)`; a signal has `aborted`, `reason`, `throwIfAborted()`, `onabort` and `addEventListener("abort", fn)` with `removeEventListener`; `AbortSignal.abort(reason)`, `AbortSignal.timeout(ms)` and `AbortSignal.any(signals)` make one. |
 | `natives`  | The game's commands, each a function: `natives.getEntityCoords(ped, true)`.                 |
 | `keys`     | The keyboard and the mouse's buttons: `keys.isDown(name)` (held as the tick begins), `keys.pressed(name)` and `keys.released(name)` (went down, came up since the tick before: a press counts once, however short), `keys.typed()` (the characters typed since the tick before). A key is named as on it: `F6`, `A`, `7`, `Space`, `Enter`, `Shift`, `Ctrl`, `Alt` (`LShift`, `RCtrl`…), the arrows (`Up`…), `Escape`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `CapsLock`, `Num0` to `Num9`, `NumAdd`, `Minus`, `Comma`…; a mouse button `Mouse1` (left), `Mouse2` (right), `Mouse3` (the wheel), `Mouse4`, `Mouse5`. All of it only while the game's window is in front. A name that is neither throws. |
 | `mouse`    | `mouse.wheel()` (notches since the tick before, away from the person above zero), `mouse.moved()` (`{ x, y }`, how far the mouse moved since the tick before, in its own counts), `mouse.position()` (`{ x, y }` in the game's window in pixels, or `null`). |
+| `ui`       | Documents shown in the game's picture, written in RML and RCSS (RmlUi's HTML and CSS): `ui.load(file)` loads one and gives its number (a file of the script's own folder, or a full path), `ui.setContent(document, id, rml)` and `ui.setClass(document, id, name, on)` change an element by its id, `ui.setStyle(document, id, property, value)` sets one property of its own style (`left`, `120px`), `ui.show(document, visible)`, `ui.close(document)`. `ui.loadFont(file)` brings a font (`.ttf`, `.otf`) the documents then name by its family in `font-family`, beside Segoe UI, which is always there; it is asked for before the documents that use it, and stays for as long as the game runs. What is asked is done before the next frame is drawn and not waited for: what fails then is said in the log, not thrown. A script's documents are closed with it; those of code run on request are closed when its run is stopped, and keep the run from being over until then. |
 
 `await wait(0)` yields until the next frame, which makes `while (true) { …; await wait(0); }` a loop that runs once
 a frame; `setTick(() => { … })` is the same loop with a way to stop it.
@@ -57,6 +59,30 @@ const each = setTick(() => {
 A timer's function runs in the tick, like everything else: no timer is finer than a frame. A function passed to
 `setTimeout` or `setInterval` that throws is logged, and the other timers go on. One passed to `setTick` that throws
 is logged and not called again, as a script that throws is ended.
+
+A promise that is rejected with nothing to take the rejection is logged as an error of the script, once the
+tick has run all it had to run: one that is awaited or given a `catch` by then is no error, even where it was
+rejected before it was returned, as an async function that throws at once is. One taken only in a later tick
+has been logged by then.
+
+A signal stops nothing by itself: it is for a script's own code to hand around and ask. The listeners are called
+inside `abort`, in the order they were added, each once; one that throws is logged, and the others are still called.
+Without a reason, a signal's `reason` is a `DOMException` named `AbortError`; that of `AbortSignal.timeout(ms)` is
+one named `TimeoutError`, and comes in the first tick at least `ms` later. Until then it is a timeout of the script
+like any `setTimeout`: counted with them, and code run on request is not over while it waits.
+
+```js
+// Counts the frames until F6 is pressed, for five seconds at most.
+const pressed = new AbortController();
+const stop = AbortSignal.any([pressed.signal, AbortSignal.timeout(5000)]);
+let frames = 0;
+while (!stop.aborted) {
+  if (keys.pressed("F6")) pressed.abort("F6");
+  frames++;
+  await wait(0);
+}
+console.log(`${frames} frames, stopped by ${stop.reason}`);
+```
 
 There is nothing else.
 
@@ -170,6 +196,7 @@ start and say which.
 | `uiQueueMessage`                        | an output object `{ eventHash, detail }` with a 32-bit hash and a message-specific integer |
 | Output byte buffer sized by an argument    | a `Uint8Array` whose length is the supplied capacity |
 | `vmString`                                  | string                                                               |
+| `managedCancellationToken`                  | an `AbortSignal`, or `null` for none                                 |
 | Opaque types of two cells or more, including `ped`, `vehicle` and `entity` | a string of 16 hex digits a cell, 32 for an entity; `null` passes one that is all zero, and all zero comes back as `null` |
 | `blip`, `camera`, `inventoryId`, and every other type of one cell | a string of 16 hex digits                      |
 
@@ -264,7 +291,61 @@ counters and an empty item list. Each item contains its outfit registry entry ID
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a
-string that is optional, a managed object a script has no way to make (a cancellation token), a raw pointer.
+string that is optional, a managed object a script has no way to make, a raw pointer.
+
+### Async commands
+
+Fifty commands do their work over several frames and return a task: `CLONE_PED_ASYNC`, `CREATE_VEHICLE_ASYNC`,
+`REQUEST_MODEL_ASYNC`, `WAIT_FOR_CLOCK_DELAY_ASYNC`. Each takes a cancellation token and, last, the index of the
+type of the task to make. A script has each of them in two forms.
+
+**The command's own name gives a promise.** The script passes what the command takes but those two:
+
+```js
+const clone = await natives.clonePedAsync(natives.getLocalPlayerPed(), false, true, 0n, true);
+await natives.waitForClockDelayAsync(1, 20000);
+```
+
+The type of the task is the one the game's own scripts pass the command, worked out for the script. The promise
+gives the task's result as a script has a value of its kind: a `Ped`, a boolean, a number, a bigint. Three commands
+(`getVehicleRatingsAsync`, `selectWorldEventAsync`, `getInitialRespawnDataAsync`) give a struct nobody has laid
+out yet: its cells as an array of bigints, or `null` where the game gave none.
+
+An `AbortSignal` may be passed last, and cancels the task when it aborts:
+
+```js
+const controller = new AbortController();
+const waited = natives.waitForClockDelayAsync(1, 20000, controller.signal);
+controller.abort("no longer needed"); // the game ends the task as cancelled, and `waited` is rejected
+```
+
+- Aborting the signal cancels the task of every command it was passed to and that has not ended, and each promise
+  is rejected with the signal's reason. `AbortSignal.timeout(ms)` and `AbortSignal.any([…])` are signals like any
+  other.
+- A signal that has aborted already rejects the promise with its reason, and the command is not called.
+- A task the game ends as cancelled with no signal aborted rejects with an `AbortError`; one it ends as faulted,
+  with an `Error`.
+- The promise looks at its task once a tick: the script waits as it does in `wait`.
+
+**The name and `_raw` gives the task.** The script passes all the command takes, the signal (or `null`) in the
+token's place and the index of the task's type last, as a script of the game does:
+
+```js
+const task = natives.clonePedAsync_raw(ped, false, true, 0n, true, null, taskTypeIndex);
+// in a later tick
+if (task.status === 5) console.log(task.cells(2));
+```
+
+- `task.status` is .NET's `TaskStatus`: below 5 while the task has not ended, 5 once it has, 6 cancelled, 7
+  faulted; `null` once the task cannot be read.
+- `task.cells(count)` gives the first cells of the result as bigints, zero past what the task's type has room for.
+- The index is checked before the command is called, and a `TypeError` thrown for one that names no type of task,
+  or a task whose result is of another kind than the command gives (a reference where it writes a value, or the
+  other way round). The game itself checks nothing: given an index that names no type it stops, and given a type
+  that is no task's it writes past the object it made.
+- An index is the calling script's own number for a type, and the script here is the scripthook's: `-0x80000000 +
+  46` is the plain `Task`, which has no result. Unless a task of another type is wanted, the command's own name is
+  the one to call.
 
 ### When a call is wrong
 
@@ -280,15 +361,20 @@ string that is optional, a managed object a script has no way to make (a cancell
 ## How it works
 
 `Engine` owns a QuickJS runtime and context for each script (a realm), and one more for code run on request. It may
-be used from any thread, by one at a time (rquickjs's `parallel` feature): the game runs its scripts on several
-threads, and the tick comes on whichever of them is first in a frame. The scripthook keeps the engine behind the lock
-of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 829 functions of `natives`.
+be used from any thread, by one at a time (rquickjs's `parallel` feature): the game runs its scripts on whichever
+of its threads has the turn. The scripthook keeps the engine behind the lock of its tick. A command is called in the name of a script thread, and the scripts have one of their own: the
+scripthook puts a script program of its own into the game (`host` in `vi-scripthook`) and starts a thread on it
+(`own`), which the game runs with its other script threads and which calls the scripthook once a frame. That call
+is the tick, so the scripts run from the moment that thread is there: once the game runs scripts of its own, and
+on a build of the game the scripthook knows. A realm takes about 5 ms to make and 2 MB, most of both the 6 829
+functions of `natives`.
 
 | Module    | What it holds                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------- |
 | `lib`     | `Engine`: `new(budget)`, `run(name, source, now)`, `run_dir(dir, now)`, `tick(now)`, `eval(source, name, now)` with `eval_result(id)`, `runs()` and `stop_run(id)`, and `costs(series, after, detail, now)`. |
 | `scripts` | The scripts as found in the folder, the registry of those loaded, loading in the order imports ask for, and calls between scripts. |
 | `realm`   | One script's engine: its runtime and context, its time budget, its memory limit.                      |
+| `heap`    | The allocator an engine is given: Rust's own, counting the bytes it has handed out, which is what the engine holds. |
 | `modules` | What a script may import: the resolver and loader, and the module `script:<name>` made for each script imported. |
 | `turned_off` | The scripts turned off: the file `.turned-off`, read and written.                                |
 | `folders` | Where the scripts are taken from: the folders in order, what each gives, and which script of a name two folders have is the one loaded. |
@@ -297,9 +383,14 @@ of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 829 f
 | `declare` | How a command looks to a script, in TypeScript's notation: its name and its signature.               |
 | `console` | `console`, on `tracing` with the target `script`.                                                    |
 | `keys`    | `keys` and `mouse`, answered from the frame the host gives before each tick (`set_frame`), with the names of the keys the host knows (`set_namer`): the scripthook reads Windows, the engine none. |
+| `ui`      | `ui`: the scripts' documents, each known by a number given here, and what is asked of them handed to the host (`set_host`), which draws them, with the fonts a script brings. A script's documents are closed when its engine is dropped. |
 | `timers`  | `wait`, the timeouts, the intervals and `setTick`, written in JavaScript: the timers are kept on the scripts' side, and told the time each tick. |
+| `rejections` | The promises rejected with nothing to take it, kept on the scripts' side until the jobs have run, and what is left of them logged. |
+| `abort`   | `AbortController` and `AbortSignal`, written in JavaScript: the engine has no `EventTarget`, so a signal has the one event `abort`. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
 | `marshal` | Script values to VM cells and back, by kind.                                                         |
+| `token`   | An `AbortSignal` as an async command's cancellation token: the source made in the game for the call, which the signal's abort cancels. |
+| `tasks`   | The two forms of an async command: the promise of its task's result, with the task's type worked out, and `_raw`, which gives the task. |
 | `meter`   | What the scripts cost: each one's time in every tick and the commands it calls, measured while asked for. |
 
 **One call, in order.** `bridge::call` looks at the command's signature, which `vi-natives` carries as data
@@ -353,8 +444,12 @@ for the script whose turn it is; a function of another script is on the bill of 
 of code on request that lasts is measured like a script, apart from the others, and what every turn of a tick took
 together is kept beside them, so that a run that is over, or a script that is gone, still counts in the frame it
 ran in. The last 512 ticks are kept, and who asks says which tick it has already, so only the newer ones are told.
-The timers are counted by kind when they are asked for, and the bytes an engine holds are counted for one script at
-a time, the one asked about: counting them walks everything it holds, about a seventh of a millisecond.
+The timers are counted by kind when they are asked for. The bytes an engine holds are told for every script: each
+engine's allocator (`heap`) counts what it hands out and takes back, whether anything is measured or not, so the
+number is there to read and nothing is walked for it. It is what the engine has taken from the heap, which is near
+what the memory limit counts and not the same: QuickJS cuts small values from blocks of 4 KB, whose free room is
+held here and not counted there. The runs of code on request share an engine, whose bytes are told once, apart
+from theirs, beside how many bytes an engine may hold.
 
 ## Tests
 
@@ -370,7 +465,20 @@ the order they load in, what is refused, and the memory limit.
 told again and what is not, when the measuring stops, and the runs of code on request: each with a bill of its own,
 and stopped by its number.
 
+`tests/abort.rs` checks `AbortController` and `AbortSignal`: the listeners and their order, the reasons, the signals
+that follow others, and the timeout.
+
+`tests/tasks.rs` checks the async commands against a stand-in that holds the tasks, names their types and makes
+the sources of tokens: what a promise gives for each kind of result and when it is rejected, what the raw form
+gives and which indices it refuses, and what a signal cancels.
+
+`tests/rejections.rs` checks which rejected promises are logged: the ones nothing takes, once each, and not the
+ones taken in the same turn.
+
 ```text
+cargo test -p vi-js --test abort <filter>
+cargo test -p vi-js --test rejections <filter>
+cargo test -p vi-js --test tasks <filter>
 cargo test -p vi-js --test scripts <filter>
 cargo test -p vi-js --test modules <filter>
 cargo test -p vi-js --test declare <filter>

@@ -64,7 +64,12 @@ const share = (part: number, whole: number) => {
   return percent < 1 ? "<1%" : `${Math.round(percent)}%`;
 };
 const timersOf = (timers: Timers) => timers.waits + timers.timeouts + timers.intervals + timers.ticks;
-const megabytes = (bytes: number) => `${(bytes / (1 << 20)).toFixed(1)} MB`;
+/** A count of bytes: in megabytes, and in kilobytes below one. */
+const bytes = (value: number) => (value >= 1 << 20 ? `${(value / (1 << 20)).toFixed(1)} MB` : `${Math.round(value / 1024)} KB`);
+/** An engine that holds this much of what it may is near where what it allocates throws. */
+const NEARLY_FULL = 0.8;
+const nearlyFull = (row: CostRow, data: Monitor) => data.memory_limit > 0 && row.memory >= data.memory_limit * NEARLY_FULL;
+const SHARED = "The engine all code run on request shares holds this";
 /** A run of code on request, a script that is one file, or one that is a folder. */
 const glyph = (row: CostRow) => (row.run !== null ? "play" : row.name.endsWith(".js") ? "file" : "script");
 
@@ -95,8 +100,8 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
     const timers = data.scripts.reduce((sum, row) => sum + timersOf(row.timers), 0);
     const stopped = data.budget_ms * 0.95;
     const tone = (value: number) => (value >= stopped ? "stopped" : value > data.frame_ms / 2 ? "slow" : "");
-    const total = (label: string, value: string, slow = false) =>
-      h("div", { class: "total-row" }, h("span", {}, label), h("span", { class: slow ? "value slow" : "value" }, value));
+    const total = (label: string, value: string, slow = false, title = "") =>
+      h("div", { class: "total-row", title }, h("span", {}, label), h("span", { class: slow ? "value slow" : "value" }, value));
     const measured = data.frames > 0;
     return h(
       "div",
@@ -130,6 +135,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
         total("Slowest frame", measured ? `${ms(data.slowest_ms)} ms` : "—", tone(data.slowest_ms) !== ""),
         total("Commands", often(data.commands, data.frame_ms)),
         total("Timers", count(timers)),
+        total("Memory", bytes(data.memory), false, "What the engines of all the scripts hold, and the one that runs code on request"),
         total("Frames a second", measured && data.frame_ms > 0 ? count(1000 / data.frame_ms) : "—"),
       ),
     );
@@ -139,7 +145,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
     const selected = view.selected === row.name;
     const slow = row.slowest_ms > data.frame_ms / 2;
     const stopped = row.stopped_ago_s !== null;
-    const cell = (text: string, tone = "") => h("span", { class: `cell number ${tone}` }, text);
+    const cell = (text: string, tone = "", title = "") => h("span", { class: `cell number ${tone}`, title }, text);
     const part = data.frame_ms > 0 ? Math.min(1, row.per_frame_ms / data.frame_ms) : 0;
     const track = h("span", { class: "track" }, h("span", { class: "part" }));
     (track.firstChild as HTMLElement).style.width = `${Math.max(row.per_frame_ms > 0 ? 2 : 0, part * 100)}%`;
@@ -162,7 +168,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
       cell(time(row.slowest_ms), stopped ? "stopped" : slow ? "slow" : ""),
       h("span", { class: "cell share" }, track, h("span", {}, share(row.per_frame_ms, data.frame_ms))),
       cell(often(row.commands, data.frame_ms), "wide"),
-      cell(count(timersOf(row.timers))),
+      cell(bytes(row.memory), nearlyFull(row, data) ? "narrow slow" : "narrow", row.run !== null ? SHARED : ""),
     );
     element.setAttribute("role", "button");
     return element;
@@ -180,7 +186,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
       column("SLOWEST", "number"),
       column("OF A FRAME", "share"),
       column("COMMANDS", "number wide"),
-      column("TIMERS", "number"),
+      column("MEMORY", "number narrow"),
     );
     const costliest = data.scripts.reduce((most, row) => Math.max(most, row.per_frame_ms), 0);
     const top = Math.max(costliest * HISTORY_HEADROOM, 0.05);
@@ -202,7 +208,26 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
     return [head, rows, note];
   }
 
-  function detailOf(row: CostRow, detail: CostDetail | null, data: Monitor): HTMLElement {
+  function memoryOf(row: CostRow, data: Monitor, seconds: Stretch): (Node | false)[] {
+    const full = data.memory_limit > 0 ? Math.min(1, row.memory / data.memory_limit) : 0;
+    const gauge = h("div", { class: nearlyFull(row, data) ? "gauge nearly-full" : "gauge" }, h("span", { class: "part" }));
+    (gauge.firstChild as HTMLElement).style.width = `${Math.max(1, full * 100)}%`;
+    // Below a kilobyte either way it is the engine's own coming and going.
+    const grew =
+      Math.abs(row.memory_grew) < 1024 ? "no change" : `${row.memory_grew > 0 ? "+" : "−"}${bytes(Math.abs(row.memory_grew))}`;
+    const growing = nearlyFull(row, data) && row.memory_grew >= 1024;
+    return [
+      gauge,
+      h(
+        "div",
+        { class: "held" },
+        h("span", {}, `${bytes(row.memory)} of ${bytes(data.memory_limit)}`),
+        h("span", { class: growing ? "change slow" : "change" }, `${grew} in ${seconds} s`),
+      ),
+    ];
+  }
+
+  function detailOf(row: CostRow, detail: CostDetail | null, data: Monitor, seconds: Stretch): HTMLElement {
     const section = (title: string, note: string | null, ...children: (Node | false)[]) =>
       h(
         "div",
@@ -261,6 +286,14 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
       row.stopped_ago_s === null &&
       row.slowest_ms > data.frame_ms / 2 &&
       h("div", { class: "callout" }, icon("warn", 13), `Its slowest frame took ${ms(row.slowest_ms)} ms, ${ago(row.slowest_ago_s)}.`);
+    const full =
+      nearlyFull(row, data) &&
+      h(
+        "div",
+        { class: "callout" },
+        icon("warn", 13),
+        `It holds ${bytes(row.memory)} of the ${bytes(data.memory_limit)} an engine may. Past that, what it allocates throws.`,
+      );
     const run = row.run;
     const buttons =
       run !== null
@@ -289,12 +322,6 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
         { class: "detail-head" },
         icon(glyph(row), 15),
         h("span", { class: "name" }, row.title),
-        detail?.memory != null &&
-          h(
-            "span",
-            { class: "memory", title: run === null ? "What its engine holds" : "What the engine of all code run on request holds" },
-            megabytes(detail.memory),
-          ),
         h("button", { class: "icon-button", title: "Close", onclick: () => events.select(null) }, icon("x", 13)),
       ),
       stopped,
@@ -313,8 +340,10 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
           ? h("div", { class: "chips" }, ...chips)
           : h("div", { class: "nothing" }, "No timer: it has finished, or it waits to be called."),
       ),
+      section("MEMORY", run === null ? "what its engine holds" : "of the engine all code run on request shares", ...memoryOf(row, data, seconds)),
       h("div", { class: "spacer" }),
       slow,
+      full,
       buttons,
     );
   }
@@ -341,7 +370,7 @@ export function createMonitor(host: HTMLElement, events: MonitorEvents): Monitor
     fill(
       host,
       h("div", { class: "monitor-main" }, summary(view, data), ...table(view, data)),
-      row !== undefined && detailOf(row, detail, data),
+      row !== undefined && detailOf(row, detail, data, view.seconds),
     );
     [".monitor-rows", ".monitor-detail"].forEach((list, at) => {
       const element = host.querySelector(list);

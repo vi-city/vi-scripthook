@@ -228,7 +228,7 @@ export const fixture: Backend = {
     const wobble = (base: number, at: number) => base * (0.85 + 0.3 * Math.abs(Math.sin(at * 12.9898 + frame)));
     const history = (base: number, slowAt: number | null) =>
       Array.from({ length: 30 }, (_, at) => (at === slowAt ? base * 5 : wobble(base, at)));
-    const row = (name: string, base: number, commands: number, ticks: number, slowAt: number | null = null) => ({
+    const row = (name: string, base: number, commands: number, ticks: number, slowAt: number | null = null, memory = 2_400_000) => ({
       name,
       title: name,
       run: null as number | null,
@@ -237,11 +237,13 @@ export const fixture: Backend = {
       slowest_ago_s: seconds * 0.63,
       commands,
       timers: { waits: 1, timeouts: 0, intervals: 1, ticks },
+      memory,
+      memory_grew: memory > 50_000_000 ? 310_000 * seconds : 0,
       history: history(base, slowAt),
       stopped_ago_s: null,
     });
     const run = { ...row("<run 12>", 0.12, 3, 1), title: "where-am-i.js", run: 12 };
-    const scripts = [row("racing", 2.94, 212, 2, 11), row("hud", 0.86, 148, 1), ...(stoppedRun ? [] : [run]), row("selftest.js", 0.02, 0.4, 0)];
+    const scripts = [row("racing", 2.94, 212, 2, 11, 56_300_000), row("hud", 0.86, 148, 1, null, 3_400_000), ...(stoppedRun ? [] : [run]), row("selftest.js", 0.02, 0.4, 0)];
     const all = scripts.reduce((sum, script) => sum + script.per_frame_ms, 0);
     const commands = [
       { name: "getEntityCoords", calls: 96, ms: 1.12 },
@@ -255,9 +257,11 @@ export const fixture: Backend = {
       slowest_ms: 15.8,
       commands: 360.4,
       budget_ms: 200,
+      memory: 56_300_000 + 3_400_000 + 2_400_000 * 2,
+      memory_limit: 64 << 20,
       chart: Array.from({ length: 60 }, (_, at) => (at === 22 ? 15.8 : wobble(all, at))),
       scripts,
-      detail: detail === null ? null : { name: detail, in_commands_ms: detail === "racing" ? 1.95 : 0.4, commands, memory: 3_400_000 },
+      detail: detail === null ? null : { name: detail, in_commands_ms: detail === "racing" ? 1.95 : 0.4, commands },
     };
   },
   async stopRun(run) {

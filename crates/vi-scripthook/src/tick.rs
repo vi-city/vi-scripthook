@@ -1,12 +1,15 @@
-//! The game has no command a script must call to yield, so the tick rides on the game's own scripts: a hook on the
-//! function every call of a command goes through (`vi_core::vm::dispatch`) runs the original, then the tick, in the
-//! first call of each frame. The tick is the JavaScript engine's turn.
+//! The tick is the JavaScript engine's turn, once a frame. It comes from a script of the scripthook's own: the game
+//! runs the scripthook's thread (`own`) with its other script threads, and that thread's program (`host`) calls
+//! the function here each frame, as it would call a command of the game.
 //!
-//! Where that function is not found (another build), the hook is on the handler of `GET_LOCAL_PLAYER_PED` instead.
-//! Known issue of that one: a frame in which no script of the game calls it has no tick, about one in seven in the
-//! world on build 1.0.2.1.
+//! A program calls a command by where its handler is past the image's base, in 32 bits, so a jump to that
+//! function is placed within them (`vi_core::program::jump`).
 //!
-//! `unsafe`: the game calls the detour, and the tick calls the game's commands.
+//! The thread is started from a script thread of the game, and so is found one: a hook on the function the VM's
+//! calls of its own types' methods go through (`vi_core::vm::dispatch`) looks, while the scripthook's thread has
+//! not called for a while, for a call made inside a thread of the game's pool (`pool`). That is all the hook does.
+//!
+//! `unsafe`: the game calls the detour and the scripthook's function, and the tick calls the game's commands.
 
 #![allow(unsafe_code)]
 
@@ -27,29 +30,45 @@ use std::{
 use minhook::{MH_STATUS, MinHook};
 use parking_lot::Mutex;
 use tracing::{error, info, warn};
-use vi_core::call::{CallContext, Handler};
+use vi_core::{
+  builds::{Managed, Programs},
+  call::{CallContext, Handler},
+  program::{self, Calls},
+};
 use vi_js::{Engine, Folders};
 use vi_link::{Answer, Evaluation};
-use vi_natives::commands;
-use vi_process::input;
+use vi_natives::{TaskHost, commands};
+use vi_process::{code, input, memory::PAGE};
 
 use crate::{
   config,
+  context::Script,
   controls::Controls,
   handlers::{self, RegisterError},
+  host::Host,
   link::{self, Inbox, Reply, Work},
+  managed,
+  own::Own,
+  pool::Pool,
+  sources, task_types, tasks,
 };
 
-const TICK_COMMAND: &str = "GET_LOCAL_PLAYER_PED";
-/// How long the scripts may run in one tick before the engine stops them. A frame is 16 to 33 ms.
-/// Pressed in the game's window, it stops every script and loads the scripts folder again.
+/// The command by which a script names the function its thread is called with each frame.
+const EACH_FRAME: u64 = 0x0DBE_8AFE_E93E_1FA1;
+/// `SET_THIS_SCRIPT_CAN_BE_PAUSED`.
+const CAN_BE_PAUSED: u64 = 0x8609_15E7_CDEA_C891;
+/// How many frames the scripthook's thread may go without calling before a call from the game's pool is looked
+/// for, to see to the thread: two seconds or so.
+const STALE: u32 = 120;
 /// How many results of code whose request stopped waiting are kept for a `Result`.
 const LATE_KEPT: usize = 16;
 
 #[derive(Debug)]
 pub enum InstallError {
-  /// The game image has no handler for the command the tick rides on.
-  NoTickCommand,
+  /// The game's image has no handler for a command the scripthook's program calls: its hash.
+  NoCommand(u64),
+  /// Nothing within 32 bits past the image's base is free for the jump to the scripthook's function.
+  NoRoom,
   Hook(MH_STATUS),
   Natives(RegisterError),
   AlreadyInstalled,
@@ -58,8 +77,9 @@ pub enum InstallError {
 impl fmt::Display for InstallError {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
-      InstallError::NoTickCommand => write!(f, "the game has no handler for {TICK_COMMAND}"),
-      InstallError::Hook(status) => write!(f, "the tick's hook cannot be made: {status:?}"),
+      InstallError::NoCommand(hash) => write!(f, "the game has no handler for the command {hash:#018X}"),
+      InstallError::NoRoom => f.write_str("no memory is free near the game's image for the scripts' call"),
+      InstallError::Hook(status) => write!(f, "the hook cannot be made: {status:?}"),
       InstallError::Natives(error) => error.fmt(f),
       InstallError::AlreadyInstalled => f.write_str("the tick is installed already"),
     }
@@ -68,28 +88,23 @@ impl fmt::Display for InstallError {
 
 impl std::error::Error for InstallError {}
 
-/// Where the tick rides, as found in the game's image.
+/// What the tick takes of the game's image, by RVA.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Source {
-  /// The function every call of a command goes through, and the frame counter it is compared with: a tick in every
-  /// frame in which any script calls any command.
-  Dispatch { rva: u32, counter: u32 },
-  /// The handler of `GET_LOCAL_PLAYER_PED`: a tick only in the frames in which a script calls it.
-  Command,
+pub struct Source {
+  /// The function the VM's calls of its own types' methods go through.
+  pub dispatch: u32,
+  /// The game's frame counter.
+  pub counter: u32,
+  /// How large the image is: the jump to the scripthook's function is placed past it.
+  pub size_of_image: u32,
+  /// Where this build keeps its programs.
+  pub programs: Programs,
+  /// Where this build has what makes and holds objects of its VM.
+  pub managed: Managed,
 }
 
 /// `u32 (vm*, u32 method, u64* args, u64* ret, i32 argc)`, as `vi_core::vm::DISPATCH` says.
 type Dispatch = unsafe extern "win64" fn(*mut c_void, u32, *mut u64, *mut u64, i32) -> u32;
-
-#[derive(Clone, Copy)]
-enum Original {
-  Dispatch {
-    call: Dispatch,
-    /// The address of the game's frame counter.
-    counter: usize,
-  },
-  Command(Handler),
-}
 
 /// What the scripts are run by, from the settings file.
 pub struct Settings {
@@ -106,18 +121,22 @@ pub struct Settings {
 }
 
 struct Ticker {
-  original: Original,
-  /// The frame a thread has set out to tick, so that the others go on without taking the lock.
-  claimed: AtomicI32,
+  /// The game's function the hook is on.
+  dispatch: Dispatch,
+  /// The address of the game's frame counter.
+  counter: usize,
+  /// The last frame in which the scripthook's thread called, or was seen to.
+  called: AtomicI32,
+  pool: Pool,
   settings: Settings,
   state: Mutex<State>,
 }
 
 static TICKER: OnceLock<Ticker> = OnceLock::new();
 
-/// Starts the tick in the game image at `base`, whose native handlers are `handlers` (RVA by hash), riding on
-/// `source`. The scripts of `settings` are loaded in the first tick, and the link's jobs are done in the ticks.
-/// Returns the address of the function it hooked.
+/// Starts the tick in the game image at `base`, whose native handlers are `handlers` (RVA by hash). The scripts of
+/// `settings` are loaded in the first tick, and the link's jobs are done in the ticks. Returns the address of the
+/// function it hooked.
 pub fn install(
   base: usize,
   handlers: &HashMap<u64, u32>,
@@ -128,50 +147,48 @@ pub fn install(
   if TICKER.get().is_some() {
     return Err(InstallError::AlreadyInstalled);
   }
-  let mut addresses: HashMap<u64, usize> = handlers
+  let handler = |hash: u64| handlers.get(&hash).copied().ok_or(InstallError::NoCommand(hash));
+  // Within what a program's 32 bits reach past the base, and past the image itself.
+  let reach = base + source.size_of_image as usize..base + u32::MAX as usize - PAGE;
+  let jump = program::jump(on_own_call as Handler as usize as u64);
+  let tick = code::place(&jump, reach).ok_or(InstallError::NoRoom)?;
+  let calls = Calls {
+    can_be_paused: handler(CAN_BE_PAUSED)?,
+    each_frame: handler(EACH_FRAME)?,
+    tick: u32::try_from(tick - base).map_err(|_| InstallError::NoRoom)?,
+  };
+  // SAFETY: the places are those of the build the image at `base` was told to be, and the handlers those the scan
+  // found in it.
+  let own = unsafe {
+    let host = Host::new(base, source.programs, calls);
+    Own::new(base + source.programs.thread_by_number as usize, host)
+  };
+
+  // SAFETY: the places are those of the build the image at `base` was told to be.
+  if !unsafe { managed::set(base, source.managed) } || !sources::install() || !hold_tasks(base, &source) {
+    return Err(InstallError::AlreadyInstalled);
+  }
+
+  let target = base + source.dispatch as usize;
+  // The hook is created first and enabled last: what the detour needs is in place before a call can reach it.
+  // SAFETY: the target is the function `source` names, of the signature the detour has.
+  let trampoline = unsafe { MinHook::create_hook(target as *mut c_void, on_dispatch as Dispatch as *mut c_void) }
+    .map_err(InstallError::Hook)? as usize;
+  let addresses = handlers
     .iter()
     .map(|(&hash, &rva)| (hash, base + rva as usize))
     .collect();
-  let (target, detour) = match source {
-    Source::Dispatch { rva, .. } => (base + rva as usize, on_dispatch as Dispatch as usize),
-    Source::Command => {
-      let command = vi_natives::NATIVES.iter().find(|native| native.name == TICK_COMMAND);
-      let rva = command.and_then(|command| handlers.get(&command.hash));
-      (
-        base + *rva.ok_or(InstallError::NoTickCommand)? as usize,
-        on_tick_command as Handler as usize,
-      )
-    }
-  };
-
-  // The hook is created first and enabled last: what the detour needs is in place before a call can reach it.
-  // SAFETY: the target is the function `source` names, of the signature the detour has.
-  let trampoline =
-    unsafe { MinHook::create_hook(target as *mut c_void, detour as *mut c_void) }.map_err(InstallError::Hook)? as usize;
-  let original = match source {
-    Source::Dispatch { counter, .. } => Original::Dispatch {
-      // SAFETY: the trampoline has the signature of the function it continues.
-      call: unsafe { mem::transmute::<usize, Dispatch>(trampoline) },
-      counter: base + counter as usize,
-    },
-    Source::Command => {
-      // The scripthook's own calls of the command go to the original, not back into the hook.
-      if let Some(command) = vi_natives::NATIVES.iter().find(|native| native.name == TICK_COMMAND) {
-        addresses.insert(command.hash, trampoline);
-      }
-      // SAFETY: the trampoline has the signature of the handler it continues.
-      Original::Command(unsafe { mem::transmute::<usize, Handler>(trampoline) })
-    }
-  };
-  // SAFETY: these are the handlers the scan found in the image at `base`, and a trampoline runs the one it was made
-  // from. The scripthook calls handlers directly, never through the dispatch function, so its calls do not come
-  // back into the hook.
+  // SAFETY: these are the handlers the scan found in the image at `base`. The scripthook calls handlers directly,
+  // as a program of the game does.
   unsafe { handlers::register(addresses) }.map_err(InstallError::Natives)?;
 
   let ticker = Ticker {
-    original,
-    claimed: AtomicI32::new(i32::MIN),
-    state: Mutex::new(State::new(inbox, settings.folders.clone())),
+    // SAFETY: the trampoline has the signature of the function it continues.
+    dispatch: unsafe { mem::transmute::<usize, Dispatch>(trampoline) },
+    counter: base + source.counter as usize,
+    called: AtomicI32::new(i32::MIN),
+    pool: Pool::default(),
+    state: Mutex::new(State::new(inbox, settings.folders.clone(), own)),
     settings,
   };
   TICKER.set(ticker).map_err(|_| InstallError::AlreadyInstalled)?;
@@ -180,45 +197,58 @@ pub fn install(
   Ok(target)
 }
 
-/// Every call of a command of every script of the game comes through here: it must stay cheap until a frame
-/// changes.
+/// Has the wrappers' tasks held here, and their types named by the scripthook's own script. Once.
+fn hold_tasks(base: usize, source: &Source) -> bool {
+  let host = TaskHost {
+    adopt: tasks::adopt,
+    type_index: task_types::index,
+    type_of: task_types::of,
+  };
+  tasks::set_image(base..base + source.size_of_image as usize) && vi_natives::set_tasks(host).is_ok()
+}
+
+/// Every call of a method of the VM's own types by every script of the game comes through here: it must stay
+/// cheap while the scripthook's thread calls.
 unsafe extern "win64" fn on_dispatch(vm: *mut c_void, method: u32, args: *mut u64, ret: *mut u64, argc: i32) -> u32 {
   // Set before the hook was enabled, so it is there for every call that arrives.
   let Some(ticker) = TICKER.get() else { return 0 };
-  let Original::Dispatch { call, counter } = ticker.original else {
-    return 0;
-  };
   // SAFETY: the game's own call, passed on untouched.
-  let result = unsafe { call(vm, method, args, ret, argc) };
-  // SAFETY: the counter is a 32-bit number in the data of the game's image, which stays mapped for the process's
-  // life; the game writes it once a frame, between the frames' scripts.
-  let frame = unsafe { (counter as *const i32).read_volatile() };
-  if ticker.claimed.load(Ordering::Relaxed) != frame && ticker.claimed.swap(frame, Ordering::AcqRel) != frame {
-    crate::native_scope::during_dispatch_tick(|| ticker.on_script_thread());
+  let result = unsafe { (ticker.dispatch)(vm, method, args, ret, argc) };
+  let frame = ticker.frame();
+  if frame.wrapping_sub(ticker.called.load(Ordering::Relaxed)).unsigned_abs() > STALE {
+    // SAFETY: the context is the one the game's own call was just made with, and its thread is at +8 (`context`).
+    let thread = unsafe { ((vm as usize + 8) as *const usize).read() };
+    if let Some(script) = ticker.pool.caller(vm as usize, thread) {
+      // Not looked for again until as many frames have passed.
+      ticker.called.store(frame, Ordering::Relaxed);
+      ticker.turn(|state, _| state.see_to_own(script));
+    }
   }
   result
 }
 
-unsafe extern "win64" fn on_tick_command(context: *mut CallContext) {
-  // Set before the hook was enabled, so it is there for every call that arrives.
+/// What the scripthook's program calls each frame, as a command of the game: it takes nothing and returns nothing.
+unsafe extern "win64" fn on_own_call(_: *mut CallContext) {
   let Some(ticker) = TICKER.get() else { return };
-  let Original::Command(original) = ticker.original else {
-    return;
-  };
-  // SAFETY: the context is the game's own, for this very command, passed on untouched.
-  unsafe { original(context) };
-  ticker.on_script_thread();
+  ticker.called.store(ticker.frame(), Ordering::Relaxed);
+  crate::native_scope::during_tick(|| ticker.turn(State::advance));
 }
 
 impl Ticker {
-  fn on_script_thread(&self) {
-    // Taken already when two of the game's threads arrive at once: one tick at a time is enough.
+  fn frame(&self) -> i32 {
+    // SAFETY: the counter is a 32-bit number in the data of the game's image, which stays mapped for the process's
+    // life; the game writes it once a frame, between the frames' scripts.
+    unsafe { (self.counter as *const i32).read_volatile() }
+  }
+
+  fn turn(&self, turn: impl FnOnce(&mut State, &Settings)) {
+    // Taken already when two of the game's threads arrive at once: they do not wait for each other.
     let Some(mut state) = self.state.try_lock() else { return };
     if state.failed {
       return;
     }
-    // A panic must not unwind into the game, which called this through the hook.
-    if panic::catch_unwind(AssertUnwindSafe(|| state.advance(&self.settings))).is_err() {
+    // A panic must not unwind into the game, which called this.
+    if panic::catch_unwind(AssertUnwindSafe(|| turn(&mut state, &self.settings))).is_err() {
       state.failed = true;
       error!("the tick panicked: it will not run again");
     }
@@ -228,7 +258,6 @@ impl Ticker {
 struct State {
   /// A tick panicked and may have left this half-changed.
   failed: bool,
-  frame: Option<i32>,
   /// Whether the first tick has tried to start the scripts.
   started: bool,
   engine: Option<Engine>,
@@ -245,14 +274,17 @@ struct State {
   folders: Folders,
   /// The keyboard and the mouse, as the scripts are told of them each tick.
   controls: Controls,
+  /// The managed tasks the scripts' commands returned that have not ended, looked at each tick.
+  tasks: tasks::Watch,
+  /// The scripthook's script thread, which calls the tick.
+  own: Own,
 }
 
 impl State {
-  fn new(inbox: Inbox, folders: Folders) -> Self {
+  fn new(inbox: Inbox, folders: Folders, own: Own) -> Self {
     Self {
       folders,
       failed: false,
-      frame: None,
       started: false,
       engine: None,
       threads: Vec::new(),
@@ -261,18 +293,21 @@ impl State {
       evals: Vec::new(),
       late: Vec::new(),
       controls: Controls::default(),
+      tasks: tasks::Watch::default(),
+      own,
     }
   }
 
-  /// The game runs its scripts on several threads, and the first call of a command in a frame comes from any of
-  /// them. The tick is whichever comes first.
+  /// Sees that the scripthook's thread is there, from a call made by `around`, a script of the game's pool.
+  fn see_to_own(&mut self, around: Script) {
+    self.own.keep(around);
+  }
+
+  /// One call of the scripthook's thread, which the game makes once each time it runs its script threads: also
+  /// while it is paused, when its frame counter stands still.
   fn advance(&mut self, settings: &Settings) {
-    // SAFETY: this is a thread of the game running a script: it has just called a command.
+    // SAFETY: this is a thread of the game running a script: the scripthook's own, which has just called this.
     let frame = unsafe { commands::get_frame_count() };
-    if self.frame == Some(frame) {
-      return;
-    }
-    self.frame = Some(frame);
     self.note_thread(frame);
     let now = Instant::now();
     vi_js::keys::set_frame(self.controls.frame(now));
@@ -288,6 +323,8 @@ impl State {
     self.inbox.note_tick(frame);
     self.do_jobs(settings);
     self.finish_evals();
+    crate::ui::flush();
+    tasks::Watch::report(&self.tasks.look(now));
   }
 
   /// The engine that goes takes every script with it: what they held, and what they were waiting for.

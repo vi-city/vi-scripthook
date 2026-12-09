@@ -28,14 +28,21 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     Some(path) => PathBuf::from(path),
     None => prototypes.with_file_name("native-subtypes.tsv"),
   };
-  // Only the prototypes must be there: without the other tables, a command has no score, alias or wider type.
+  let tasks = match options.value("--tasks") {
+    Some(path) => PathBuf::from(path),
+    None => prototypes.with_file_name("native-tasks.tsv"),
+  };
+  // Only the prototypes must be there: without the other tables, a command has no score, alias or wider type, and
+  // an async command no kind of task.
   let optional = |path: &Path| if path.exists() { read(path).map(Some) } else { Ok(None) };
   let (names_text, aliases_text, subtypes_text) = (optional(&names)?, optional(&aliases)?, optional(&subtypes)?);
+  let tasks_text = optional(&tasks)?;
   let files = vi_natives_gen::generate(&Inputs {
     prototypes: &read(&prototypes)?,
     names: names_text.as_deref(),
     aliases: aliases_text.as_deref(),
     subtypes: subtypes_text.as_deref(),
+    tasks: tasks_text.as_deref(),
   })
   .map_err(|error| format!("{}: {error}", prototypes.display()))?;
 

@@ -145,6 +145,14 @@ fn confidence(native: &NativeInfo) -> String {
 }
 
 fn call(native: &NativeInfo) -> String {
+  let name = declare::name(native);
+  // An async command is there twice: the plain call gives a promise, with the type of the task worked out.
+  if let (Some(signature), Some(raw)) = (declare::signature(native), declare::raw_signature(native)) {
+    return format!(
+      "natives.{name}{signature}\n  or, giving the task itself for a token and the index of its type: natives.{}{raw}",
+      declare::raw_name(&name)
+    );
+  }
   match declare::signature(native) {
     Some(signature) => format!("natives.{}{signature}", declare::name(native)),
     None => format!(
@@ -163,6 +171,8 @@ fn same_name(name: &str, asked: &str) -> bool {
 
 fn by_name(asked: &str) -> Option<&'static NativeInfo> {
   let asked = asked.trim().trim_start_matches("natives.");
+  // An async command is also found by the name of its raw call.
+  let asked = asked.strip_suffix("_raw").unwrap_or(asked);
   NATIVES.iter().find(|native| {
     same_name(native.name, asked)
       || declare::name(native) == asked
@@ -196,6 +206,7 @@ fn value_words(value: Value) -> String {
     Value::ScopedPlacement => "scoped placement { position, heading }".to_owned(),
     Value::VolumeComponent30Data => "volume component data { position, key, status }".to_owned(),
     Value::PedInteractionTask => "ped interaction task { entity, guid, stateValue }".to_owned(),
+    Value::CancellationToken => "an AbortSignal that cancels the command's task when it aborts, or null".to_owned(),
     Value::InteractionTargetState => "interaction target { entity, relativePosition, position }".to_owned(),
     Value::KeyedRecordData => "keyed record { position, typeHash }".to_owned(),
     Value::ScriptContextSlotFlags => "script context flags { flags, groups, extraFlags }".to_owned(),

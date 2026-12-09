@@ -1035,13 +1035,13 @@ pub unsafe fn queue_keyed_managed_context_value_command(
 pub unsafe fn queue_keyed_network_request_async(
   first_key: u32,
   second_key: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     u64::from(first_key),
     u64::from(second_key),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];
@@ -2783,14 +2783,14 @@ pub unsafe fn queue_scoped_descriptor_request_async(
   request_low: u64,
   request_high: u64,
   request_option: u32,
-  cancellation_token: crate::types::ManagedCancellationToken,
+  cancellation_token: crate::CancellationToken<'_>,
   task_type_index: i32,
 ) -> crate::types::ManagedTask {
   let mut __args = [
     request_low,
     request_high,
     u64::from(request_option),
-    cancellation_token.0[0],
+    cancellation_token.cell(),
     i64::from(task_type_index) as u64,
   ];
   let mut __ret = [0u64; 1];

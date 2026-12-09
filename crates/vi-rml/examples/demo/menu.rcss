@@ -1,0 +1,68 @@
+/* RmlUi gives elements no styles of its own: what is a block is said here. */
+body {
+	display: block;
+	width: 100%;
+	height: 100%;
+	font-family: "Segoe UI";
+	font-size: 18dp;
+	color: #f2f2f2;
+}
+div { display: block; }
+
+#menu {
+	position: absolute;
+	left: 48dp;
+	top: 48dp;
+	width: 340dp;
+	background: #101418e6;
+	border: 1dp #ffffff22;
+	border-radius: 10dp;
+	box-shadow: #00000099 0 8dp 24dp;
+}
+#title {
+	padding: 16dp 20dp 2dp 20dp;
+	font-size: 30dp;
+	font-weight: bold;
+	color: #ff5fa2;
+}
+#path {
+	padding: 0 20dp 12dp 20dp;
+	font-size: 14dp;
+	color: #ffffff80;
+}
+
+.row {
+	display: flex;
+	justify-content: space-between;
+	padding: 9dp 20dp;
+}
+.row.selected {
+	background: #ff5fa2;
+	color: #101418;
+}
+.value { color: #ffffff80; }
+.value.on { color: #4cd964; }
+
+#footer {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-top: 8dp;
+	padding: 12dp 20dp;
+	border-top: 1dp #ffffff22;
+	font-size: 14dp;
+	color: #ffffff99;
+}
+#dot {
+	width: 10dp;
+	height: 10dp;
+	border-radius: 5dp;
+	background: #4cd964;
+	animation: 0.8s cubic-in-out infinite alternate pulse;
+}
+/* At rest nothing moves, and the overlay draws no frames. */
+#dot.still { animation: none; }
+@keyframes pulse {
+	from { opacity: 1; }
+	to { opacity: 0.2; }
+}

@@ -305,7 +305,7 @@ fn world_sample_is_a_typed_output() {
 
 #[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
-  assert_eq!(declare::signature(native("GET_LINKED_COMPONENT_FLOAT_5A8")), None);
+  assert_eq!(declare::signature(native("APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS")), None);
   assert_eq!(
     declared("TEXT_LABEL_TO_STRING"),
     "textLabelToString(label: null, reserved: bigint | number): bigint"
@@ -395,4 +395,41 @@ fn every_command_has_names_of_its_own_and_a_signature_unless_it_takes_a_raw_poin
       .any(|parameter| parameter.param == Param::Pointer && !parameter.nullable);
     assert_eq!(declare::signature(native).is_none(), raw, "{}", native.name);
   }
+}
+
+#[test]
+fn an_async_command_gives_a_promise_of_what_its_task_is_of_and_is_there_raw_too() {
+  // Neither the token nor the index of the task's type is passed: a signal may be, last.
+  assert_eq!(
+    declared("WAIT_FOR_CLOCK_DELAY_ASYNC"),
+    "waitForClockDelayAsync(clockMode: number, delayMilliseconds: number, signal?: AbortSignal | null): \
+     Promise<void>"
+  );
+  assert_eq!(
+    declared("CLONE_PED_ASYNC"),
+    "clonePedAsync(sourcePed: Ped | null, copyOptionA: boolean, copyOptionB: boolean, reserved: bigint | number, \
+     copyOptionC: boolean, signal?: AbortSignal | null): Promise<Ped | null>"
+  );
+  assert!(declared("TEXT_BLOCK_REQUEST_ASYNC").ends_with("): Promise<boolean>"));
+  assert!(declared("REQUEST_MODEL_ASYNC").ends_with("): Promise<bigint>"));
+  assert!(declared("GET_VEHICLE_RATINGS_ASYNC").ends_with("): Promise<bigint[] | null>"));
+
+  // The token is a signal, or `null` whatever the prototypes say of it.
+  let wait = native("WAIT_FOR_CLOCK_DELAY_ASYNC");
+  assert_eq!(
+    declare::raw_signature(wait).as_deref(),
+    Some(
+      "(clockMode: number, delayMilliseconds: number, cancellationToken: AbortSignal | null, taskTypeIndex: number): \
+       ManagedTask"
+    )
+  );
+  assert_eq!(declare::raw_name(&declare::name(wait)), "waitForClockDelayAsync_raw");
+  assert_eq!(declare::raw_signature(native("GET_CLOCK_HOURS")), None);
+
+  // What a task gives is declared, and the task is an object of its own: not a value a script carries.
+  let types = declare::types([native("REQUEST_PED_OUTFIT_ASYNC")]);
+  assert!(types.contains("type CharacterAppearanceHandle = string & GameType<\"characterAppearanceHandle\">;"));
+  assert!(types.contains("interface ManagedTask {"));
+  assert!(!types.contains("type ManagedTask ="));
+  assert!(!declare::types([native("GET_CLOCK_HOURS")]).contains("ManagedTask"));
 }

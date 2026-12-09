@@ -21,6 +21,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # RmlUi and FreeType, which `vi-rml` compiles from source.
+          submodules: recursive
 
       # The toolchain `rust-toolchain.toml` pins, which rustup 1.28 no longer installs on first use.
       - name: Rust

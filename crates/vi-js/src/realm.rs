@@ -8,16 +8,18 @@ use rquickjs::{Context, Ctx, Runtime};
 use tracing::error;
 
 use crate::{
-  bridge, console, eval,
+  abort, bridge, console, eval,
   exchange::{self, Inside},
+  heap::{Counting, Held},
   keys,
   modules::Modules,
+  rejections,
   scripts::Registry,
-  timers,
+  timers, ui,
 };
 
 /// How much memory one script's engine may take. Past it, what allocates throws, and only that script fails.
-const MEMORY_LIMIT: usize = 64 << 20;
+pub(crate) const MEMORY_LIMIT: usize = 64 << 20;
 
 /// One script's engine: a QuickJS runtime and context of its own, so that scripts share nothing but the game.
 ///
@@ -28,39 +30,54 @@ pub struct Realm {
   context: Context,
   /// When the code that is running must stop, for the interrupt handler to read.
   deadline: Arc<Mutex<Option<Instant>>>,
+  held: Held,
+  /// The script's documents, closed with it.
+  _documents: ui::Documents,
   // Dropped after the context, which holds on to it too.
-  runtime: Runtime,
+  _runtime: Runtime,
 }
 
 impl Realm {
   /// `snippets` also gives it code run on request (`eval`).
   pub fn new(name: &str, modules: Modules, registry: Weak<Registry>, snippets: bool) -> Result<Self, String> {
-    let runtime = Runtime::new().map_err(|error| error.to_string())?;
+    let held = Held::default();
+    let runtime = Runtime::new_with_alloc(Counting::new(held.clone())).map_err(|error| error.to_string())?;
     let deadline = Arc::new(Mutex::new(None::<Instant>));
     let watched = deadline.clone();
     runtime.set_interrupt_handler(Some(Box::new(move || {
       watched.lock().is_some_and(|deadline| Instant::now() >= deadline)
     })));
     let script = name.to_owned();
-    runtime.set_host_promise_rejection_tracker(Some(Box::new(move |ctx, _promise, reason, is_handled| {
+    runtime.set_host_promise_rejection_tracker(Some(Box::new(move |ctx, promise, reason, is_handled| {
+      if rejections::told(&ctx, promise, reason.clone(), is_handled).is_ok() {
+        return;
+      }
+      // It could not be kept for later, as when the script is out of time or memory. What that threw is not the
+      // engine's to find when this returns, and the rejection is not lost.
+      ctx.catch();
       if !is_handled {
         error!(target: "script", script = %script, "{}", crate::describe(&ctx, reason));
       }
     })));
+    let folder = modules.folder.as_ref().map(|(_, folder)| folder.clone());
     runtime.set_loader(modules.clone(), modules);
 
     let context = Context::full(&runtime).map_err(|error| error.to_string())?;
     let caller = deadline.clone();
-    context
+    let documents = context
       .with(|ctx| {
         console::install(&ctx, name)?;
+        rejections::install(&ctx, name)?;
         timers::install(&ctx)?;
+        abort::install(&ctx)?;
         keys::install(&ctx)?;
+        let documents = ui::install(&ctx, folder)?;
         if snippets {
           eval::install(&ctx)?;
         }
         bridge::install(&ctx)?;
-        exchange::install(&ctx, registry, caller)
+        exchange::install(&ctx, registry, caller)?;
+        Ok::<_, rquickjs::Error>(documents)
       })
       .map_err(|error| error.to_string())?;
     // Set once the engine is made: the commands' functions are 2 MB of it, alike in every script.
@@ -69,7 +86,9 @@ impl Realm {
       name: name.to_owned(),
       context,
       deadline,
-      runtime,
+      held,
+      _documents: documents,
+      _runtime: runtime,
     })
   }
 
@@ -95,9 +114,9 @@ impl Realm {
     Ok(result)
   }
 
-  /// The bytes the script's engine holds. Counting them walks everything it holds.
+  /// The bytes the script's engine holds: what it has asked of the heap and not given back.
   pub fn memory(&self) -> u64 {
-    self.runtime.memory_usage().memory_used_size.max(0).unsigned_abs()
+    self.held.bytes()
   }
 
   /// Reads what the script holds, with nothing of it run.

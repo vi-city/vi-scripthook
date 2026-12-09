@@ -1,19 +1,25 @@
 #![doc = include_str!("../README.md")]
 
+mod abort;
 mod bridge;
 mod console;
 pub mod declare;
 mod eval;
 mod exchange;
 mod folders;
+mod heap;
 pub mod keys;
 mod marshal;
 mod meter;
 mod modules;
 mod realm;
+mod rejections;
 mod scripts;
+mod tasks;
 mod timers;
+mod token;
 pub mod turned_off;
+pub mod ui;
 
 use std::{
   fmt, io,
@@ -227,7 +233,7 @@ impl Engine {
   /// and stops a few seconds after the last time.
   ///
   /// Of the measuring `series`, only what came after the tick `after` is told again; give zeros for all there is.
-  /// `detail` names the script or the run whose commands and memory are told too.
+  /// `detail` names the script or the run whose commands are told one by one too.
   pub fn costs(&self, series: u64, after: u64, detail: Option<&str>, now: Instant) -> Costs {
     let mut realms = self.registry.realms();
     realms.sort_by(|a, b| a.name.cmp(&b.name));
@@ -242,16 +248,10 @@ impl Engine {
         Ok(timers) => cost.timers = timers,
         Err(error) => error!(script = %realm.name, %error, "its timers could not be counted"),
       }
-      if detail == Some(realm.name.as_str()) {
-        cost.memory = Some(realm.memory());
-      }
+      cost.memory = Some(realm.memory());
     }
     for (cost, run) in runs.iter_mut().zip(lasting) {
       cost.timers = run.timers;
-      // The runs share an engine: its bytes are those of all of them.
-      if detail == Some(cost.name.as_str()) {
-        cost.memory = Some(self.snippets.memory());
-      }
       cost.run = Some(Run {
         id: run.id,
         name: run.name,
@@ -260,6 +260,8 @@ impl Engine {
     Costs {
       series: told.series,
       budget: self.registry.budget(),
+      memory_limit: realm::MEMORY_LIMIT as u64,
+      runs_memory: self.snippets.memory(),
       first_tick: told.first_tick,
       frames: told.frames,
       totals: told.totals,
@@ -284,6 +286,9 @@ const SNIPPETS: &str = "<run on request>";
 pub(crate) fn drain(ctx: &Ctx<'_>) {
   if let Err(error) = ctx.drain_jobs() {
     error!(target: "script", "{error}");
+  }
+  if let Err(error) = rejections::report(ctx) {
+    error!(target: "script", %error, "the rejections nothing took could not be reported");
   }
 }
 

@@ -8,7 +8,7 @@ use vi_core::{pe::ImageView, vm};
 use vi_natives::signature::ManagedOutput;
 
 thread_local! {
-  static IN_DISPATCH_TICK: Cell<bool> = const { Cell::new(false) };
+  static IN_TICK: Cell<bool> = const { Cell::new(false) };
 }
 
 type FindType = unsafe extern "win64" fn(*const u8, u64) -> *const u8;
@@ -26,31 +26,32 @@ pub(crate) fn register(base: usize, image: &ImageView<'_>) {
     return;
   }
   ManagedArrayTypes::register(base, image);
-  // SAFETY: the verified VM can scan the native stack. The callback runs only inside a dispatch tick with an
-  // active GC read gate, and the native depth stays positive for the whole callback.
+  // SAFETY: the verified VM can scan the native stack. The callback runs only inside the tick, which the
+  // scripthook's own script thread calls as a command, with an active GC read gate, and the native depth stays
+  // positive for the whole callback.
   if let Err(error) = unsafe { vi_natives::set_managed_output_scope(run) } {
     tracing::warn!(%error, "managed native output scope registration rejected");
   }
 }
 
-pub(crate) fn during_dispatch_tick(tick: impl FnOnce()) {
-  struct DispatchTick(bool);
+pub(crate) fn during_tick(tick: impl FnOnce()) {
+  struct Tick(bool);
 
-  impl Drop for DispatchTick {
+  impl Drop for Tick {
     fn drop(&mut self) {
-      IN_DISPATCH_TICK.set(self.0);
+      IN_TICK.set(self.0);
     }
   }
 
-  let _tick = DispatchTick(IN_DISPATCH_TICK.replace(true));
+  let _tick = Tick(IN_TICK.replace(true));
   tick();
 }
 
 fn run(output: ManagedOutput, call: &mut dyn FnMut()) {
-  if !IN_DISPATCH_TICK.get() {
+  if !IN_TICK.get() {
     return;
   }
-  // SAFETY: `register` checked this build and the dispatch detour is executing on the VM's thread.
+  // SAFETY: `register` checked this build and the tick is executing on a script thread of the VM.
   let Some(_depth) = (unsafe { NativeDepth::enter(output) }) else {
     return;
   };
@@ -64,7 +65,7 @@ struct NativeDepth {
 
 impl NativeDepth {
   /// # Safety
-  /// The caller is in a dispatch tick on a game thread whose TLS accesses have been verified.
+  /// The caller is in the tick on a script thread of the game, whose TLS accesses have been verified.
   unsafe fn enter(output: ManagedOutput) -> Option<Self> {
     // Build 1.0.2.1, dispatcher 0x143DE22E3 and GC read gate 0x140671607.
     const ACTIVE_VM: usize = 0x1470;
@@ -79,7 +80,7 @@ impl NativeDepth {
     if tls_slots.is_null() {
       return None;
     }
-    // SAFETY: the dispatch on this thread initializes slot zero before entering the handler.
+    // SAFETY: the interpreter on this thread initializes slot zero before it calls a command.
     let tls = unsafe { tls_slots.read() };
     if tls.is_null() {
       return None;
@@ -89,7 +90,7 @@ impl NativeDepth {
     if vm.is_null() {
       return None;
     }
-    // SAFETY: the VM state is live on the current dispatch thread. The counter arrays each have three entries.
+    // SAFETY: the VM state is live on the current script thread. The counter arrays each have three entries.
     let id = unsafe { vm.add(VM_ID).cast::<u32>().read() };
     if id >= 3 {
       return None;
@@ -105,7 +106,7 @@ impl NativeDepth {
     if reading <= 0 {
       return None;
     }
-    // SAFETY: the verified VM read gate is held on the active dispatch thread.
+    // SAFETY: the verified VM read gate is held on the script thread the tick is on.
     if !unsafe { current_script_supports(tls, output) } {
       return None;
     }
@@ -121,7 +122,7 @@ impl NativeDepth {
 }
 
 /// # Safety
-/// `tls` is the game TLS of the active dispatch thread.
+/// `tls` is the game TLS of the script thread the tick is on.
 unsafe fn current_script_supports(tls: *const u8, output: ManagedOutput) -> bool {
   // SAFETY: build 1.0.2.1 lookup 0x144F61F00 reads the current script through this TLS field.
   let script = unsafe { tls.add(0x1478).cast::<*const u8>().read() };
@@ -139,7 +140,7 @@ unsafe fn current_script_supports(tls: *const u8, output: ManagedOutput) -> bool
   }
   match output {
     ManagedOutput::FactionTrace => true,
-    // SAFETY: this is the live thread of the active dispatch, with its VM read gate held.
+    // SAFETY: this is the live script thread the tick is on, with its VM read gate held.
     ManagedOutput::CombatContext | ManagedOutput::VariantRegistry | ManagedOutput::OutfitCounts => MANAGED_ARRAY_TYPES
       .get()
       .is_some_and(|types| unsafe { types.available(thread, output) }),

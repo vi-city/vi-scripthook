@@ -527,7 +527,11 @@ async function start(): Promise<void> {
     const at = open.findIndex((candidate) => same(candidate, file));
     if (at < 0) return;
     open.splice(at, 1);
+    const text = editor.text(key(file));
     editor.close(key(file));
+    // A script's file is still there for the others to import: the checker keeps it, as it was in the tab.
+    const stays = isScripts(file.place) && (folders[file.place]?.names.includes(file.name) ?? false);
+    if (stays && text !== null) editor.know(key(file), text);
     disk.forget(key(file));
     if (same(active, file)) {
       active = open[Math.min(at, open.length - 1)] ?? null;

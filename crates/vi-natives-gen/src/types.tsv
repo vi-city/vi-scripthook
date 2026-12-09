@@ -37,6 +37,7 @@ crowdAudioDefinitionSetId	1	4
 dataBindingId	1	4
 descriptorQueueRequest	5	40
 durationSpatialCommandData	4	32
+engineEntityReference	1	8
 enterCoverParameters	16	128
 entity	2	16
 entityCallbackHandle	2	16
@@ -46,7 +47,6 @@ entityContextRecord	5	40
 entityOrPositionSpatialRequest	7	49
 entityRecordData	5	40
 entityReferenceId	1	4
-engineEntityReference	1	8
 entityReferenceParameters	6	48
 entityRegistrationRequestParameters	4	32
 entitySpatialComponentTarget	8	64
@@ -74,10 +74,10 @@ packedHash32Array	1	-
 hash32CellSpan	2	16
 hash32Span	2	-
 hash64	1	8
+ikPointAtParameters	10	76
 incidentEntryData	6	48
 incidentId	1	4
 indexedEntityComponentData	2	16
-ikPointAtParameters	10	76
 int16	1	2
 int32	1	4
 int64	1	8
@@ -121,12 +121,12 @@ itemInteractionStartParameters	9	67
 itemPromptInfoRequest	11	84
 itemSet	1	4
 itemSetEntryId	1	4
+keyCodeInfo	6	48
 keyedCollectionPayload	2	16
 keyedLookupPairs	3	24
 keyedManagedCollectionData	4	28
 keyedManagedCollectionHeader	2	16
 keyedRecordData	7	52
-keyCodeInfo	6	48
 keyedRecordState	2	12
 keyedRegistryEntryRecord	8	64
 keyedSpatialSample	4	28

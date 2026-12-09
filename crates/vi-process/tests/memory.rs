@@ -26,6 +26,16 @@ fn unmapped_and_overflowing_ranges_are_not_readable() {
 }
 
 #[test]
+fn memory_is_copied_out_and_what_is_not_there_is_refused_without_a_fault() {
+  let mut copy = [0; 64];
+  assert!(memory::read(DATA.as_ptr() as usize, &mut copy));
+  assert_eq!(copy, DATA);
+  assert!(!memory::read(0x10, &mut copy));
+  // A range that starts in mapped memory and runs past the end of the address space.
+  assert!(!memory::read(usize::MAX - 4, &mut copy));
+}
+
+#[test]
 fn a_module_is_found_by_the_address_of_its_image() {
   let image = Region::at(DATA.as_ptr() as usize)
     .expect("a static is mapped")

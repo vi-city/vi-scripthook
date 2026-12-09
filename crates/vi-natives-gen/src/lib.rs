@@ -8,6 +8,7 @@ pub mod kind;
 pub mod layout;
 pub mod names;
 pub mod prototypes;
+pub mod tasks;
 
 use std::{collections::HashSet, fmt};
 
@@ -17,6 +18,7 @@ use family::{Families, FamilyError};
 use kind::{KindError, Param, Plain};
 use layout::{LayoutError, Layouts};
 use prototypes::{InputError, Name, Prototype};
+use tasks::Task;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum GenerateError {
@@ -24,6 +26,7 @@ pub enum GenerateError {
   Names(InputError),
   Aliases(InputError),
   Subtypes(InputError),
+  Tasks(InputError),
   Family(FamilyError),
   Layouts(LayoutError),
   /// The name table or the alias table names a command the prototypes do not have.
@@ -35,6 +38,15 @@ pub enum GenerateError {
   Kind {
     command: String,
     error: KindError,
+  },
+  /// The command returns a task, and the table of tasks does not say what of.
+  NoTask {
+    command: String,
+  },
+  /// The table of tasks has the command, which is not one that returns a task for a token and a type's index, the
+  /// index last.
+  NotAsync {
+    command: String,
   },
   /// Two commands come out under one function name, by their names or their aliases.
   SameName {
@@ -49,15 +61,26 @@ impl fmt::Display for GenerateError {
       GenerateError::Names(error) => write!(f, "the names: {error}"),
       GenerateError::Aliases(error) => write!(f, "the aliases: {error}"),
       GenerateError::Subtypes(error) => write!(f, "the subtypes: {error}"),
+      GenerateError::Tasks(error) => write!(f, "the tasks: {error}"),
       GenerateError::Family(error) => write!(f, "the subtypes: {error}"),
       GenerateError::Layouts(error) => write!(f, "{error}"),
       GenerateError::NoPrototype { hash, name } => {
         write!(
           f,
-          "the names have {name} for 0x{hash:016X}, which the prototypes do not have"
+          "the tables have {name} for 0x{hash:016X}, which the prototypes do not have"
         )
       }
       GenerateError::Kind { command, error } => write!(f, "{command}: {error}"),
+      GenerateError::NoTask { command } => {
+        write!(
+          f,
+          "{command} returns a task, and the table of tasks does not say what of"
+        )
+      }
+      GenerateError::NotAsync { command } => write!(
+        f,
+        "the table of tasks has {command}, which does not return a task for a token and a type's index"
+      ),
       GenerateError::SameName { function } => write!(f, "two commands would both be the function `{function}`"),
     }
   }
@@ -76,6 +99,9 @@ pub struct Inputs<'a> {
   pub aliases: Option<&'a str>,
   /// `native-subtypes.tsv`: the types that are another type with more known of it.
   pub subtypes: Option<&'a str>,
+  /// `native-tasks.tsv`: what the task of each async command is of. With it, every command that returns a task
+  /// must be there.
+  pub tasks: Option<&'a str>,
 }
 
 impl<'a> Inputs<'a> {
@@ -85,6 +111,7 @@ impl<'a> Inputs<'a> {
       names: None,
       aliases: None,
       subtypes: None,
+      tasks: None,
     }
   }
 }
@@ -111,12 +138,20 @@ pub fn generate(inputs: &Inputs<'_>) -> Result<Vec<GeneratedFile>, GenerateError
     .transpose()
     .map_err(GenerateError::Subtypes)?
     .unwrap_or_default();
+  let tasks = inputs
+    .tasks
+    .map(tasks::parse)
+    .transpose()
+    .map_err(GenerateError::Tasks)?;
   let layouts = Layouts::load().map_err(GenerateError::Layouts)?;
   let families = Families::new(&subtypes, &layouts).map_err(GenerateError::Family)?;
   let named = names.iter().map(|(hash, name)| (*hash, name.name.as_str()));
+  let with_tasks = tasks.iter().flatten().map(|row| (row.hash, row.command.as_str()));
   no_stray_names(
     &prototypes,
-    named.chain(aliases.iter().map(|(hash, alias)| (*hash, alias.as_str()))),
+    named
+      .chain(aliases.iter().map(|(hash, alias)| (*hash, alias.as_str())))
+      .chain(with_tasks),
   )?;
 
   let mut wrappers = prototypes
@@ -124,7 +159,11 @@ pub fn generate(inputs: &Inputs<'_>) -> Result<Vec<GeneratedFile>, GenerateError
     .map(|prototype| {
       let also = aliases.iter().filter(|(hash, _)| *hash == prototype.hash);
       let also = also.map(|(_, alias)| alias.clone()).collect();
-      wrapper(prototype, names.get(&prototype.hash), also, &layouts, &families)
+      let mut wrapper = wrapper(prototype, names.get(&prototype.hash), also, &layouts, &families)?;
+      if let Some(tasks) = &tasks {
+        wrapper.task = task_of(prototype, &wrapper.command, tasks)?;
+      }
+      Ok(wrapper)
     })
     .collect::<Result<Vec<_>, _>>()?;
   wrappers.sort_by(|a, b| a.function.cmp(&b.function));
@@ -155,6 +194,30 @@ fn no_stray_names<'a>(
       name: name.to_owned(),
     }),
     None => Ok(()),
+  }
+}
+
+/// What the table of tasks says the command's task is of: every command that returns a task is there, and only
+/// those that take a token for it and the index of its type, the index last.
+fn task_of(prototype: &Prototype, command: &str, tasks: &[tasks::Row]) -> Result<Option<Task>, GenerateError> {
+  let command = || command.to_owned();
+  let returns_task = prototype.result == "managedTask";
+  let Some(row) = tasks.iter().find(|row| row.hash == prototype.hash) else {
+    return if returns_task {
+      Err(GenerateError::NoTask { command: command() })
+    } else {
+      Ok(None)
+    };
+  };
+  let taken = |ty: &str| {
+    let of_type = prototype.parameters.iter().filter(|parameter| parameter.ty == ty);
+    of_type.filter(|parameter| parameter.direction.is_none()).count()
+  };
+  let index_last = prototype.parameters.last().is_some_and(|last| last.ty == "typeIndex");
+  if returns_task && index_last && taken("typeIndex") == 1 && taken("managedCancellationToken") == 1 {
+    Ok(Some(row.task))
+  } else {
+    Err(GenerateError::NotAsync { command: command() })
   }
 }
 
@@ -201,6 +264,7 @@ fn wrapper(
     comment: prototype.comment.clone(),
     params,
     ret: kind::ret(layouts, &prototype.result).map_err(kind)?,
+    task: None,
     command,
   })
 }

@@ -7,8 +7,9 @@ use crate::{meter::Timers, timers};
 ///
 /// The results are kept on the scripts' side until asked for, for the reason the waits are (`timers`).
 ///
-/// Every run has a number, given when it is started, and its timers are its own (`timers`): a run lasts until its
-/// code has finished and no timer of it is left, and can be stopped by its number before that.
+/// Every run has a number, given when it is started, and its timers and its documents are its own (`timers`, `ui`):
+/// a run lasts until its code has finished and no timer or document of it is left, and can be stopped by its number
+/// before that, which closes its documents.
 const SOURCE: &str = r#"
 (() => {
   const AsyncFunction = (async () => {}).constructor;
@@ -17,7 +18,8 @@ const SOURCE: &str = r#"
   const runs = new Map();
   const timersOf = (id) => globalThis.__viTimers(id);
   const forget = () => {
-    for (const [id, run] of runs) if (run.done && timersOf(id).every((count) => count === 0)) runs.delete(id);
+    const over = (id) => timersOf(id).every((count) => count === 0) && globalThis.__viDocuments(id) === 0;
+    for (const [id, run] of runs) if (run.done && over(id)) runs.delete(id);
   };
   const show = (value) => {
     const json = JSON.stringify(value, (_, part) => (typeof part === "bigint" ? `${part}n` : part), 2);
@@ -91,6 +93,7 @@ const SOURCE: &str = r#"
     value: (id) => {
       const known = runs.delete(id);
       globalThis.__viStop(id);
+      globalThis.__viCloseDocuments(id);
       finished.delete(id);
       return known;
     },
@@ -127,7 +130,7 @@ pub fn start(ctx: &Ctx<'_>, id: u32, source: &str, name: Option<&str>) -> Result
     .map_err(|caught| caught.to_string())
 }
 
-/// The runs whose code has not finished, or that have a timer still to come.
+/// The runs whose code has not finished, or that have a timer still to come or a document open.
 pub fn lasting(ctx: &Ctx<'_>) -> rquickjs::Result<Vec<Lasting>> {
   let runs: Function<'_> = ctx.globals().get("__viRuns")?;
   let runs: Vec<Array<'_>> = runs.call(())?;
@@ -143,8 +146,8 @@ pub fn lasting(ctx: &Ctx<'_>) -> rquickjs::Result<Vec<Lasting>> {
     .collect()
 }
 
-/// Stops the run `id`: its timers go, and what its code comes to after that is dropped. Whether there was such a
-/// run.
+/// Stops the run `id`: its timers go, its documents are closed, and what its code comes to after that is dropped.
+/// Whether there was such a run.
 pub fn stop(ctx: &Ctx<'_>, id: u32) -> rquickjs::Result<bool> {
   ctx.globals().get::<_, Function<'_>>("__viStopRun")?.call((id,))
 }

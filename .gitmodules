@@ -1,0 +1,6 @@
+[submodule "crates/vi-rml/vendor/RmlUi"]
+	path = crates/vi-rml/vendor/RmlUi
+	url = https://github.com/mikke89/RmlUi
+[submodule "crates/vi-rml/vendor/freetype"]
+	path = crates/vi-rml/vendor/freetype
+	url = https://github.com/freetype/freetype
