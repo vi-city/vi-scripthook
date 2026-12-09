@@ -23,6 +23,7 @@ const GET_CURR_WEATHER_STATE: u64 = 0xCBD0_EB0D_F539_864D;
 const DOES_ENTITY_EXIST: u64 = 0xD1F0_E988_2BD4_2914;
 const SET_HOUR_IN_EPOCH_SECONDS: u64 = 0xCE75_0273_2F02_8AF2;
 const FILL_KEYED_LOOKUP_RECORD_HEADER: u64 = 0xCF7B_019C_E3A9_2DC9;
+const GET_KEYED_RECORD_STATE_DWORDS: u64 = 0xF775_795F_F626_DC2A;
 const REMOVE_WEAPON_FROM_PED_BY_GUID: u64 = 0x6E7E_EB7A_AE3C_48EA;
 const CONJUGATE_QUATERNION: u64 = 0xD428_C97C_C219_B340;
 
@@ -65,6 +66,12 @@ unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
       SET_HOUR_IN_EPOCH_SECONDS => *(args[0] as *mut i32) += args[1] as i32,
       // The handler writes the 12 bytes of the record, and no more.
       FILL_KEYED_LOOKUP_RECORD_HEADER => *(args[1] as *mut [u32; 3]) = [0x11, 0x22, 0x33],
+      GET_KEYED_RECORD_STATE_DWORDS => {
+        assert_eq!(args.len(), 2);
+        assert_eq!(args[0], 42);
+        *(args[1] as *mut [u32; 3]) = [0x12, 0x8000_0001, u32::MAX];
+        ret[0] = 1;
+      }
       REMOVE_WEAPON_FROM_PED_BY_GUID if args[2] != 0 => ret[0] = (*(args[2] as *const [u64; 2]))[1],
       _ => {}
     }
@@ -508,6 +515,20 @@ fn code_run_on_request_can_wait_and_call_a_script_it_imports() {
   engine.tick(start + Duration::from_millis(150));
   assert_eq!(engine.eval_result(id), Some(Ok("42".to_owned())));
   assert_eq!(engine.eval_result(id), None, "a result is taken once");
+}
+
+#[test]
+fn keyed_record_state_returns_three_unsigned_fields() {
+  let engine = engine(&[]);
+  let id = engine
+    .eval(
+      "const [ok, state] = natives.getKeyedRecordStateDwords(42);
+       return ok && state.first === 18 && state.second === 2147483649 && state.flags === 4294967295;",
+      None,
+      Instant::now(),
+    )
+    .expect("the code compiles");
+  assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
 }
 
 #[test]

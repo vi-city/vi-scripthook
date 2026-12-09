@@ -191,6 +191,7 @@ fn value_note(kind: Value) -> String {
     Value::Vector2 => "two numbers { x, y }".to_owned(),
     Value::Vector3 => "a position { x, y, z }".to_owned(),
     Value::Vector4 => "four numbers { x, y, z, w }".to_owned(),
+    Value::KeyedRecordState => "three unsigned 32-bit fields { first, second, flags }".to_owned(),
     Value::Opaque { name, .. } => format!("a `{name}`, as a command gave it"),
   }
 }

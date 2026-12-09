@@ -10,11 +10,12 @@ use vi_natives::{
 
 use crate::bridge;
 
-const VECTORS: &str = "\
+const BUILTIN_TYPES: &str = "\
 type Vector2 = { x: number; y: number };
 type Vector3 = { x: number; y: number; z: number };
 /** Four numbers: a quaternion is one. */
 type Vector4 = { x: number; y: number; z: number; w: number };
+type KeyedRecordState = { first: number; second: number; flags: number };
 ";
 
 /// Names a parameter cannot have in TypeScript.
@@ -33,7 +34,7 @@ const RESERVED: [&str; 12] = [
   "with",
 ];
 
-/// The types the signatures of `natives` name: the vectors, and a name for every type of the prototypes that a
+/// The types the signatures of `natives` name: built-in types, and a name for every type of the prototypes that a
 /// script only carries from one command to another.
 pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   let mut carried = BTreeMap::new();
@@ -51,7 +52,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
       }
     }
   }
-  let mut text = String::from(VECTORS);
+  let mut text = String::from(BUILTIN_TYPES);
   for (alias, (name, cells)) in carried {
     let digits = u32::from(cells) * 16;
     let none = if cells >= 2 {
@@ -163,6 +164,7 @@ fn given_type(kind: Value) -> String {
     Value::Vector2 => "Vector2".to_owned(),
     Value::Vector3 => "Vector3".to_owned(),
     Value::Vector4 => "Vector4".to_owned(),
+    Value::KeyedRecordState => "KeyedRecordState".to_owned(),
     Value::Opaque { name, cells: 2.. } => format!("{} | null", type_name(name)),
     Value::Opaque { name, .. } => type_name(name),
   }

@@ -46,6 +46,10 @@ fn values_are_declared_as_a_script_passes_and_gets_them() {
 #[test]
 fn what_a_command_writes_through_references_is_declared_as_an_array() {
   assert_eq!(
+    declared("GET_KEYED_RECORD_STATE_DWORDS"),
+    "getKeyedRecordStateDwords(lookupKey: number): [boolean, KeyedRecordState]"
+  );
+  assert_eq!(
     declared("GET_MODEL_DIMENSIONS"),
     "getModelDimensions(modelKey: bigint | number): [Vector3, Vector3]"
   );
@@ -95,6 +99,7 @@ fn a_parameter_is_moved_off_a_word_typescript_keeps() {
 fn the_types_are_those_the_signatures_name() {
   let all = declare::types(vi_natives::NATIVES);
   assert!(all.contains("type Vector3 = { x: number; y: number; z: number };\n"));
+  assert!(all.contains("type KeyedRecordState = { first: number; second: number; flags: number };\n"));
   assert!(all.contains(
     "/** `ped`: 32 hex digits, as a command gave it. `null` is one that is all zero. */\ntype Ped = string;\n"
   ));

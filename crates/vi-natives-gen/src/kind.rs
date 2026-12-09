@@ -29,6 +29,7 @@ pub enum Plain {
   Vector2,
   Vector3,
   Vector4,
+  KeyedRecordState,
   /// A value the wrappers only carry: `name` is the type in the prototypes.
   Opaque {
     name: &'static str,
@@ -39,7 +40,7 @@ pub enum Plain {
 impl Plain {
   pub fn cells(self) -> u32 {
     match self {
-      Plain::Vector3 | Plain::Vector4 => 2,
+      Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState => 2,
       Plain::Opaque { cells, .. } => cells,
       _ => 1,
     }
@@ -140,6 +141,7 @@ fn shape(layout: Layout) -> Shape {
     "vector2" => Shape::Plain(Plain::Vector2),
     "vector3" => Shape::Plain(Plain::Vector3),
     "vector4" | "quaternion" => Shape::Plain(Plain::Vector4),
+    "keyedRecordState" => Shape::Plain(Plain::KeyedRecordState),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -177,6 +179,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::Int { bits: 64, .. } | Plain::Hash { wide: true } => Some(&[8]),
     Plain::Int { .. } | Plain::Float | Plain::Hash { wide: false } => Some(&[4]),
     Plain::Vector3 => Some(&[16]),
+    Plain::KeyedRecordState => Some(&[12]),
     Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Opaque { .. } => None,
   }
 }

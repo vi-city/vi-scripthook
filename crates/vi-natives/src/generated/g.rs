@@ -7533,8 +7533,8 @@ pub unsafe fn get_keyed_record_mode_byte(entry_key: u32, mode: u8) -> u8 {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_keyed_record_state_dwords(lookup_key: u32, state_out: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [u64::from(lookup_key), state_out as u64];
+pub unsafe fn get_keyed_record_state_dwords(lookup_key: u32, state_out: &mut crate::KeyedRecordState) -> bool {
+  let mut __args = [u64::from(lookup_key), ::core::ptr::from_mut(state_out) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xF775795FF626DC2A, &mut __args, &mut __ret) };

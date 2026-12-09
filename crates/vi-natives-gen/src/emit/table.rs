@@ -13,6 +13,7 @@ fn value(plain: Plain) -> String {
     Plain::Vector2 => "V::Vector2".to_owned(),
     Plain::Vector3 => "V::Vector3".to_owned(),
     Plain::Vector4 => "V::Vector4".to_owned(),
+    Plain::KeyedRecordState => "V::KeyedRecordState".to_owned(),
     Plain::Opaque { name, cells } => format!("V::Opaque {{ name: \"{name}\", cells: {cells} }}"),
   }
 }

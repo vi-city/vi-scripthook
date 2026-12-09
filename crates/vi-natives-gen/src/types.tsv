@@ -109,6 +109,7 @@ keyedCollectionPayload	2	16
 keyedLookupPairs	3	24
 keyedManagedCollectionData	4	28
 keyedManagedCollectionHeader	2	16
+keyedRecordState	2	12
 keyedRegistryEntryRecord	8	64
 keyedSpatialSample	4	28
 keyedTransformAuxiliaryData	2	16
