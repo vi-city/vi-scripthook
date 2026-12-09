@@ -107,6 +107,8 @@ impl Registry {
 
   pub fn set_folders(&self, folders: &Folders) {
     *self.folders.lock() = Some(folders.clone());
+    let dirs: Vec<PathBuf> = folders.folders.iter().map(|folder| folder.dir.clone()).collect();
+    crate::ui::folders_are(&dirs);
   }
 
   pub fn names(&self) -> Vec<String> {

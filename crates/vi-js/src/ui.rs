@@ -2,6 +2,10 @@
 //! from a file of its own folder and changes its elements by their ids; the host lays the documents out and draws
 //! them. A script also brings the fonts its documents name, as files of its folder.
 //!
+//! A script reads nothing of the machine but its own folder: a file is named by a path from that folder, and one
+//! that leads out of it is refused (`named`). Code run on request has the folder the host gives it for that. What
+//! a document names in its turn is held to the scripts' folders by the host, which is told them (`folders_are`).
+//!
 //! What a script asks goes to the host and is done there before the next frame is drawn. Nothing here waits for
 //! it, so what fails there (a file that is no document, an id no element has) is said in the log and not thrown.
 //!
@@ -10,8 +14,8 @@
 //! (`eval`).
 
 use std::{
-  fmt,
-  path::{Path, PathBuf},
+  fmt, fs,
+  path::{Component, Path, PathBuf},
   sync::{
     Arc, OnceLock,
     atomic::{AtomicU32, Ordering},
@@ -34,9 +38,15 @@ pub struct Host {
   pub set_style: fn(document: u32, id: &str, property: &str, value: &str),
   /// Makes the font of this file known to every document, by the family the file itself names.
   pub load_font: fn(file: &Path),
+  /// Told the folders the scripts are taken from, each time they are read: what a document names is read under
+  /// them and nowhere else. It answers with the folder code run on request names its files in, which is read
+  /// too, or with none.
+  pub folders: fn(scripts: &[PathBuf]) -> Option<PathBuf>,
 }
 
 static HOST: OnceLock<Host> = OnceLock::new();
+/// The folder code run on request names its files in.
+static OF_RUNS: Mutex<Option<PathBuf>> = Mutex::new(None);
 static LAST_DOCUMENT: AtomicU32 = AtomicU32::new(0);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -53,6 +63,13 @@ impl std::error::Error for HostAlreadySet {}
 /// Gives the scripts their documents. The host does this once; without it `ui` throws.
 pub fn set_host(host: Host) -> Result<(), HostAlreadySet> {
   HOST.set(host).map_err(|_| HostAlreadySet)
+}
+
+/// Tells what draws the documents the folders the scripts are taken from.
+pub(crate) fn folders_are(scripts: &[PathBuf]) {
+  if let Some(host) = HOST.get() {
+    *OF_RUNS.lock() = (host.folders)(scripts);
+  }
 }
 
 /// An open document, and the owner that loaded it.
@@ -105,26 +122,46 @@ fn owned<'a>(ctx: &Ctx<'_>, open: &Mutex<Vec<(u32, u32)>>, document: u32) -> rqu
   }
 }
 
-/// The file a script names: one of its own folder, or any by its full path. It throws for a file that is not there.
+/// The folder whose files what runs here may name: the script's own, or the one code run on request is given. A
+/// script that is one file has none.
+fn home(ctx: &Ctx<'_>, folder: Option<&Path>) -> rquickjs::Result<PathBuf> {
+  if let Some(folder) = folder {
+    return Ok(folder.to_path_buf());
+  }
+  if owner(ctx)? == 0 {
+    let why = "ui: a script that is one file has no files of its own: make it a folder with a main.js";
+    return Err(Exception::throw_message(ctx, why));
+  }
+  let why = "ui: code run on request has no folder here to name its files in";
+  OF_RUNS.lock().clone().ok_or_else(|| Exception::throw_message(ctx, why))
+}
+
+/// The file a script names, by a path from its folder (`home`). It throws for a path that leads out of that
+/// folder, and for a file that is not there. What is outside is refused in the same words whether it is there or
+/// not: a full path and one with `..` with no look at the disk, one that leaves by a link or a junction once it
+/// is followed.
 fn named(ctx: &Ctx<'_>, folder: Option<&Path>, name: &str) -> rquickjs::Result<PathBuf> {
-  let file = match (folder, Path::new(name).is_absolute()) {
-    (_, true) => PathBuf::from(name),
-    (Some(folder), false) => folder.join(name),
-    (None, false) => {
-      let why = format!("ui: \"{name}\": a script that is one file names a file by its full path");
-      return Err(Exception::throw_message(ctx, &why));
-    }
+  let home = home(ctx, folder)?;
+  let outside = || {
+    let why = format!("ui: \"{name}\" is no path inside the folder of what asks: no full path, and no ..");
+    Exception::throw_message(ctx, &why)
   };
-  if file.is_file() {
-    Ok(file)
-  } else {
+  let within = |part| matches!(part, Component::Normal(_) | Component::CurDir);
+  if !Path::new(name).components().all(within) {
+    return Err(outside());
+  }
+  let file = home.join(name);
+  if !file.is_file() {
     let why = format!("ui: there is no file {}", file.display());
-    Err(Exception::throw_message(ctx, &why))
+    return Err(Exception::throw_message(ctx, &why));
+  }
+  match (fs::canonicalize(&file), fs::canonicalize(&home)) {
+    (Ok(real), Ok(home)) if real.starts_with(&home) => Ok(file),
+    _ => Err(outside()),
   }
 }
 
-/// `folder` is the script's own, where its documents and fonts are; a script that has none names a file by its
-/// full path.
+/// `folder` is the script's own, where its documents and fonts are; a script that has none has no files.
 pub fn install(ctx: &Ctx<'_>, folder: Option<PathBuf>) -> rquickjs::Result<Documents> {
   let open: Open = Arc::new(Mutex::new(Vec::new()));
   let ui = Object::new(ctx.clone())?;

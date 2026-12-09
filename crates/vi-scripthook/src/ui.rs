@@ -5,6 +5,10 @@
 //!
 //! What the scripts ask in one tick is sent as one piece when the tick ends (`flush`), so a frame is drawn with all
 //! of it or none: an element moved by two properties is not shown with one of them.
+//!
+//! A document reads nothing of the machine but the folders the scripts are taken from and the one of the snippets
+//! (`folders`): the style sheets, images and templates it names are held to them by vi-rml. Until the folders
+//! are known no file is read at all.
 
 use std::{
   collections::{HashMap, HashSet},
@@ -62,6 +66,7 @@ pub fn start() {
     set_class,
     set_style,
     load_font,
+    folders,
   };
   if let Err(error) = vi_js::ui::set_host(host) {
     warn!(%error, "the scripts' documents are drawn as before");
@@ -69,6 +74,9 @@ pub fn start() {
 }
 
 fn load_fonts(ui: &mut Ui) {
+  if let Err(error) = ui.confine(&[]) {
+    error!(%error, "ui: the documents are not held to the scripts' folders");
+  }
   let fonts = PathBuf::from(env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into())).join("Fonts");
   for (file, fallback) in FONTS {
     if let Err(error) = ui.load_font(&fonts.join(file), fallback) {
@@ -109,6 +117,19 @@ fn with(
       warn!(document = number, %error, "ui: {doing}");
     }
   });
+}
+
+/// Lets the documents read under the folders the scripts are taken from and under the one of the snippets, which
+/// is where code run on request names its files, and nowhere else.
+fn folders(scripts: &[PathBuf]) -> Option<PathBuf> {
+  let snippets = scripts.first().and_then(|first| vi_link::snippets_dir(first));
+  let read: Vec<PathBuf> = scripts.iter().chain(&snippets).cloned().collect();
+  send(move |_, ui| {
+    if let Err(error) = ui.confine(&read) {
+      error!(%error, "ui: the documents are not held to the scripts' folders");
+    }
+  });
+  snippets
 }
 
 /// A font stays for as long as the game runs: RmlUi has no way to let one go, and a script loaded again asks for
