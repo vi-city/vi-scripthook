@@ -94,7 +94,12 @@ fn dispatch(category: u32, index: u32) -> Result<DispatchResult, ReadError> {
     }
     let id = list.event_id(object)?;
     let hash = events.event_hash(category, id).ok_or(ReadError::StaleList)?;
-    let layout = event_layout(category, id, hash, vtable, writer).ok_or(ReadError::UnsupportedPayload)?;
+    let Some(layout) = event_layout(category, id, hash, vtable, writer) else {
+      return match writer.span {
+        Span::NoWrite(status) => Ok(DispatchResult { status, payload: None }),
+        _ => Err(ReadError::UnsupportedPayload),
+      };
+    };
     // SAFETY: this is the event's vtable slot +0x38 and its verified build-specific writer.
     let target = unsafe { mem::transmute::<usize, Serialize>(events.base + writer.rva as usize) };
     crate::native_scope::with_native_roots(|| serialize(events, object, target, layout))

@@ -88,7 +88,11 @@ fn scoped_event_dispatch_returns_owned_bytes_and_typed_references() {
       _ => None,
     };
     Ok(DispatchResult {
-      status: if payload.is_some() { 0 } else { 5 },
+      status: match index {
+        3 => 5,
+        5 => 3,
+        _ => 0,
+      },
       payload,
     })
   })
@@ -107,6 +111,10 @@ fn scoped_event_dispatch_returns_owned_bytes_and_typed_references() {
     if (printed !== 0 || text.reference.value !== 'Objective') return false;
     const [missing, absent] = read(0, 3);
     if (missing !== 5 || absent !== null) return false;
+    const [empty, unwritten] = read(0, 4);
+    if (empty !== 0 || unwritten !== null) return false;
+    const [skipped, noPayload] = read(0, 5);
+    if (skipped !== 3 || noPayload !== null) return false;
     try { read(1, 0); } catch (error) { return error.message.includes('layout'); }
     return false;
   ";

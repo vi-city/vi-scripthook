@@ -425,9 +425,9 @@ list throws. Rust callers use `vi_natives::scoped_event::advance_cursor`.
 `natives.dispatchScopedScriptOperation(eventCategory, eventIndex)` reads a slot from the same
 prepared list. It returns `[status, payload]`. A missing slot gives `[5, null]`. For a verified
 layout with status zero, `payload.bytes` is an owned `Uint8Array`. A verified serializer that
-returns zero without writing leaves those bytes zeroed. A nonzero serializer status returns
-with a null payload. If the record has a managed
-field, `payload.reference` gives its byte offset and its value as a string, `Uint32Array`,
+returns zero without writing leaves a known untraced layout zeroed or returns `[0, null]`
+when the layout is unknown. A nonzero serializer status returns with a null payload.
+If the record has a managed field, `payload.reference` gives its byte offset and its value as a string, `Uint32Array`,
 `BigUint64Array`, or `null`. The corresponding eight bytes in `payload.bytes` are zeroed.
 The stock host handles verified layouts from the category-0 name table, verified classes
 that store their event hash directly, and category-4 queued events with known untraced VM types. It throws for an unsupported layout before invoking its

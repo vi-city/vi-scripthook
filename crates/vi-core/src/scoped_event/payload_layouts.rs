@@ -317,6 +317,7 @@ pub(super) const DIRECT: &[(u32, u32, u32, u16)] = &[
   (0x06246D70, 0xB9E43EC4, 0x0220C860, 8),
   (0x0624EE90, 0x9F915B7F, 0x0220C860, 8),
   (0x0624EF00, 0x9FD3D3A9, 0x02707E80, 1),
+  (0x0628BFD0, 0xBD536118, 0x026C82F0, 48), // 0x1426B9210 sets ID 189. The writer emits three handles.
   // These category-0 classes share the entity getter at vtable +0x1E8 and write one handle.
   (0x062A8CA0, 0xBE4F7341, 0x02713D70, 16), // ID 260
   (0x062A9160, 0xA62B9EBA, 0x02713D70, 16), // ID 259
