@@ -127,6 +127,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
         | Param::Pointer
         | Param::ByteBufferOut { .. }
         | Param::SpecialAbilitySlot
+        | Param::ScopedRecordSlot
         | Param::PackedHash32Array => {}
       }
     }
@@ -229,6 +230,12 @@ fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>)
   if records.contains(&InputRecord::TransportEntryParameters) {
     text.push_str(
       "type TransportEntryParameters = {\n  text: readonly [string | null, string | null, string | null];\n  ped: Ped; vehicle: Vehicle; target: Entity | null;\n  targetBone: number; targetOption: number; targetOffset: Vector3; fallbackPosition: Vector3;\n  speed: number; entryFlags: number; seatIndex: number; timeoutMs: number;\n};\n",
+    );
+  }
+  if records.contains(&InputRecord::ScopedRecordOptions) {
+    text.push_str(
+      "type ScopedRecordTarget =\n  | { kind: 'fraction' | 'distance'; value: number; origin: number }\n  | { kind: 'marker'; key: number; variant: 1 | 2; origin: number };\n\
+       type ScopedRecordOptions =\n  | { kind: 'clear' }\n  | { kind: 'set'; target: ScopedRecordTarget }\n  | { kind: 'moveTowards'; target: ScopedRecordTarget; rate: number }\n  | { kind: 'offsetRate'; rate: number }\n  | { kind: 'mode4'; float24: number; float28: number };\n",
     );
   }
 }
@@ -338,7 +345,7 @@ pub fn signature(native: &NativeInfo) -> Option<String> {
       Param::ShapeTestEntityList => taken.push((parameter.name, "readonly Entity[]".to_owned(), true)),
       Param::EntityReference => taken.push((parameter.name, "Entity | null".to_owned(), true)),
       Param::PackedHash32Array => taken.push((parameter.name, "readonly (number | bigint)[]".to_owned(), true)),
-      Param::SpecialAbilitySlot => taken.push((parameter.name, "0 | 1".to_owned(), true)),
+      Param::SpecialAbilitySlot | Param::ScopedRecordSlot => taken.push((parameter.name, "0 | 1".to_owned(), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Pointer if parameter.nullable => taken.push((parameter.name, "null".to_owned(), false)),
       Param::Pointer => return None,

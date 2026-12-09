@@ -215,24 +215,21 @@ fn lay_value<'js>(
   Ok(Passed::Cells(at, kind.cells()))
 }
 
-fn lay_special_ability_slot(
+fn lay_two_slot_index(
   ctx: &Ctx<'_>,
   name: &str,
   given: Option<&Value<'_>>,
   cells: &mut Cells,
 ) -> rquickjs::Result<Passed> {
   let slot = match given.and_then(marshal::number) {
-    Some(0.0) => vi_natives::SpecialAbilitySlot::First,
-    Some(1.0) => vi_natives::SpecialAbilitySlot::Second,
+    Some(0.0) => 0,
+    Some(1.0) => 1,
     _ => {
-      return Err(Exception::throw_type(
-        ctx,
-        &format!("{name}: expected ability slot 0 or 1"),
-      ));
+      return Err(Exception::throw_type(ctx, &format!("{name}: expected slot 0 or 1")));
     }
   };
   let at = cells.len();
-  cells.push(slot as u64);
+  cells.push(slot);
   Ok(Passed::Cells(at, 1))
 }
 
@@ -336,7 +333,9 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
       (Param::Value(kind), given) => lay_value(ctx, native, name, kind, given, &mut laid.values)?,
       (Param::EntityReference, given) => lay_entity_reference(name, given, &mut laid.entity_handles)?,
       (Param::PackedHash32Array, given) => lay_hash32_array(ctx, name, given, &mut laid.hash_arrays)?,
-      (Param::SpecialAbilitySlot, given) => lay_special_ability_slot(ctx, name, given, &mut laid.values)?,
+      (Param::SpecialAbilitySlot | Param::ScopedRecordSlot, given) => {
+        lay_two_slot_index(ctx, name, given, &mut laid.values)?
+      }
       (Param::Text, given) => {
         let text = given.and_then(Value::as_string).and_then(|text| text.to_string().ok());
         let text = text.and_then(|text| CString::new(text).ok());

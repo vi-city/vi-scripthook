@@ -220,6 +220,7 @@ fn param_words(param: Param) -> String {
     Param::EntityReference => "an Entity handle or null".to_owned(),
     Param::PackedHash32Array => "an array of 32-bit hashes".to_owned(),
     Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
+    Param::ScopedRecordSlot => "scoped record slot 0 or 1".to_owned(),
     Param::Pointer => "a raw pointer, which a script cannot pass".to_owned(),
     Param::Reference { pointee, access, .. } => {
       let how = match access {

@@ -24,6 +24,7 @@ mod hash32_array;
 mod input_records;
 mod packed_records;
 mod render_record;
+mod scoped_options;
 mod shape_tests;
 mod spatial_requests;
 mod task_requests;

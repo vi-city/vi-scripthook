@@ -3,14 +3,14 @@ use std::ffi::CString;
 use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
   DescriptorQueueRequest, EntityOrPositionSpatialRequest, IkPointAtParameters, InteractionActionSettings,
-  LinkedEntriesDescriptor, MeleeTaskParameters, PreparedInputRecord, RenderRecordParameters, SpatialCollectionRequest,
-  SpecialAbilityParameters, TaskSlotTarget, TrackedLookupRecord, TransportEntryParameters, UiStateEventData,
-  VehicleManagementEventData, VolumeLockRequest, signature::InputRecord,
+  LinkedEntriesDescriptor, MeleeTaskParameters, PreparedInputRecord, RenderRecordParameters, ScopedRecordOptions,
+  SpatialCollectionRequest, SpecialAbilityParameters, TaskSlotTarget, TrackedLookupRecord, TransportEntryParameters,
+  UiStateEventData, VehicleManagementEventData, VolumeLockRequest, signature::InputRecord,
 };
 
 use super::{
-  descriptors, dword_tuple, packed_records::word_field, render_record, spatial_requests, task_requests, transport,
-  wide, words, wrong,
+  descriptors, dword_tuple, packed_records::word_field, render_record, scoped_options, spatial_requests, task_requests,
+  transport, wide, words, wrong,
 };
 
 pub(crate) enum ParsedInputRecord {
@@ -29,6 +29,7 @@ pub(crate) enum ParsedInputRecord {
   Render(RenderRecordParameters),
   SpecialAbility(SpecialAbilityParameters),
   Transport(TransportEntryParameters<CString>),
+  ScopedOptions(ScopedRecordOptions),
 }
 
 fn interaction(record: &Object<'_>) -> rquickjs::Result<InteractionActionSettings<CString>> {
@@ -86,6 +87,7 @@ impl ParsedInputRecord {
       InputRecord::RenderRecordParameters => Self::Render(render_record::parse(record)?),
       InputRecord::SpecialAbilityParameters => Self::SpecialAbility(task_requests::special_ability(record)?),
       InputRecord::TransportEntryParameters => Self::Transport(transport::parse(record)?),
+      InputRecord::ScopedRecordOptions => Self::ScopedOptions(scoped_options::parse(record)?),
     })
   }
 
@@ -106,6 +108,7 @@ impl ParsedInputRecord {
       Self::Render(record) => record.prepare(),
       Self::SpecialAbility(record) => record.prepare(),
       Self::Transport(record) => record.prepare(),
+      Self::ScopedOptions(record) => record.prepare(),
     }
   }
 }

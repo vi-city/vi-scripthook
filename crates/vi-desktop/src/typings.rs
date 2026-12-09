@@ -156,6 +156,7 @@ fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
         Param::EntityReference => "an Entity handle or null".to_owned(),
         Param::PackedHash32Array => "an array of 32-bit hashes".to_owned(),
         Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
+        Param::ScopedRecordSlot => "scoped record slot 0 or 1".to_owned(),
         Param::Pointer if parameter.nullable => "a raw pointer: only `null` can be passed".to_owned(),
         Param::Reference {
           access: Access::Out, ..

@@ -96,6 +96,7 @@ pub enum InputRecord {
   RenderRecordParameters,
   SpecialAbilityParameters,
   TransportEntryParameters,
+  ScopedRecordOptions,
 }
 
 impl InputRecord {
@@ -112,6 +113,7 @@ impl InputRecord {
       Self::RenderRecordParameters => 128,
       Self::SpecialAbilityParameters => 12,
       Self::TransportEntryParameters => 160,
+      Self::ScopedRecordOptions => 33,
     }
   }
 }
@@ -126,6 +128,7 @@ pub enum Param {
   PackedHash32Array,
   ShapeTestEntityList,
   SpecialAbilitySlot,
+  ScopedRecordSlot,
   ByteBufferOut {
     length_parameter: usize,
   },
@@ -264,6 +267,8 @@ fn shape(layout: Layout) -> Shape {
     "itemInteractionStartParameters" => Shape::Plain(Plain::ItemInteractionStartParameters),
     "shapeTestEntityList" => Shape::InputCell(Param::ShapeTestEntityList),
     "packedHash32Array" => Shape::InputCell(Param::PackedHash32Array),
+    "scopedRecordOptions" => Shape::InputRecord(InputRecord::ScopedRecordOptions),
+    "scopedRecordSlot" => Shape::InputCell(Param::ScopedRecordSlot),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -289,7 +294,7 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::InputRecord(record) => layout.reference_bytes == Some(record.bytes()),
     Shape::EntityReference => layout.reference_bytes == Some(8),
     Shape::InputCell(Param::ShapeTestEntityList | Param::PackedHash32Array) => layout.reference_bytes.is_none(),
-    Shape::InputCell(Param::SpecialAbilitySlot) => layout.reference_bytes == Some(4),
+    Shape::InputCell(Param::SpecialAbilitySlot | Param::ScopedRecordSlot) => layout.reference_bytes == Some(4),
     _ => true,
   };
   if cells == layout.cells && valid_bytes {

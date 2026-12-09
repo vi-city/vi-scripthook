@@ -16805,10 +16805,17 @@ pub unsafe fn set_scoped_record_flag_1bc_bit_0(record: crate::types::HandlePair,
 #[inline]
 pub unsafe fn set_scoped_record_indexed_options(
   reference: crate::types::HandlePair,
-  options: *const ::core::ffi::c_void,
-  slot_index: u32,
+  options: &crate::ScopedRecordOptions,
+  slot_index: crate::ScopedRecordSlot,
 ) {
-  let mut __args = [reference.0[0], reference.0[1], options as u64, u64::from(slot_index)];
+  let __p1 = options.prepare();
+  let __p1_cells = __p1.cells();
+  let mut __args = [
+    reference.0[0],
+    reference.0[1],
+    __p1_cells.as_ptr() as u64,
+    slot_index as u64,
+  ];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x1201450B0E4B25BA, &mut __args, &mut []) };
 }

@@ -119,6 +119,7 @@ pub enum InputRecord {
   RenderRecordParameters,
   SpecialAbilityParameters,
   TransportEntryParameters,
+  ScopedRecordOptions,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,6 +133,7 @@ pub enum Param {
   EntityReference,
   PackedHash32Array,
   SpecialAbilitySlot,
+  ScopedRecordSlot,
   /// A caller-owned byte buffer sized by the named input's position in the native parameter list.
   ByteBufferOut {
     length_parameter: usize,

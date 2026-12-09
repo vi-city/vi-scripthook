@@ -31,6 +31,7 @@ mod input_records;
 mod invoker;
 mod records;
 mod render_record;
+mod scoped_options;
 mod shape_tests;
 pub mod signature;
 mod spatial_requests;
@@ -58,6 +59,7 @@ pub use records::{
   VolumeComponent30Data, WorldSample,
 };
 pub use render_record::RenderRecordParameters;
+pub use scoped_options::{ScopedMarkerVariant, ScopedRecordOptions, ScopedRecordSlot, ScopedRecordTarget};
 pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
 pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
 pub use task_requests::{
