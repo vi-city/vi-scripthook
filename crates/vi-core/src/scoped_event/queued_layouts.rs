@@ -348,3 +348,34 @@ pub(super) const LAYOUTS: &[(u32, u16)] = &[
   (0xFEB9990D, 20),  // RSGS.Core.GameObjects.Vehicles.PersonalVehicleSummonComplete
   (0xFF6E7EC0, 32),  // EVENT_PLAYER_EXPLOSION
 ];
+// Shared 0x3B06B6 selects category 4 for IScriptEventData. These live queue types
+// have exact untraced VM layouts and fall outside the two sender tables.
+pub(super) const SUBSCRIBED_LAYOUTS: &[(u32, u16)] = &[
+  (0x0034_034B, 8),
+  (0x02D0_4BF5, 1),
+  (0x09B0_55B8, 4),
+  (0x1F40_06E3, 4),
+  (0x22F0_8F74, 20),
+  (0x2B44_F406, 24),
+  (0x3315_6ECA, 2),
+  (0x5A8B_1AE9, 24),
+  (0x5D08_318B, 24),
+  (0x5F1C_8197, 12),
+  (0x61CA_F458, 24),
+  (0x6CB9_1B6A, 16),
+  (0x764E_55F2, 28),
+  (0x765E_E301, 28),
+  (0x78FE_1BA8, 1),
+  (0x7E96_05EB, 4),
+  (0x83EE_8A71, 12),
+  (0x87E0_369E, 16),
+  (0x8EEB_CF03, 8),
+  (0x952C_F7D6, 4),
+  (0xBAC4_177F, 16),
+  (0xBF93_B908, 16),
+  (0xC078_AC5F, 4),
+  (0xC743_96BA, 28),
+  (0xCB8D_2912, 8),
+  (0xD462_7855, 16),
+  (0xE449_B8F8, 12),
+];

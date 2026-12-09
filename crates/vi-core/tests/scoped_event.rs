@@ -7,6 +7,7 @@ fn direct_event_snapshots_include_network_records_and_check_the_writer() {
   for (hash, vtable, writer, bytes) in [
     (0x1A42_1B89, 0x0618_7370, 0x0220_7B30, 12),
     (0xB9E4_3EC4, 0x0624_6D70, 0x0220_C860, 8),
+    (0xFD51_37A4, 0x0622_42F0, 0x026F_3CB0, 36),
     (0xD72D_7FF2, 0x063A_6980, 0x02F5_93E0, 140),
     (0x545C_9E04, 0x063D_C260, 0x0323_C1F0, 272),
   ] {
@@ -20,8 +21,8 @@ fn direct_event_snapshots_include_network_records_and_check_the_writer() {
 }
 
 #[test]
-fn category_four_reads_records_from_both_verified_queued_event_natives() {
-  use vi_core::scoped_event::payload::{Layout, queued_layout};
+fn category_four_reads_verified_sent_and_subscribed_event_types() {
+  use vi_core::scoped_event::payload::{Layout, network_event_bytes, queued_layout, queued_payload_bytes};
 
   let lookup = |hash| queued_layout(hash, 0x0620_DFE0, 0x026E_6B70);
   assert_eq!(
@@ -40,6 +41,16 @@ fn category_four_reads_records_from_both_verified_queued_event_natives() {
   );
   assert!(lookup(0).is_none());
   assert!(queued_layout(0x484F_7D53, 0x0620_DFE0, 0x026E_6B71).is_none());
+  let subscribed = 0x0034_034B;
+  assert_eq!(
+    lookup(subscribed),
+    Some(Layout {
+      bytes: 8,
+      reference: None
+    })
+  );
+  assert_eq!(queued_payload_bytes(subscribed), None);
+  assert_eq!(network_event_bytes(subscribed), None);
 }
 
 #[test]

@@ -79,7 +79,9 @@ pub fn queued_layout(event_hash: u32, vtable: u32, writer: u32) -> Option<Layout
     return None;
   }
   Some(Layout {
-    bytes: queued_payload_bytes(event_hash).or_else(|| network_event_bytes(event_hash))?,
+    bytes: queued_payload_bytes(event_hash)
+      .or_else(|| network_event_bytes(event_hash))
+      .or_else(|| layout_bytes(queued_layouts::SUBSCRIBED_LAYOUTS, event_hash))?,
     reference: None,
   })
 }
