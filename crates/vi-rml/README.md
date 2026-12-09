@@ -37,7 +37,8 @@ Windows x64 only. The whole of it, RmlUi and FreeType included, adds about 2.4 M
 - Images other than uncompressed TGA, which is all RmlUi's renderer reads by itself.
 - A device lost by the graphics card ends the overlay; it is not made again.
 - In a game's frames: only Direct3D 12 swap chains; colours are written as they are, which is right for an
-  ordinary picture and not for an HDR one; and nothing is drawn in the game's world or behind its objects.
+  ordinary picture and not for an HDR one; and nothing is drawn in the game's world or behind its objects
+  (`docs/drawing-in-the-world.md` at the repository's root says what was found about that).
 - The queue a swap chain presents with is found in the swap chain's own memory, since DXGI has no function that
   tells it (`Frames::QueueOf`): checked on Windows 11's DXGI, and by its own test wherever the tests run.
 
