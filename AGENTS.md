@@ -54,7 +54,7 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   wrappers are the files of `generated/`, one per first letter of the names, written by `cargo xtask natives`, whose
   `mod.rs` also lists every command's signature as data (`signature`).
 - `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` and the
-  timers (`timers`), `keys` and `mouse`, a frame of what the host tells for each tick (`keys`), and `natives`, every
+  timers (`timers`), `AbortController` and `AbortSignal` (`abort`), `keys` and `mouse`, a frame of what the host tells for each tick (`keys`), and `natives`, every
   wrapped command
   as a function (`bridge`), which passes script values as cells by the signatures `vi-natives` carries as data
   (`marshal`). Each script runs in an engine of its own (`realm`): a

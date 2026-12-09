@@ -35,6 +35,47 @@ declare function clearInterval(id: number | undefined): void;
 /** Stops what `setTimeout`, `setInterval` or `setTick` started. */
 declare function clearTick(id: number | undefined): void;
 
+/** What a signal's listeners are called with. */
+interface AbortEvent {
+  readonly type: \"abort\";
+  readonly target: AbortSignal;
+  readonly currentTarget: AbortSignal;
+}
+
+/**
+ * Says to whoever it was handed to that the work should stop, as on the web. An `AbortController` has one; the
+ * others are made by `AbortSignal.abort`, `AbortSignal.timeout` and `AbortSignal.any`.
+ */
+declare class AbortSignal {
+  private constructor();
+  readonly aborted: boolean;
+  /**
+   * What it was aborted with: what `abort` was given, or else a `DOMException` named `AbortError`, `TimeoutError`
+   * after a timeout. `undefined` until then.
+   */
+  readonly reason: any;
+  /** Called when it aborts, among the listeners. */
+  onabort: ((this: AbortSignal, event: AbortEvent) => void) | null;
+  /** Throws `reason` once it is aborted. */
+  throwIfAborted(): void;
+  /** Calls `listener` when it aborts, once, in the order the listeners were added. `abort` is its only event. */
+  addEventListener(type: \"abort\", listener: (this: AbortSignal, event: AbortEvent) => void): void;
+  removeEventListener(type: \"abort\", listener: (this: AbortSignal, event: AbortEvent) => void): void;
+  /** A signal that is aborted already. */
+  static abort(reason?: unknown): AbortSignal;
+  /** A signal that aborts in the first frame at least `ms` later. It is a timeout of the script until then. */
+  static timeout(ms: number): AbortSignal;
+  /** A signal that aborts when the first of `signals` does, with its reason. */
+  static any(signals: Iterable<AbortSignal>): AbortSignal;
+}
+
+/** Aborts its `signal`, which is handed to what should be stoppable. */
+declare class AbortController {
+  readonly signal: AbortSignal;
+  /** Aborts the signal and calls its listeners, the first time. `reason` is what the signal then holds. */
+  abort(reason?: unknown): void;
+}
+
 /**
  * The keyboard and the mouse's buttons, while the game's window is in front. What is asked is answered for the
  * frame: every script sees the same in it.

@@ -8,7 +8,7 @@ use rquickjs::{Context, Ctx, Runtime};
 use tracing::error;
 
 use crate::{
-  bridge, console, eval,
+  abort, bridge, console, eval,
   exchange::{self, Inside},
   heap::{Counting, Held},
   keys,
@@ -61,6 +61,7 @@ impl Realm {
       .with(|ctx| {
         console::install(&ctx, name)?;
         timers::install(&ctx)?;
+        abort::install(&ctx)?;
         keys::install(&ctx)?;
         let documents = ui::install(&ctx, folder)?;
         if snippets {

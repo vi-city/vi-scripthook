@@ -41,6 +41,7 @@ while (true) {
 | `setInterval(fn, ms, ...args)` | Calls `fn` every `ms`, counted from the tick of the last call: at most once a tick, and a tick that comes late is not made up for. |
 | `setTick(fn)` | Calls `fn` once a tick, from the next one on. When `fn` returns a promise, as an `async` function does, the next call waits for it. |
 | `clearTimeout(id)`, `clearInterval(id)`, `clearTick(id)` | Stop what the number one of the three above returned. They are one function: any of them stops any of the three. |
+| `AbortController`, `AbortSignal` | As on the web: `new AbortController()` has a `signal` and aborts it with `abort(reason)`; a signal has `aborted`, `reason`, `throwIfAborted()`, `onabort` and `addEventListener("abort", fn)` with `removeEventListener`; `AbortSignal.abort(reason)`, `AbortSignal.timeout(ms)` and `AbortSignal.any(signals)` make one. |
 | `natives`  | The game's commands, each a function: `natives.getEntityCoords(ped, true)`.                 |
 | `keys`     | The keyboard and the mouse's buttons: `keys.isDown(name)` (held as the tick begins), `keys.pressed(name)` and `keys.released(name)` (went down, came up since the tick before: a press counts once, however short), `keys.typed()` (the characters typed since the tick before). A key is named as on it: `F6`, `A`, `7`, `Space`, `Enter`, `Shift`, `Ctrl`, `Alt` (`LShift`, `RCtrl`…), the arrows (`Up`…), `Escape`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `CapsLock`, `Num0` to `Num9`, `NumAdd`, `Minus`, `Comma`…; a mouse button `Mouse1` (left), `Mouse2` (right), `Mouse3` (the wheel), `Mouse4`, `Mouse5`. All of it only while the game's window is in front. A name that is neither throws. |
 | `mouse`    | `mouse.wheel()` (notches since the tick before, away from the person above zero), `mouse.moved()` (`{ x, y }`, how far the mouse moved since the tick before, in its own counts), `mouse.position()` (`{ x, y }` in the game's window in pixels, or `null`). |
@@ -58,6 +59,25 @@ const each = setTick(() => {
 A timer's function runs in the tick, like everything else: no timer is finer than a frame. A function passed to
 `setTimeout` or `setInterval` that throws is logged, and the other timers go on. One passed to `setTick` that throws
 is logged and not called again, as a script that throws is ended.
+
+A signal stops nothing by itself: it is for a script's own code to hand around and ask. The listeners are called
+inside `abort`, in the order they were added, each once; one that throws is logged, and the others are still called.
+Without a reason, a signal's `reason` is a `DOMException` named `AbortError`; that of `AbortSignal.timeout(ms)` is
+one named `TimeoutError`, and comes in the first tick at least `ms` later. Until then it is a timeout of the script
+like any `setTimeout`: counted with them, and code run on request is not over while it waits.
+
+```js
+// Counts the frames until F6 is pressed, for five seconds at most.
+const pressed = new AbortController();
+const stop = AbortSignal.any([pressed.signal, AbortSignal.timeout(5000)]);
+let frames = 0;
+while (!stop.aborted) {
+  if (keys.pressed("F6")) pressed.abort("F6");
+  frames++;
+  await wait(0);
+}
+console.log(`${frames} frames, stopped by ${stop.reason}`);
+```
 
 There is nothing else.
 
@@ -241,6 +261,7 @@ functions of `natives`.
 | `keys`    | `keys` and `mouse`, answered from the frame the host gives before each tick (`set_frame`), with the names of the keys the host knows (`set_namer`): the scripthook reads Windows, the engine none. |
 | `ui`      | `ui`: the scripts' documents, each known by a number given here, and what is asked of them handed to the host (`set_host`), which draws them. A script's documents are closed when its engine is dropped. |
 | `timers`  | `wait`, the timeouts, the intervals and `setTick`, written in JavaScript: the timers are kept on the scripts' side, and told the time each tick. |
+| `abort`   | `AbortController` and `AbortSignal`, written in JavaScript: the engine has no `EventTarget`, so a signal has the one event `abort`. |
 | `bridge`  | `natives`: one function per command, all running the same `call`.                                    |
 | `marshal` | Script values to VM cells and back, by kind.                                                         |
 | `meter`   | What the scripts cost: each one's time in every tick and the commands it calls, measured while asked for. |
@@ -317,7 +338,11 @@ the order they load in, what is refused, and the memory limit.
 told again and what is not, when the measuring stops, and the runs of code on request: each with a bill of its own,
 and stopped by its number.
 
+`tests/abort.rs` checks `AbortController` and `AbortSignal`: the listeners and their order, the reasons, the signals
+that follow others, and the timeout.
+
 ```text
+cargo test -p vi-js --test abort <filter>
 cargo test -p vi-js --test scripts <filter>
 cargo test -p vi-js --test modules <filter>
 cargo test -p vi-js --test declare <filter>

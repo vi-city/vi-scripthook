@@ -523,6 +523,7 @@ fn the_declarations_name_every_command_and_what_a_script_has_beside_them() {
     "   */\n  playerPedId(): Ped | null;"
   )));
   assert!(text.contains("declare function wait(ms: number): Promise<void>;"));
+  assert!(text.contains("declare class AbortController {"));
   assert!(text.contains("declare const console: {"));
   assert!(!documented("Known only by its hash").contains("@confidence"));
 }
