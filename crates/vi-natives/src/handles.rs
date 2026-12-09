@@ -8,7 +8,8 @@ pub trait Subtype<Wider>: Into<Wider> {
 
 /// A type per type of the prototypes that the wrappers only carry, holding the cells as a command gave them.
 macro_rules! opaque_types {
-  ($($name:ident: $cells:literal,)+) => {$(
+  ($($(#[$attr:meta])* $name:ident: $cells:literal,)+) => {$(
+    $(#[$attr])*
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub struct $name(pub [u64; $cells]);
 

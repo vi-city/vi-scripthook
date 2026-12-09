@@ -21,6 +21,7 @@ type VolumeComponent30Data = { position: Vector3; key: number; status: boolean }
 type KeyedRecordData = { position: Vector3; typeHash: number };
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
+type SpatialContextPositions = { primary: Vector3; secondary: Vector3 };
 declare const __gameType: unique symbol;
 /**
  * What tells a value of one of the game's types from a plain string, and from a value of another type. It is there
@@ -227,6 +228,7 @@ fn given_type(kind: Value) -> String {
     Value::KeyedRecordData => "KeyedRecordData".to_owned(),
     Value::UiQueueMessage => "UiQueueMessage".to_owned(),
     Value::SharedState24 => "SharedState24".to_owned(),
+    Value::SpatialContextPositions => "SpatialContextPositions".to_owned(),
     Value::Opaque { name, cells: 2.. } => format!("{} | null", type_name(name)),
     Value::Opaque { name, .. } => type_name(name),
   }

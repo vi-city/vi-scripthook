@@ -127,6 +127,26 @@ fn what_may_be_zero_takes_null_and_may_be_left_out_at_the_end() {
 }
 
 #[test]
+fn native_input_records_have_typed_parameters() {
+  assert_eq!(
+    declared("TRY_SET_SPATIAL_CONTEXT_POSITION_PAIR"),
+    "trySetSpatialContextPositionPair(positions?: SpatialContextPositions | null): boolean"
+  );
+  assert_eq!(
+    declared("TRY_RESOLVE_ENTITY_FROM_RECORD_KEY"),
+    "tryResolveEntityFromRecordKey(recordGuid?: Guid128 | null): [boolean, Entity | null]"
+  );
+  assert_eq!(
+    declared("GET_OBJECT_REFERENCE_LINKED_DWORD_8"),
+    "getObjectReferenceLinkedDword8(objectReference?: GameObject | null): number"
+  );
+  assert_eq!(
+    declared("APPLY_STAT_VALUE_WITH_KEY_TRIPLE"),
+    "applyStatValueWithKeyTriple(statId: StatId | null, value: number): void"
+  );
+}
+
+#[test]
 fn a_command_that_takes_a_raw_pointer_has_no_signature_unless_the_pointer_may_be_zero() {
   assert_eq!(declare::signature(native("APPLY_LINKED_ENTRIES_FOR_DESCRIPTOR")), None);
   assert_eq!(

@@ -61,6 +61,7 @@ fn plain_type(plain: Plain) -> String {
     Plain::KeyedRecordData => "crate::KeyedRecordData".to_owned(),
     Plain::UiQueueMessage => "crate::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "crate::SharedState24".to_owned(),
+    Plain::SpatialContextPositions => "crate::SpatialContextPositions".to_owned(),
     Plain::Opaque { name, .. } => format!("crate::types::{}", names::type_name(name)),
   }
 }
@@ -102,7 +103,8 @@ fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
     | Plain::InteractionTargetState
     | Plain::KeyedRecordData
     | Plain::UiQueueMessage
-    | Plain::SharedState24 => Passing {
+    | Plain::SharedState24
+    | Plain::SpatialContextPositions => Passing {
       before: vec![format!("let {local} = {name}.to_cells();")],
       cells: (0..plain.cells()).map(|cell| format!("{local}[{cell}]")).collect(),
       after: Vec::new(),
@@ -227,7 +229,8 @@ fn returned(ret: Ret) -> Option<String> {
     | Plain::InteractionTargetState
     | Plain::KeyedRecordData
     | Plain::UiQueueMessage
-    | Plain::SharedState24 => {
+    | Plain::SharedState24
+    | Plain::SpatialContextPositions => {
       format!("{}::from_cells(__ret)", plain_type(plain))
     }
     Plain::Opaque { .. } => format!("{}(__ret)", plain_type(plain)),

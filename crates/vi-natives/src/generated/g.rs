@@ -9949,8 +9949,8 @@ pub unsafe fn get_object_linked_inventory_item_guid(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_object_reference_linked_dword_8(object_reference: *const ::core::ffi::c_void) -> u32 {
-  let mut __args = [object_reference as u64];
+pub unsafe fn get_object_reference_linked_dword_8(object_reference: &crate::types::Object) -> u32 {
+  let mut __args = [object_reference.0.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xAA9383B0DA81FB6C, &mut __args, &mut __ret) };
@@ -14906,8 +14906,8 @@ pub unsafe fn get_scoped_context_dword_array_view_by_keys(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn get_scoped_descriptor_hash(descriptor: *const ::core::ffi::c_void) -> u64 {
-  let mut __args = [descriptor as u64];
+pub unsafe fn get_scoped_descriptor_hash(descriptor: &crate::types::Guid128) -> u64 {
+  let mut __args = [descriptor.0.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x739CE144D3B98AE5, &mut __args, &mut __ret) };

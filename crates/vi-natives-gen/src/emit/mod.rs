@@ -28,7 +28,15 @@ fn types(layouts: &Layouts, families: &Families) -> String {
     .all()
     .into_iter()
     .filter_map(kind::opaque)
-    .map(|(name, cells)| format!("  {}: {cells},\n", names::type_name(name)))
+    .map(|(name, cells)| {
+      // Build 1.0.2.1, IDA 0x14101C3A0 and 0x141C3A1C0 read GUID references with vmovaps.
+      let alignment = if name == "guid128" {
+        "  #[repr(align(16))]\n"
+      } else {
+        ""
+      };
+      format!("{alignment}  {}: {cells},\n", names::type_name(name))
+    })
     .collect();
   let mut source = format!("{HEADER}crate::handles::opaque_types! {{\n{}}}\n", rows.concat());
   let extended: Vec<String> = families

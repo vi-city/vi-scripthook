@@ -37,6 +37,7 @@ pub enum Plain {
   KeyedRecordData,
   UiQueueMessage,
   SharedState24,
+  SpatialContextPositions,
   /// A value the wrappers only carry: `name` is the type in the prototypes.
   Opaque {
     name: &'static str,
@@ -53,6 +54,7 @@ impl Plain {
       Plain::InteractionTargetState => 8,
       Plain::KeyedRecordData => 7,
       Plain::UiQueueMessage | Plain::SharedState24 => 3,
+      Plain::SpatialContextPositions => 4,
       Plain::Opaque { cells, .. } => cells,
       _ => 1,
     }
@@ -168,6 +170,7 @@ fn shape(layout: Layout) -> Shape {
     "keyedRecordData" => Shape::Plain(Plain::KeyedRecordData),
     "uiQueueMessage" => Shape::Plain(Plain::UiQueueMessage),
     "sharedState24" => Shape::Plain(Plain::SharedState24),
+    "spatialContextPositions" => Shape::Plain(Plain::SpatialContextPositions),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
@@ -212,6 +215,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::InteractionTargetState => Some(&[64]),
     Plain::KeyedRecordData => Some(&[52]),
     Plain::UiQueueMessage | Plain::SharedState24 => Some(&[24]),
+    Plain::SpatialContextPositions => Some(&[32]),
     Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Opaque { .. } => None,
   }
 }

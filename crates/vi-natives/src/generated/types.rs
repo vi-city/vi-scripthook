@@ -51,6 +51,7 @@ crate::handles::opaque_types! {
   GamerHandle: 2,
   GiveItemParameters: 6,
   GoStraightToCoordParameters: 10,
+  #[repr(align(16))]
   Guid128: 2,
   HandlePair: 2,
   Hash32CellSpan: 2,

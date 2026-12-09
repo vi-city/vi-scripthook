@@ -216,3 +216,26 @@ impl SharedState24 {
     self.0[1] as i32
   }
 }
+
+// Build 1.0.2.1, IDA 0x144BE5E10 reads vectors with vmovaps at +0x00 and +0x10.
+#[repr(C, align(16))]
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct SpatialContextPositions {
+  pub primary: Vector3,
+  pub secondary: Vector3,
+}
+
+impl SpatialContextPositions {
+  pub fn from_cells([xy1, z1, xy2, z2]: [u64; 4]) -> Self {
+    Self {
+      primary: Vector3::from_cells([xy1, z1]),
+      secondary: Vector3::from_cells([xy2, z2]),
+    }
+  }
+
+  pub fn to_cells(self) -> [u64; 4] {
+    let [xy1, z1] = self.primary.to_cells();
+    let [xy2, z2] = self.secondary.to_cells();
+    [xy1, z1, xy2, z2]
+  }
+}

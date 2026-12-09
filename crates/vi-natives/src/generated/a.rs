@@ -5373,8 +5373,8 @@ pub unsafe fn apply_runtime_updates_for_matching_key(entry_key: u32) {
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_scoped_descriptor_keyed_update(descriptor: *const ::core::ffi::c_void) {
-  let mut __args = [descriptor as u64];
+pub unsafe fn apply_scoped_descriptor_keyed_update(descriptor: &crate::types::Guid128) {
+  let mut __args = [descriptor.0.as_ptr() as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xE42A08FE3A4C3E6A, &mut __args, &mut []) };
 }
@@ -5623,8 +5623,8 @@ pub unsafe fn apply_spatial_request_configuration(parameters: &crate::types::Spa
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_stat_value_with_key_triple(keys: *const ::core::ffi::c_void, value: u32) {
-  let mut __args = [keys as u64, u64::from(value)];
+pub unsafe fn apply_stat_value_with_key_triple(stat_id: &crate::types::StatId, value: u32) {
+  let mut __args = [stat_id.0.as_ptr() as u64, u64::from(value)];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xFE12A1B36E5B0A71, &mut __args, &mut []) };
 }

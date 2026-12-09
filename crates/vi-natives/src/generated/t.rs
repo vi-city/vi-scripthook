@@ -10853,10 +10853,10 @@ pub unsafe fn try_remove_keyed_record_link(record_id: u32, entry_key: u32) -> bo
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_resolve_entity_from_record_key(
-  lookup_record: *const ::core::ffi::c_void,
+  record_guid: &crate::types::Guid128,
   entity: &mut crate::types::Entity,
 ) -> bool {
-  let mut __args = [lookup_record as u64, {
+  let mut __args = [record_guid.0.as_ptr() as u64, {
     entity.0 = [0; 2];
     entity.0.as_mut_ptr() as u64
   }];
@@ -11410,15 +11410,15 @@ pub unsafe fn try_set_spatial_context_position(position: crate::Vector3) -> bool
   __ret[0] != 0
 }
 
-/// `TRY_SET_SPATIAL_CONTEXT_POSITION_PAIR` (`0xBAC8226ED3D4F272`), name confidence 98 of 100. True when the worker
-/// accepts the descriptor and its position.
+/// `TRY_SET_SPATIAL_CONTEXT_POSITION_PAIR` (`0xBAC8226ED3D4F272`), name confidence 98 of 100. True when the primary and
+/// any nonzero secondary position are accepted.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_set_spatial_context_position_pair(positions: *const ::core::ffi::c_void) -> bool {
-  let mut __args = [positions as u64];
+pub unsafe fn try_set_spatial_context_position_pair(positions: &crate::SpatialContextPositions) -> bool {
+  let mut __args = [::core::ptr::from_ref(positions) as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xBAC8226ED3D4F272, &mut __args, &mut __ret) };

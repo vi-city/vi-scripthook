@@ -21,6 +21,7 @@ fn value(plain: Plain) -> String {
     Plain::KeyedRecordData => "V::KeyedRecordData".to_owned(),
     Plain::UiQueueMessage => "V::UiQueueMessage".to_owned(),
     Plain::SharedState24 => "V::SharedState24".to_owned(),
+    Plain::SpatialContextPositions => "V::SpatialContextPositions".to_owned(),
     Plain::Opaque { name, cells } => format!("V::Opaque {{ name: \"{name}\", cells: {cells} }}"),
   }
 }

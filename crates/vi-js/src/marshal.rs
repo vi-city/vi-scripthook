@@ -14,6 +14,7 @@
 //! | keyedRecordData                             | output object `{ position, typeHash }`                  |
 //! | uiQueueMessage                              | output object `{ eventHash, detail }`                   |
 //! | sharedState24                               | output object `{ dword0, dword4, dword8 }`                |
+//! | spatialContextPositions                     | pair of vectors `{ primary, secondary }`                 |
 //! | vmString                                    | string                                                    |
 //! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
 //! |                                             | `null` for one of two cells or more that is all zero      |
@@ -23,7 +24,7 @@ use smallvec::SmallVec;
 use vi_core::call::{Vector2, Vector3, Vector4};
 use vi_natives::{
   InteractionTargetState, KeyedRecordData, KeyedRecordState, PedInteractionTask, ScopedPlacement, SharedState24,
-  UiQueueMessage, VolumeComponent30Data, signature::Value as Kind,
+  SpatialContextPositions, UiQueueMessage, VolumeComponent30Data, signature::Value as Kind,
 };
 
 /// The cells of a call. Nearly every command takes fewer than these hold in place, so a call asks the heap for none.
@@ -123,9 +124,7 @@ pub fn push_cells<'js>(
       "an object { x, y }",
     ),
     Kind::Vector3 => {
-      let vector = lanes(value, ["x", "y", "z"]).ok_or_else(|| wrong(ctx, name, "an object { x, y, z }"))?;
-      let [x, y, z] = vector;
-      cells.extend(Vector3::new(x, y, z).to_cells());
+      cells.extend(read_vector3(ctx, name, value)?.to_cells());
       Ok(())
     }
     Kind::Vector4 => {
@@ -144,6 +143,17 @@ pub fn push_cells<'js>(
         flags: record.get("flags")?,
       };
       cells.extend(state.to_cells());
+      Ok(())
+    }
+    Kind::SpatialContextPositions => {
+      let record = value
+        .as_object()
+        .ok_or_else(|| wrong(ctx, name, "a pair of positions"))?;
+      let positions = SpatialContextPositions {
+        primary: read_vector3(ctx, "primary", &record.get("primary")?)?,
+        secondary: read_vector3(ctx, "secondary", &record.get("secondary")?)?,
+      };
+      cells.extend(positions.to_cells());
       Ok(())
     }
     Kind::ScopedPlacement
@@ -230,6 +240,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
     Kind::KeyedRecordData => keyed_record_from_cells(ctx, cells)?,
     Kind::UiQueueMessage => ui_queue_message_from_cells(ctx, cells)?,
     Kind::SharedState24 => shared_state_from_cells(ctx, cells)?,
+    Kind::SpatialContextPositions => spatial_positions_from_cells(ctx, cells)?,
     Kind::Opaque { cells: count, .. } => opaque_from_cells(ctx, &cells[..usize::from(count)])?,
   })
 }
@@ -275,6 +286,19 @@ fn shared_state_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::Resu
   record.set("dword4", data.dword4())?;
   record.set("dword8", data.dword8())?;
   Ok(record.into_value())
+}
+
+fn spatial_positions_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::Result<Value<'js>> {
+  let positions = SpatialContextPositions::from_cells(std::array::from_fn(|index| cells[index]));
+  let record = Object::new(ctx.clone())?;
+  record.set("primary", vector3_object(ctx, positions.primary)?)?;
+  record.set("secondary", vector3_object(ctx, positions.secondary)?)?;
+  Ok(record.into_value())
+}
+
+fn read_vector3(ctx: &Ctx<'_>, name: &str, value: &Value<'_>) -> rquickjs::Result<Vector3> {
+  let [x, y, z] = lanes(value, ["x", "y", "z"]).ok_or_else(|| wrong(ctx, name, "an object { x, y, z }"))?;
+  Ok(Vector3::new(x, y, z))
 }
 
 fn vector3_object<'js>(ctx: &Ctx<'js>, Vector3 { x, y, z, .. }: Vector3) -> rquickjs::Result<Value<'js>> {

@@ -30,6 +30,7 @@ pub enum Value {
   KeyedRecordData,
   UiQueueMessage,
   SharedState24,
+  SpatialContextPositions,
   /// A value that is only carried from one command to another: a handle, an identifier, a record. `name` is its type
   /// in the prototypes (`ped`, `inventoryId`). An entity is one of two cells; all zero names nothing.
   Opaque {
@@ -47,6 +48,7 @@ impl Value {
       Value::InteractionTargetState => 8,
       Value::KeyedRecordData => 7,
       Value::UiQueueMessage | Value::SharedState24 => 3,
+      Value::SpatialContextPositions => 4,
       Value::Opaque { cells, .. } => usize::from(cells),
       _ => 1,
     }
@@ -56,6 +58,8 @@ impl Value {
     match self {
       Value::VolumeComponent30Data => align_of::<crate::VolumeComponent30Data>(),
       Value::InteractionTargetState => align_of::<crate::InteractionTargetState>(),
+      Value::SpatialContextPositions => align_of::<crate::SpatialContextPositions>(),
+      Value::Opaque { name: "guid128", .. } => align_of::<crate::types::Guid128>(),
       _ => align_of::<u64>(),
     }
   }
