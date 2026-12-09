@@ -174,7 +174,8 @@ Hard requirements:
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place),
    `emergent_entry.rs` (the live table), `gps_request.rs` (the managed GPS object graph),
-   `gps_request/recording.rs` (the engine recording and its streaming lock), `script_lock.rs` (the script lock),
+   `gps_request/recording.rs` (the engine recording and its streaming lock),
+   `gps_request/assisted_route.rs` (the assisted route cache lock), `script_lock.rs` (the script lock),
    `spatial_record_query.rs` (the volume pool),
    `handlers.rs` (calls
    of the game's handlers), `managed_text.rs` and `network_group_text.rs` (the text writer hooks), `host.rs` (calls of the game's functions that place a script program, and the write of

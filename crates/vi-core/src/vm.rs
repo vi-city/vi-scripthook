@@ -284,6 +284,71 @@ pub fn gps_recording_routines(image: &ImageView<'_>) -> Option<GpsRecordingRvas>
   })
 }
 
+pub struct GpsAssistedRouteRvas {
+  pub provider: u32,
+  pub vtable: u32,
+  pub count: u32,
+  pub point: u32,
+  pub cache: u32,
+  pub cache_lock: u32,
+}
+
+/// Build 1.0.2.1. Checks the cache reader, publication of a complete entry, and the destination copy.
+/// The cache-backed and inline GPS modes both copy all four vector lanes and use the same tail to apply
+/// the route key and option. An owned snapshot can therefore use the inline mode.
+pub fn gps_assisted_route_routines(image: &ImageView<'_>) -> Option<GpsAssistedRouteRvas> {
+  for (rva, code) in [
+    (
+      0x02A7_84D0,
+      "4C 8B 25 B9 A2 1B 05 41 8B 52 18 49 8B 04 24 4C 89 E1 FF 50 78",
+    ),
+    (
+      0x02A7_85D5,
+      "FF 90 80 00 00 00 C5 F8 28 44 24 40 49 8B 86 F8 F9 02 00 4C 8B 54 24 20 49 FF C5 C5 F8 29 04 30",
+    ),
+    (
+      0x02A7_8668,
+      "C5 F8 28 04 02 C4 C1 78 29 44 40 10 48 83 C0 10 41 8B 52 24 48 39 D1 72 D9 E9 85 00 00 00",
+    ),
+    (
+      0x02A7_870F,
+      "4C 8B 7C 24 38 4C 8B 6C 24 30 41 89 86 B8 F9 02 00 41 8B 86 F4 F9 02 00 49 8B 8E F8 F9 02 00 FF C8 \
+       48 C1 E0 05 C5 F8 28 44 01 10 C4 C1 78 29 86 A0 F9 02 00 41 8B 42 14 41 89 86 C0 F9 02 00",
+    ),
+    (0x01FA_9248, "48 8D 0D 19 BA 8E 05 E8 EC B8 05 FE"),
+    (0x0108_315F, "C7 81 30 11 00 00 00 00 00 00 C5 F8 29 81 20 11 00 00 C3"),
+    (0x0108_4FB0, "83 F9 40 0F 85 F4 FE FF FF 89 F1 E8 B0 9E 64 04"),
+    (
+      0x0108_4FC5,
+      "8B 00 48 89 F9 89 87 2C 11 00 00 C7 87 30 11 00 00 08 00 00 00",
+    ),
+    (0x057F_158F, "48 89 05 1A 16 13 05 C7 05 08 16 13 05 64 00 00 00"),
+  ] {
+    verified_rva(image, rva, code)?;
+  }
+  let count = verified_rva(
+    image,
+    0x022A_D1C0,
+    "31 C0 85 D2 74 27 8B 0D E0 59 67 08 48 85 C9 74 1C 4C 8B 05 D8 59 67 08 41 39 90 2C 11 00 00 \
+     74 0D 49 81 C0 40 11 00 00 48 FF C9 75 EB C3 41 8B 80 24 11 00 00 C3",
+  )?;
+  let point = verified_rva(
+    image,
+    0x022A_D200,
+    "C5 F8 57 C0 48 89 D0 C5 F8 29 02 45 85 C0 74 27 8B 0D 96 59 67 08 48 85 C9 74 1C 48 8B 15 \
+     8E 59 67 08 44 39 82 2C 11 00 00 74 0D 48 81 C2 40 11 00 00 48 FF C9 75 EB C3 49 63 C9 48 C1 E1 06 \
+     C5 F8 28 44 0A 20 C5 F8 29 00 C3",
+  )?;
+  Some(GpsAssistedRouteRvas {
+    provider: 0x07C3_2790,
+    vtable: 0x061A_48B0,
+    count,
+    point,
+    cache: 0x0A92_2BA8,
+    cache_lock: 0x0789_4C68,
+  })
+}
+
 /// The text writer used by the gamer-details worker at 0x141759120, build 1.0.2.1.
 pub fn gamer_display_name_writer(image: &ImageView<'_>) -> Option<u32> {
   const RVA: u32 = 0x0175_9320;

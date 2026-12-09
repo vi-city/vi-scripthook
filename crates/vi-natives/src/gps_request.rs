@@ -19,6 +19,8 @@ pub enum GpsDestination {
   Points { points: Vec<Vector3>, route_option: bool },
   /// Use every point of a waypoint recording already loaded in the game.
   WaypointRecording { recording_key: u32, route_option: bool },
+  /// Use the engine's assisted-movement points already cached for this waypoint recording.
+  AssistedWaypointRecording { recording_key: u32, route_option: bool },
 }
 
 /// Inputs to the game's managed GpsRequest constructor. Unspecified settings use the native defaults.
@@ -46,7 +48,8 @@ impl GpsRequest {
         Err(GpsRequestError::PointCount)
       }
       GpsDestination::Points { points, .. } if !points.iter().all(finite) => Err(GpsRequestError::Point),
-      GpsDestination::WaypointRecording { recording_key: 0, .. } => Err(GpsRequestError::RecordingKey),
+      GpsDestination::WaypointRecording { recording_key: 0, .. }
+      | GpsDestination::AssistedWaypointRecording { recording_key: 0, .. } => Err(GpsRequestError::RecordingKey),
       _ => Ok(()),
     }
   }

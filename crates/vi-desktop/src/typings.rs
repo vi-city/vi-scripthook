@@ -275,7 +275,9 @@ fn parameter_notes<'a>(parameters: impl IntoIterator<Item = &'a Parameter>) -> V
         Param::AnimationData => {
           "animation dictionary and clip hashes, with optional timing, transforms and flags".to_owned()
         }
-        Param::GpsRequest => "a GPS slot and a position, blip, point list, or loaded waypoint recording".to_owned(),
+        Param::GpsRequest => {
+          "a GPS slot and a position, blip, point list, or waypoint recording with optional assistance".to_owned()
+        }
         Param::Managed {
           access: Access::InOut, ..
         } => "initial outfit counters, or null to start at zero".to_owned(),

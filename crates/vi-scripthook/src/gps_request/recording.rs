@@ -8,6 +8,7 @@ use vi_core::{pe::ImageView, vm};
 use vi_natives::{GpsRequestError, Vector3};
 use vi_process::memory;
 
+use super::has_provider_methods;
 use crate::script_lock::ScriptLock;
 
 type FindSlot = unsafe extern "win64" fn(u32) -> i16;
@@ -65,13 +66,7 @@ impl Registry {
   /// This slot is live within the verified table. The current thread holds both locks.
   unsafe fn valid_recording(&self, slot: usize, key: u32) -> bool {
     // The game's provider is published during startup. Confirm the virtual call still has the verified target.
-    let mut provider = [0; size_of::<usize>()];
-    let mut vtable = [0; size_of::<usize>()];
-    if !memory::read(self.provider, &mut provider) {
-      return false;
-    }
-    let provider = usize::from_le_bytes(provider);
-    if provider == 0 || !memory::read(provider, &mut vtable) || usize::from_le_bytes(vtable) != self.vtable {
+    if !has_provider_methods(self.provider, self.vtable, &[(0x58, self.find_recording)]) {
       return false;
     }
     // SAFETY: the table's slot +0x58 and the locked recording slot are live. The loaded check
@@ -81,7 +76,7 @@ impl Registry {
       return false;
     }
     let recording = unsafe {
-      if ((self.vtable + 0x58) as *const usize).read() != self.find_recording || (slot as *const u32).read() != key {
+      if (slot as *const u32).read() != key {
         return false;
       }
       ((slot + 8) as *const *const u8).read()

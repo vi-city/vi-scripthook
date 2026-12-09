@@ -246,7 +246,9 @@ fn param_words(param: Param) -> String {
     Param::AnimationData => {
       "animation dictionary and clip hashes, with optional timing, transforms and flags".to_owned()
     }
-    Param::GpsRequest => "a GPS slot and a position, blip, point list, or loaded waypoint recording".to_owned(),
+    Param::GpsRequest => {
+      "a GPS slot and a position, blip, point list, or waypoint recording with optional assistance".to_owned()
+    }
     Param::Pointer => "a raw pointer, which a script cannot pass".to_owned(),
     Param::Reference { pointee, access, .. } => {
       let how = match access {

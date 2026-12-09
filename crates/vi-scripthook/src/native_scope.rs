@@ -271,11 +271,14 @@ impl ScriptTypes {
     let layout = match destination {
       GpsDestination::Position { .. } => (0x97EA_D593_B2EF_6F44, 32, 0x101, 4),
       GpsDestination::Blip { .. } => (0x9AC0_DF4C_4726_D556, 8, 0x41, 2),
-      GpsDestination::Points { .. } | GpsDestination::WaypointRecording { .. } => {
-        (0x53F3_CB59_0A04_10EC, 24, 0x401B, 3)
-      }
+      GpsDestination::Points { .. }
+      | GpsDestination::WaypointRecording { .. }
+      | GpsDestination::AssistedWaypointRecording { .. } => (0x53F3_CB59_0A04_10EC, 24, 0x401B, 3),
     };
-    let vector = if matches!(destination, GpsDestination::Points { .. }) {
+    let vector = if matches!(
+      destination,
+      GpsDestination::Points { .. } | GpsDestination::AssistedWaypointRecording { .. }
+    ) {
       let descriptor = find(0x8A2B_79B6_2C89_F639, 16, 0x81, 4)?;
       // SAFETY: the descriptor is live. 0x1451A42F0 tests these flags to select the value-array allocator.
       if unsafe { descriptor.add(0x6C).read() } & 0x1C == 0 {

@@ -2,6 +2,7 @@
 
 #![allow(unsafe_code)]
 
+mod assisted_route;
 mod recording;
 
 use std::{cell::UnsafeCell, hint::black_box, mem, ptr, sync::OnceLock};
@@ -27,6 +28,7 @@ struct Vm {
   lock: ScriptLock,
   manager: usize,
   recordings: Option<recording::Registry>,
+  assisted_routes: Option<assisted_route::Cache>,
   new_object: NewObject,
   new_array: NewArray,
   store_ref: StoreRef,
@@ -64,6 +66,7 @@ impl Vm {
         lock: ScriptLock::new(at(vm::SCRIPT_LOCK), at(try_lock), at(unlock)),
         manager: at(commands.manager),
         recordings: recording::Registry::from_image(base, image),
+        assisted_routes: assisted_route::Cache::from_image(base, image),
         new_object: mem::transmute::<usize, NewObject>(at(allocate)),
         new_array: mem::transmute::<usize, NewArray>(at(array.allocate)),
         store_ref: mem::transmute::<usize, StoreRef>(at(array.store_ref)),
@@ -162,14 +165,7 @@ impl Vm {
   /// # Safety
   /// The mapped build owns the active GPS manager through the current script tick.
   unsafe fn manager_lock(&self) -> Option<ScriptLock> {
-    let mut manager = [0; size_of::<usize>()];
-    if !memory::read(self.manager, &mut manager) {
-      return None;
-    }
-    let manager = usize::from_le_bytes(manager);
-    if manager == 0 {
-      return None;
-    }
+    let manager = read_pointer(self.manager).filter(|manager| *manager != 0)?;
     // SAFETY: 0x142A78114 takes this same lock in the live manager the script tick uses.
     Some(unsafe { self.lock.at(manager + 0x10) })
   }
@@ -201,16 +197,22 @@ impl Vm {
         }
         GpsDestination::Points { points, route_option } => {
           let descriptor = vector.ok_or(GpsRequestError::Unavailable)?;
-          let array = (self.new_array)(descriptor, points.len() as u32);
-          if array.is_null() || !array.add(40).cast::<Vector3>().is_aligned() {
-            return Err(GpsRequestError::Unavailable);
-          }
-          let elements = array.add(40).cast::<[u64; 2]>();
-          for (index, point) in points.iter().enumerate() {
-            elements.add(index).write(point.to_cells());
-          }
-          root.get().add(0x0C).cast::<u32>().write(u32::from(*route_option));
-          (self.store_ref)(root.get().add(0x18).cast(), array as usize);
+          self.write_points(
+            root,
+            descriptor,
+            0,
+            *route_option,
+            points.iter().map(|point| point.to_cells()),
+          )?;
+        }
+        GpsDestination::AssistedWaypointRecording {
+          recording_key,
+          route_option,
+        } => {
+          let descriptor = vector.ok_or(GpsRequestError::Unavailable)?;
+          let cache = self.assisted_routes.as_ref().ok_or(GpsRequestError::Unavailable)?;
+          let points = cache.points(*recording_key, &self.lock)?;
+          self.write_points(root, descriptor, *recording_key, *route_option, points.into_iter())?;
         }
         GpsDestination::WaypointRecording {
           recording_key,
@@ -226,4 +228,48 @@ impl Vm {
     }
     Ok(())
   }
+
+  /// # Safety
+  /// The VM graph is rooted. The descriptor describes a Vector3, and the nonempty point count fits in u32.
+  unsafe fn write_points(
+    &self,
+    root: &Root,
+    descriptor: *const u8,
+    key: u32,
+    route_option: bool,
+    points: impl ExactSizeIterator<Item = [u64; 2]>,
+  ) -> Result<(), GpsRequestError> {
+    // SAFETY: the element descriptor is the verified Vector3 type of this program.
+    let array = unsafe { (self.new_array)(descriptor, points.len() as u32) };
+    if array.is_null() || !array.wrapping_add(40).cast::<Vector3>().is_aligned() {
+      return Err(GpsRequestError::Unavailable);
+    }
+    // SAFETY: the array owns exactly enough 16-byte payloads at +40 for these points. Payload.Points owns
+    // the mode, option, and key at +8/+12/+16 and the traced array reference at +24.
+    unsafe {
+      let elements = array.add(40).cast::<[u64; 2]>();
+      for (index, point) in points.enumerate() {
+        elements.add(index).write(point);
+      }
+      root
+        .get()
+        .add(8)
+        .cast::<[u32; 3]>()
+        .write([0, u32::from(route_option), key]);
+      (self.store_ref)(root.get().add(0x18).cast(), array as usize);
+    }
+    Ok(())
+  }
+}
+
+fn read_pointer(address: usize) -> Option<usize> {
+  let mut bytes = [0; size_of::<usize>()];
+  memory::read(address, &mut bytes).then(|| usize::from_le_bytes(bytes))
+}
+
+fn has_provider_methods(provider: usize, vtable: usize, methods: &[(usize, usize)]) -> bool {
+  read_pointer(provider).and_then(read_pointer) == Some(vtable)
+    && methods
+      .iter()
+      .all(|&(offset, target)| read_pointer(vtable + offset) == Some(target))
 }

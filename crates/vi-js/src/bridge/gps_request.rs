@@ -36,7 +36,8 @@ fn destination<'js>(ctx: &Ctx<'js>, value: &Value<'js>) -> rquickjs::Result<GpsD
     .as_object()
     .filter(|object| !object.is_array())
     .ok_or_else(|| Exception::throw_type(ctx, "GPS destination must be an object"))?;
-  match object.get::<_, String>("kind")?.as_str() {
+  let kind = object.get::<_, String>("kind")?;
+  match kind.as_str() {
     "position" => Ok(GpsDestination::Position {
       position: marshal::read_vector3(ctx, "position", &object.get("position")?)?,
       entity: marshal::optional_entity_field(object, "entity")?,
@@ -47,19 +48,23 @@ fn destination<'js>(ctx: &Ctx<'js>, value: &Value<'js>) -> rquickjs::Result<GpsD
       Ok(GpsDestination::Blip { blip })
     }
     "points" => points(ctx, object),
-    "waypointRecording" => {
+    "waypointRecording" | "assistedWaypointRecording" => {
       let recording_key = unsigned(object, "recordingKey")?
         .ok_or_else(|| Exception::throw_type(ctx, &GpsRequestError::RecordingKey.to_string()))?;
       let route_option = object.get::<_, Option<bool>>("routeOption")?.unwrap_or(true);
-      Ok(GpsDestination::WaypointRecording {
-        recording_key,
-        route_option,
+      Ok(if kind == "waypointRecording" {
+        GpsDestination::WaypointRecording {
+          recording_key,
+          route_option,
+        }
+      } else {
+        GpsDestination::AssistedWaypointRecording {
+          recording_key,
+          route_option,
+        }
       })
     }
-    _ => Err(Exception::throw_type(
-      ctx,
-      "GPS destination kind must be position, blip, points or waypointRecording",
-    )),
+    _ => Err(Exception::throw_type(ctx, "Unknown GPS destination kind")),
   }
 }
 

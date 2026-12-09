@@ -7,7 +7,7 @@ type GpsDestination =
   | { kind: \"position\"; position: Vector3; entity?: Entity | null }
   | { kind: \"blip\"; blip: number }
   | { kind: \"points\"; points: readonly Vector3[]; routeOption?: boolean }
-  | { kind: \"waypointRecording\"; recordingKey: number; routeOption?: boolean };
+  | { kind: \"waypointRecording\" | \"assistedWaypointRecording\"; recordingKey: number; routeOption?: boolean };
 type GpsRequest = {
   slot: 0 | 1 | 2 | 3; destination: GpsDestination;
   style?: number; options?: number; flags?: ScriptContextSlotFlags;

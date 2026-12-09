@@ -170,6 +170,12 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
       .ok_or(vm::VmError::NotFound),
   );
   println!("gps       waypoint recording lookup {recordings}");
+  let cache = place(
+    vm::gps_assisted_route_routines(image)
+      .map(|rvas| rvas.count)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("gps       assisted waypoint cache {cache}");
   let emergent_table = place(
     vm::indexed_emergent_table(image)
       .map(|rvas| rvas.lookup)
