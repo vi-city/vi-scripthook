@@ -50,6 +50,10 @@ fn what_a_command_writes_through_references_is_declared_as_an_array() {
     "copyVmStringToBuffer(text: string, byteLength: number): Uint8Array"
   );
   assert_eq!(
+    declared("STAT_ID_GET_VALUE_BYTES"),
+    "statIdGetValueBytes(statId: StatId | null, byteLength: number): [boolean, Uint8Array]"
+  );
+  assert_eq!(
     declared("COPY_SHARED_STATE_24_BYTES"),
     "copySharedState24Bytes(): [boolean, SharedState24]"
   );

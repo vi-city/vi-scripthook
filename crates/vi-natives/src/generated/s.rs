@@ -23888,19 +23888,21 @@ pub unsafe fn stat_id_get_bool(stat_id: &crate::types::StatId, value: &mut bool)
   __ret[0] != 0
 }
 
-/// `STAT_ID_GET_DATE` (`0x870F945DF6893C47`), name confidence 96 of 100. True when the stat date was read into the
-/// supplied output storage.
+/// `STAT_ID_GET_DATE`: another name for [`stat_id_get_value_bytes`](crate::commands::stat_id_get_value_bytes), the same
+/// command.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
+#[deprecated(note = "another name for `stat_id_get_value_bytes`: use that")]
 #[inline]
-pub unsafe fn stat_id_get_date(stat_id: &crate::types::StatId, date: *mut ::core::ffi::c_void, capacity: u32) -> bool {
-  let mut __args = [stat_id.0.as_ptr() as u64, date as u64, u64::from(capacity)];
-  let mut __ret = [0u64; 1];
+pub unsafe fn stat_id_get_date(
+  stat_id: &crate::types::StatId,
+  value: &mut [u8],
+  byte_length: u32,
+) -> Result<bool, crate::ByteBufferLengthError> {
   // SAFETY: the caller's, by this function's contract.
-  unsafe { crate::invoke(0x870F945DF6893C47, &mut __args, &mut __ret) };
-  __ret[0] != 0
+  unsafe { crate::commands::stat_id_get_value_bytes(stat_id, value, byte_length) }
 }
 
 /// `STAT_ID_GET_FLOAT` (`0x63953AB228519363`), name confidence 99 of 100. True when the stat value was available.
@@ -23931,6 +23933,30 @@ pub unsafe fn stat_id_get_int(stat_id: &crate::types::StatId, value: &mut i32) -
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x37FD10C1898043D5, &mut __args, &mut __ret) };
   __ret[0] != 0
+}
+
+/// `STAT_ID_GET_VALUE_BYTES` (`0x870F945DF6893C47`), name confidence 99 of 100. Also `STAT_ID_GET_DATE`. True when the
+/// requested byte length matches the stat's storage size and its writer is called.
+///
+/// # Safety
+///
+/// See the crate's documentation.
+#[inline]
+pub unsafe fn stat_id_get_value_bytes(
+  stat_id: &crate::types::StatId,
+  value: &mut [u8],
+  byte_length: u32,
+) -> Result<bool, crate::ByteBufferLengthError> {
+  crate::ByteBufferLengthError::check(byte_length, value.len())?;
+  let mut __args = [
+    stat_id.0.as_ptr() as u64,
+    value.as_mut_ptr() as u64,
+    u64::from(byte_length),
+  ];
+  let mut __ret = [0u64; 1];
+  // SAFETY: the caller's, by this function's contract.
+  unsafe { crate::invoke(0x870F945DF6893C47, &mut __args, &mut __ret) };
+  Ok(__ret[0] != 0)
 }
 
 /// `STAT_ID_INCREMENT_FLOAT` (`0x5C29F6C6B5B81C71`), name confidence 99 of 100. Dispatches a float32 increment by delta

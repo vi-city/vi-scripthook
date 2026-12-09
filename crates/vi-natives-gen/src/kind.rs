@@ -134,7 +134,10 @@ impl fmt::Display for KindError {
       Problem::Reference => write!(f, "the generator does not pass a reference to `{ty}`"),
       Problem::NullableReference => write!(f, "the generator does not pass a reference to `{ty}` that may be zero"),
       Problem::OutputOnly => write!(f, "`{ty}` can only be used as an out reference"),
-      Problem::BufferLengthParameter => write!(f, "a sized output buffer needs a non-null int32 length parameter"),
+      Problem::BufferLengthParameter => write!(
+        f,
+        "a sized output buffer needs a non-null 32-bit integer length parameter"
+      ),
     }
   }
 }
@@ -273,7 +276,10 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
   let (layout, shape) = known(layouts, ty)?;
   if let Some(length) = &parameter.byte_length_parameter {
     let index = parameters.iter().position(|candidate| {
-      candidate.name == *length && candidate.ty == "int32" && candidate.direction.is_none() && !candidate.nullable
+      candidate.name == *length
+        && matches!(candidate.ty.as_str(), "int32" | "uint32")
+        && candidate.direction.is_none()
+        && !candidate.nullable
     });
     return match index {
       Some(length_parameter)

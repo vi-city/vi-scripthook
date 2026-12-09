@@ -2,13 +2,14 @@ use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ByteBufferLengthError {
-  pub requested: i32,
+  pub requested: i64,
   pub available: usize,
 }
 
 impl ByteBufferLengthError {
-  pub(crate) fn check(requested: i32, available: usize) -> Result<(), Self> {
-    if requested <= 0 || requested as usize > available {
+  pub(crate) fn check(requested: impl Into<i64>, available: usize) -> Result<(), Self> {
+    let requested = requested.into();
+    if !usize::try_from(requested).is_ok_and(|bytes| (1..=available).contains(&bytes)) {
       return Err(Self { requested, available });
     }
     Ok(())

@@ -139,22 +139,28 @@ fn byte_buffer<'js>(
     .iter()
     .filter(|parameter| takes(parameter))
     .count();
+  let length_kind = parameters[length_parameter].param;
+  let limit = if matches!(length_kind, Param::Value(Kind::Int { signed: true, .. })) {
+    f64::from(i32::MAX)
+  } else {
+    f64::from(u32::MAX)
+  };
   let length = args
     .get(script_index)
     .and_then(Value::as_number)
-    .filter(|length| length.fract() == 0.0 && (1.0..=f64::from(i32::MAX)).contains(length))
+    .filter(|length| length.fract() == 0.0 && (1.0..=limit).contains(length))
     .ok_or_else(|| {
       Exception::throw_range(
         ctx,
         &format!(
-          "{}: expected a positive int32 byte length",
+          "{}: expected a positive byte length within the native parameter's range",
           parameters[length_parameter].name
         ),
       )
     })?;
-  let length = Value::new_int(ctx.clone(), length as i32);
+  let length = Value::new_number(ctx.clone(), length);
   let mut argv = [length.as_raw()];
-  // SAFETY: argv holds a live integer in this context. The intrinsic allocates a fresh zeroed array, under the
+  // SAFETY: argv holds a live number in this context. The intrinsic allocates a fresh zeroed array, under the
   // QuickJS memory limit and without running a script-supplied constructor.
   let array = unsafe {
     let raw = qjs::JS_NewTypedArray(
