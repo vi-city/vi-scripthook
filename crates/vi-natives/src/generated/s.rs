@@ -23277,7 +23277,7 @@ pub unsafe fn start_extended_character_switch_between_peds(parameters: &crate::t
 }
 
 /// `START_NEW_SCRIPT_WITH_NAME_HASH` (`0x5ACCC56D14E3983C`), name confidence 96 of 100. ID of the started script
-/// thread.
+/// thread, or 0 when the script is not loaded or the entry point does not match.
 ///
 /// # Safety
 ///
@@ -23286,10 +23286,15 @@ pub unsafe fn start_extended_character_switch_between_peds(parameters: &crate::t
 pub unsafe fn start_new_script_with_name_hash(
   script_hash: u32,
   arguments: crate::types::ManagedObject,
-  stack_size: u32,
+  entry_point_key: u32,
   reserved: u64,
 ) -> u32 {
-  let mut __args = [u64::from(script_hash), arguments.0[0], u64::from(stack_size), reserved];
+  let mut __args = [
+    u64::from(script_hash),
+    arguments.0[0],
+    u64::from(entry_point_key),
+    reserved,
+  ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x5ACCC56D14E3983C, &mut __args, &mut __ret) };
