@@ -458,6 +458,15 @@ creates a command. The source and the returned command each have an `isValid()`
 method. Rust callers use `vi_natives::animation_command::create_source` and
 `AnimationCommandSource::command`.
 
+`natives.applyAnimationComponentVectorEntries(entity, entries)` and
+`natives.applyAnimationComponentFloatPairEntries(entity, entries)` write animation values
+to the entity's live component. Each entry has an `index`, a `channel`, and a `value`.
+The vector call takes `{ x, y, z, w }`. The float-pair call takes `{ x, y }`.
+Channels 0 through 3 accept indices through 63, 31, 95, and 63, respectively.
+An empty array does nothing. A nonempty call rejects a stale entity or one without
+the component. Rust callers construct `PackedEntry` values and pass them to
+`vi_natives::animation_component::apply`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

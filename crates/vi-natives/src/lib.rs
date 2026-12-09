@@ -29,6 +29,7 @@
 //!   bridge uses the host's managed output scope and copies the fields.
 
 pub mod animation_command;
+pub mod animation_component;
 mod animation_data;
 pub mod animation_record;
 mod buffer;

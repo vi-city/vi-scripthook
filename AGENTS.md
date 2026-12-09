@@ -176,6 +176,7 @@ Hard requirements:
    `crates/vi-rml/src/ffi.rs` and `ui.rs` (the C++ layer over RmlUi), `window.rs` (Windows' windows) and
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `animation_command.rs` (allocates and roots engine command objects),
+   `animation_component.rs` (resolves an owner and calls the verified animation component writers),
    `animation_record.rs` (builds and holds an engine animation record), `image.rs` (the game image read in place),
    `emergent_entry.rs` (the live table), `scoped_event.rs` and `scoped_event/payload.rs` (the active script's event registry and serializers), `script_table.rs` (the live serializer and its script lock), `gps_request.rs` (the managed GPS object graph),
    `gps_request/recording.rs` (the engine recording and its streaming lock),

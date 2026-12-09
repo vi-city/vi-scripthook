@@ -2301,7 +2301,8 @@ pub unsafe fn apply_active_scoped_entry_type_2_to_4_factor(factor: f32) {
   unsafe { crate::invoke(0x670513015E5CCC78, &mut __args, &mut []) };
 }
 
-/// `APPLY_ANIMATION_COMPONENT_FLOAT_PAIR_ENTRIES` (`0xC42E612F78EF8E8D`), name confidence 98 of 100. No return value.
+/// `APPLY_ANIMATION_COMPONENT_FLOAT_PAIR_ENTRIES` (`0xC42E612F78EF8E8D`), name confidence 98 of 100. Writes the
+/// float-pair entries to the owner's animation component. No return value.
 ///
 /// # Safety
 ///
@@ -2316,7 +2317,8 @@ pub unsafe fn apply_animation_component_float_pair_entries(
   unsafe { crate::invoke(0xC42E612F78EF8E8D, &mut __args, &mut []) };
 }
 
-/// `APPLY_ANIMATION_COMPONENT_VECTOR_ENTRIES` (`0x25AB2756110D7FD8`), name confidence 95 of 100. No return value.
+/// `APPLY_ANIMATION_COMPONENT_VECTOR_ENTRIES` (`0x25AB2756110D7FD8`), name confidence 95 of 100. Writes the vector
+/// entries to the owner's animation component. No return value.
 ///
 /// # Safety
 ///

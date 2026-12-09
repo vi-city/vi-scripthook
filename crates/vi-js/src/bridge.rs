@@ -14,6 +14,7 @@
 
 mod animation;
 mod animation_command;
+pub(crate) mod animation_component;
 mod animation_record;
 mod emergent_entry;
 mod faction_trace;

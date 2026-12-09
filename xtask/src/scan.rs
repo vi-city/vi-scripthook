@@ -71,6 +71,12 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     "unavailable"
   };
   println!("animation command source and both constructors {animation_commands}");
+  let animation_components = if vi_core::animation_component::supported(&image) {
+    "verified"
+  } else {
+    "unavailable"
+  };
+  println!("animation component owner and array writers {animation_components}");
 
   if !prototypes.exists() {
     println!("prototypes {} not found: nothing to compare with", prototypes.display());

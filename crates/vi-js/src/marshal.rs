@@ -95,7 +95,7 @@ fn narrow(value: &Value<'_>, bits: u8, signed: bool) -> Option<u64> {
   })
 }
 
-fn lanes<const N: usize>(value: &Value<'_>, names: [&str; N]) -> Option<[f32; N]> {
+pub(crate) fn lanes<const N: usize>(value: &Value<'_>, names: [&str; N]) -> Option<[f32; N]> {
   let object = value.as_object()?;
   let mut lanes = [0.0; N];
   for (lane, name) in lanes.iter_mut().zip(names) {

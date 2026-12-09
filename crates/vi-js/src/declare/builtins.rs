@@ -8,6 +8,8 @@ type GpsRequest = {
   slot: 0 | 1 | 2 | 3; destination: GpsDestination;
   style?: number; options?: number; flags?: ScriptContextSlotFlags;
 };
+type AnimationVectorEntry = { index: number; channel: 0 | 1 | 2 | 3; value: Vector4 };
+type AnimationFloatPairEntry = { index: number; channel: 0 | 1 | 2 | 3; value: Vector2Like };
 type AnimationCommandSourceSetting =
   | { slot: 9; value: Vector2Like }
   | { slot: 32; value: Vector3Like }

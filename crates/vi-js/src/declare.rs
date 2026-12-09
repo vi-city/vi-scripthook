@@ -115,7 +115,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
           input_records.insert(record);
           input_record_dependencies(record).iter().copied().for_each(&mut note);
         }
-        param => extra_parameter_type(param).into_iter().for_each(&mut note),
+        param => extra_parameter_type(native.hash, param).into_iter().for_each(&mut note),
       }
     }
   }
@@ -142,9 +142,10 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
   text
 }
 
-fn extra_parameter_type(param: Param) -> Option<Value> {
+fn extra_parameter_type(hash: u64, param: Param) -> Option<Value> {
   let name = match param {
     Param::ShapeTestEntityList | Param::EntityReference | Param::GpsRequest => "entity",
+    Param::Pointer if bridge::animation_component::handles(hash) => "entity",
     Param::Managed {
       output: ManagedOutput::NetworkEntryGroupDetails,
       ..
