@@ -156,12 +156,23 @@ impl Ui {
   }
 
   /// A font file (`.ttf`, `.otf`), whose family the style sheets then name. A fallback font gives the characters
-  /// another font lacks.
+  /// another font lacks. The file is the caller's own choice: `confine` does not hold it back.
   pub fn load_font(&mut self, path: &Path, fallback: bool) -> Result<(), Error> {
     let path = utf8(path)?;
     // SAFETY: `raw` is the live instance; the text is given with its length and read during the call.
     let status = unsafe { ffi::vi_rml_load_font(self.raw.as_ptr(), text(path), path.len(), i32::from(fallback)) };
     check(status, "loading a font", 0)
+  }
+
+  /// From now on a document, and whatever it names (style sheets, images, templates), is read only from under
+  /// these folders, with every `..`, link and junction followed first. With no folder, no file is read. Until
+  /// this is called any file is: a program that shows documents of its own needs no more.
+  pub fn confine(&mut self, roots: &[PathBuf]) -> Result<(), Error> {
+    let lines: Vec<&str> = roots.iter().map(|root| utf8(root)).collect::<Result<_, _>>()?;
+    let lines = lines.join("\n");
+    // SAFETY: as in `load_font`.
+    let status = unsafe { ffi::vi_rml_confine(self.raw.as_ptr(), text(&lines), lines.len()) };
+    check(status, "confining the documents", 0)
   }
 
   /// Loads the document of an `.rml` file and shows it.

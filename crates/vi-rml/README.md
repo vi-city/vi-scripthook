@@ -13,7 +13,9 @@ Windows x64 only. The whole of it, RmlUi and FreeType included, adds about 2.4 M
 
 - `Ui` (`src/ui.rs`): RmlUi with its documents. It draws into memory (`Ui::in_memory`, then `pixels`) or into a
   window made for it (`Ui::in_window`). Fonts and documents are loaded from files; an element is changed by its id
-  (`set_inner_rml`, `set_class`). A process has one `Ui` at a time, on the thread that made it.
+  (`set_inner_rml`, `set_class`). A process has one `Ui` at a time, on the thread that made it. A program that
+  shows documents it did not write holds them to folders it names (`confine`): a document, and the style
+  sheets, images and templates it names, are then read under those folders alone.
 - `InFrame` (`src/in_frame.rs`): a `Ui` laid over the frames its own process presents, for code that runs inside
   the game. A hook on DXGI's `Present` and `Present1` (MinHook) runs on the presenting thread and lays the `Ui`'s
   newest frame over the back buffer with the game's own Direct3D 12 device, so the documents are part of the

@@ -4,12 +4,15 @@
 #include "surface.h"
 
 #include <RmlUi/Core.h>
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include <windows.h>
 
 namespace {
@@ -44,15 +47,57 @@ public:
 	}
 };
 
+// A path as the file system has it, with every `..`, link and junction followed: empty for one it cannot make out.
+std::filesystem::path Real(const std::filesystem::path& path)
+{
+	std::error_code failed;
+	std::filesystem::path real = std::filesystem::weakly_canonical(path, failed);
+	if (failed)
+		return {};
+	// A folder written with a separator at its end has a last part that is empty.
+	return real.has_filename() ? real : real.parent_path();
+}
+
 // RmlUi's own opens a file by a name in the system's code page, which loses every character outside it.
+//
+// Once `roots` is set, a file opens only under one of those folders. What a document names (a style sheet, an
+// image, a template) is opened here with nothing of which document asked, so this is where its reach ends.
 class Files final : public Rml::FileInterface {
 public:
+	std::optional<std::vector<std::filesystem::path>> roots;
+	// While the program opens a file it named itself, as a font: that one is the program's to answer for.
+	bool own = false;
+
 	Rml::FileHandle Open(const Rml::String& path) override
 	{
+		const std::wstring wide = Wide(path);
+		if (roots && !own && !Within(wide))
+		{
+			Rml::Log::Message(Rml::Log::LT_WARNING, "Not opened, being outside the folders documents may read: %s", path.c_str());
+			return 0;
+		}
 		FILE* file = nullptr;
-		if (_wfopen_s(&file, Wide(path).c_str(), L"rb") != 0)
+		if (_wfopen_s(&file, wide.c_str(), L"rb") != 0)
 			return 0;
 		return Rml::FileHandle(file);
+	}
+
+	bool Within(const std::wstring& path) const
+	{
+		const std::filesystem::path real = Real(path);
+		if (real.empty())
+			return false;
+		for (const std::filesystem::path& root : *roots)
+		{
+			auto part = real.begin();
+			bool under = true;
+			for (auto of_root = root.begin(); under && of_root != root.end(); ++of_root, ++part)
+				// Windows' names differ by more than their letters' case nowhere.
+				under = part != real.end() && _wcsicmp(of_root->c_str(), part->c_str()) == 0;
+			if (under)
+				return true;
+		}
+		return false;
 	}
 	void Close(Rml::FileHandle file) override { fclose(static_cast<FILE*>(reinterpret_cast<void*>(file))); }
 	size_t Read(void* buffer, size_t size, Rml::FileHandle file) override
@@ -189,7 +234,32 @@ int32_t vi_rml_load_font(ViRml* ui, const char* path, size_t path_length, int32_
 	return Guarded([&]() -> int32_t {
 		if (!ui)
 			return VI_RML_ARGUMENT;
+		struct Own {
+			bool& own;
+			explicit Own(bool& flag) : own(flag) { own = true; }
+			~Own() { own = false; }
+		} own(ui->files.own);
 		return Rml::LoadFontFace(Text(path, path_length), fallback != 0) ? VI_RML_OK : VI_RML_REFUSED;
+	});
+}
+
+int32_t vi_rml_confine(ViRml* ui, const char* roots, size_t roots_length)
+{
+	return Guarded([&]() -> int32_t {
+		if (!ui)
+			return VI_RML_ARGUMENT;
+		std::vector<std::filesystem::path> folders;
+		const std::string all(roots, roots_length);
+		for (size_t from = 0; from < all.size();)
+		{
+			const size_t to = std::min(all.find('\n', from), all.size());
+			const std::filesystem::path real = Real(Wide(all.substr(from, to - from)));
+			if (!real.empty())
+				folders.push_back(real);
+			from = to + 1;
+		}
+		ui->files.roots = std::move(folders);
+		return VI_RML_OK;
 	});
 }
 

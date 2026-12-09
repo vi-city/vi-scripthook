@@ -59,6 +59,7 @@ unsafe extern "C" {
   pub fn vi_rml_destroy(ui: *mut ViRml);
   pub fn vi_rml_resize(ui: *mut ViRml, width: i32, height: i32, hresult: *mut i32) -> i32;
   pub fn vi_rml_load_font(ui: *mut ViRml, path: *const c_char, path_length: usize, fallback: i32) -> i32;
+  pub fn vi_rml_confine(ui: *mut ViRml, roots: *const c_char, roots_length: usize) -> i32;
   pub fn vi_rml_load_document(ui: *mut ViRml, path: *const c_char, path_length: usize, document: *mut u32) -> i32;
   pub fn vi_rml_load_document_text(
     ui: *mut ViRml,
