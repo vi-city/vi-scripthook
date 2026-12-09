@@ -3858,23 +3858,24 @@ pub unsafe fn try_add_ped_keyed_vehicle_interaction(
   __ret[0] != 0
 }
 
-/// `TRY_ADVANCE_SCOPED_ENTRY_CURSOR` (`0x5C5835CC943D0D9B`), name confidence 97 of 100. Returns whether the scoped
-/// operation was accepted. The scalar parameter can be updated by the worker.
+/// `TRY_ADVANCE_SCOPED_ENTRY_CURSOR` (`0x5C5835CC943D0D9B`), name confidence 97 of 100. True when more entries remain
+/// after advancing the cursor. Writes up to eventTypeCapacity event type DWORDs.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_advance_scoped_entry_cursor(
-  mode: u32,
+  event_category: u32,
   cursor: &mut u32,
-  descriptor: crate::types::HandlePair,
+  event_types: *mut ::core::ffi::c_void,
+  event_type_capacity: u32,
 ) -> bool {
   let mut __args = [
-    u64::from(mode),
+    u64::from(event_category),
     ::core::ptr::from_mut(cursor) as u64,
-    descriptor.0[0],
-    descriptor.0[1],
+    event_types as u64,
+    u64::from(event_type_capacity),
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.

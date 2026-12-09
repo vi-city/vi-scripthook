@@ -18,6 +18,7 @@ mod native_scope;
 mod network_group_text;
 pub mod own;
 pub mod pool;
+mod scoped_event;
 mod script_lock;
 mod script_table;
 pub mod sources;
@@ -122,6 +123,11 @@ fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Set
     game.base,
     &game.view,
     natives.get(&vi_natives::INDEXED_EMERGENT_ENTRY).copied(),
+  );
+  scoped_event::register(
+    game.base,
+    &game.view,
+    natives.get(&vi_natives::scoped_event::ADVANCE_EVENT_CURSOR).copied(),
   );
   script_table::register(
     game.base,

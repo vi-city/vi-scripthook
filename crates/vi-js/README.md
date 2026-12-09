@@ -349,6 +349,14 @@ The stock host verifies each volume ID under the game's script lock. A stale han
 scope throws before submission. For these filters a custom host registers
 `vi_natives::set_spatial_volume_scope`. Rust callers can use `vi_natives::with_spatial_volumes`.
 
+`natives.tryAdvanceScopedEntryCursor(eventCategory, cursor, capacity)` returns
+`[hasMore, nextCursor, eventTypes]`. Prepare the list for that category with
+`natives.getCurrentScriptContextIndexedValue(eventCategory)` and start at cursor zero.
+The returned `Uint32Array` contains exactly the event type IDs for this batch. A zero capacity
+checks whether there is more data and leaves the cursor in place. Read each list in the same
+script tick and prepare a new list after switching categories. An unavailable registry or stale
+list throws. Rust callers use `vi_natives::scoped_event::advance_cursor`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

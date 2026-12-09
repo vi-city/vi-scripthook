@@ -23,6 +23,7 @@ mod network_entry_group_details;
 mod network_record_details;
 mod outfit_counts;
 mod result;
+pub(crate) mod scoped_event;
 pub(crate) mod script_table;
 mod spatial_record_query;
 
@@ -472,6 +473,9 @@ fn resolve_entity_references(ctx: &Ctx<'_>, handles: &[Entity]) -> rquickjs::Res
 }
 
 fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: &[Value<'js>]) -> rquickjs::Result<Value<'js>> {
+  if scoped_event::handles(native.hash) {
+    return scoped_event::call(ctx, args);
+  }
   if script_table::handles(native.hash) {
     return script_table::call(ctx, native.hash, args);
   }

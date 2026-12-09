@@ -5,5 +5,6 @@ pub mod natives;
 pub mod pattern;
 pub mod pe;
 pub mod program;
+pub mod scoped_event;
 pub mod script_table;
 pub mod vm;

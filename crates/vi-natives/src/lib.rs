@@ -45,6 +45,7 @@ mod network_group_text;
 mod physical_attachment;
 mod records;
 mod render_record;
+pub mod scoped_event;
 mod scoped_options;
 mod scoped_query;
 mod script_context;

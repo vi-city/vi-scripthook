@@ -35,6 +35,12 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     .by_hash()
     .map_err(|hash| format!("two handlers report the hash {hash:#018X}"))?;
   report_vm(&image, &found);
+  let event_list = place(
+    vi_core::scoped_event::routines(&image)
+      .map(|rvas| rvas.enumerate)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("events    scoped event list and category registries {event_list}");
 
   if !prototypes.exists() {
     println!("prototypes {} not found: nothing to compare with", prototypes.display());
@@ -127,10 +133,12 @@ fn compare(found: &HashMap<u64, u32>, prototypes: &[Prototype]) -> Result<(), St
   }
 }
 
+fn place(found: Result<u32, vm::VmError>) -> String {
+  found.map_or_else(|error| error.to_string(), |rva| format!("{rva:#010X}"))
+}
+
 /// Where the tick hooks the script VM, as the scripthook finds it in the game's process.
 fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
-  let place =
-    |found: Result<u32, vm::VmError>| found.map_or_else(|error| error.to_string(), |rva| format!("{rva:#010X}"));
   let counter = found
     .get(&vm::GET_FRAME_COUNT)
     .ok_or(vm::VmError::NotFound)

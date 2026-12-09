@@ -1641,24 +1641,24 @@ pub unsafe fn dispatch_scoped_script_command(command_key: u32, scope_id: u32, op
   unsafe { crate::invoke(0x5A802FD298FC7A2C, &mut __args, &mut []) };
 }
 
-/// `DISPATCH_SCOPED_SCRIPT_OPERATION` (`0xB43C52820BB931FC`), name confidence 96 of 100. Returns the handler status, or
-/// 5 when the operation is unavailable.
+/// `DISPATCH_SCOPED_SCRIPT_OPERATION` (`0xB43C52820BB931FC`), name confidence 96 of 100. Returns zero after writing the
+/// event payload and 5 when no event matches the slot. Other statuses come from the selected event serializer.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn dispatch_scoped_script_operation(
-  operation_group: u32,
-  operation_key: u32,
-  buffer: *mut ::core::ffi::c_void,
-  buffer_size: u32,
+  event_category: u32,
+  event_index: u32,
+  payload: *mut ::core::ffi::c_void,
+  payload_bytes: u32,
 ) -> i32 {
   let mut __args = [
-    u64::from(operation_group),
-    u64::from(operation_key),
-    buffer as u64,
-    u64::from(buffer_size),
+    u64::from(event_category),
+    u64::from(event_index),
+    payload as u64,
+    u64::from(payload_bytes),
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
