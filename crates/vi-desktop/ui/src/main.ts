@@ -27,6 +27,7 @@ import { glyphOf, isCode, labelOf, sized } from "./kinds";
 import { type Folders, isScripts, leftOut, scriptsOf, titleOf } from "./places";
 import { type Moved, followImports, relative } from "./imports";
 import { resizable } from "./resize";
+import { createSearch } from "./search";
 import { type FileRef, createSidebar } from "./sidebar";
 import { createGameActions } from "./titlebar";
 
@@ -261,6 +262,24 @@ async function start(): Promise<void> {
     await app.deleteFolder(place, folder);
     await loadFolders();
   }
+
+  const search = createSearch(must<HTMLElement>("#search"), {
+    // What is still being typed is searched too: the files are read from the disk.
+    search: (query) => saveAll().then(() => app.search(query)),
+    open: (file, at) => {
+      const range = {
+        startLineNumber: at.line,
+        startColumn: at.column,
+        endLineNumber: at.line,
+        endColumn: at.column + at.length,
+      };
+      void openFile(file).then(() => editor.reveal(range));
+    },
+    placed: (place) => {
+      const info = places.find((candidate) => candidate.place === place);
+      return info ? titleOf(info) : place;
+    },
+  });
 
   const monitor = createMonitor(monitorHost, {
     select: (name) => {
@@ -1040,6 +1059,12 @@ async function start(): Promise<void> {
     if (event.ctrlKey && (event.key === "n" || event.key === "N")) {
       event.preventDefault();
       sidebar.start(event.shiftKey ? "script" : "snippet");
+      return;
+    }
+    // By the key and not the letter it types: the keyboard may be set to another alphabet.
+    if (event.ctrlKey && event.shiftKey && event.code === "KeyF") {
+      event.preventDefault();
+      search.open(monitorFront ? null : editor.selected());
       return;
     }
     if (event.ctrlKey && event.key === "Enter" && !event.defaultPrevented) void primaryAction();

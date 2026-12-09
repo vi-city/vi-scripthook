@@ -11,6 +11,7 @@ use parking_lot::Mutex;
 use vi_desktop::{
   desk::{Desk, Installed, Place},
   game::{GameState, Outcome, in_the_codes_own_lines},
+  search::Query,
   snippets::Snippets,
   typings,
 };
@@ -350,6 +351,65 @@ fn a_script_is_edited_where_the_game_loads_it_from_with_the_game_or_without() {
   );
   later.delete(Place::Scripts, "newer.js").expect("it is there");
   assert!(!scripts.join("newer.js").exists());
+}
+
+#[test]
+fn a_search_goes_through_the_text_files_of_every_place_and_tells_when_there_is_more() {
+  let dir = folder("search");
+  let scripts = dir.join("mods").join("scripts");
+  fs::create_dir_all(scripts.join("menu")).expect("the scripts folder can be made");
+  fs::write(scripts.join("menu").join("main.js"), "ui.load('menu.rml');\nwait(0);").expect("writable");
+  fs::write(
+    scripts.join("menu").join("menu.rml"),
+    "<rml>\n<body>wait</body>\n</rml>",
+  )
+  .expect("writable");
+  fs::write(scripts.join("menu").join("own.ttf"), [b'w', b'a', b'i', b't', 0xFF]).expect("writable");
+  let desk = Desk::new(
+    &scripthook("search", move |_| status(&scripts, None)),
+    dir.join("settings.json"),
+  );
+  desk.state();
+  desk
+    .write(Place::Snippets, "try.js", "await wait(500);")
+    .expect("writable");
+
+  let query = |text: &str| Query {
+    text: text.to_owned(),
+    case: false,
+    word: false,
+    pattern: false,
+  };
+  let found = desk.search(&query("wait")).expect("searched");
+  let places: Vec<(Place, &str, u32)> = found
+    .files
+    .iter()
+    .flat_map(|file| {
+      file
+        .matches
+        .iter()
+        .map(move |found| (file.place, file.name.as_str(), found.line))
+    })
+    .collect();
+  let expected = [
+    (Place::Snippets, "try.js", 1),
+    (Place::Snippets, "try.js", 1),
+    (Place::Scripts, "menu/main.js", 2),
+    (Place::Scripts, "menu/menu.rml", 2),
+  ];
+  assert_eq!(
+    (places.as_slice(), found.more),
+    (&expected[..], false),
+    "the font is no text"
+  );
+
+  desk
+    .write(Place::Snippets, "many.js", &"x ".repeat(600))
+    .expect("writable");
+  let many = desk.search(&query("x")).expect("searched");
+  let told: usize = many.files.iter().map(|file| file.matches.len()).sum();
+  assert_eq!((told, many.more), (500, true));
+  assert_eq!(desk.search(&query("")).expect("nothing to look for").files, []);
 }
 
 #[test]

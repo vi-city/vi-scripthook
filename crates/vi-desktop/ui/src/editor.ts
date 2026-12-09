@@ -48,6 +48,8 @@ export interface Editor {
   setScriptPlaces(places: string[]): void;
   /** The selection and the line it starts on, or the whole text from line one. */
   code(): { source: string; firstLine: number } | null;
+  /** What is selected, when it is part of one line: what a search is likely to be for. */
+  selected(): string | null;
   markError(line: number | null): void;
   /** Puts the cursor at `at` in the file shown, or selects it, and scrolls to it. */
   reveal(at: monaco.IRange | monaco.IPosition | undefined): void;
@@ -387,6 +389,12 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
         return { source: model.getValueInRange(selection), firstLine: selection.startLineNumber };
       }
       return { source: model.getValue(), firstLine: 1 };
+    },
+    selected() {
+      const selection = editor.getSelection();
+      const model = editor.getModel();
+      if (!model || !selection || selection.isEmpty() || selection.startLineNumber !== selection.endLineNumber) return null;
+      return model.getValueInRange(selection);
     },
     markError(line) {
       const model = editor.getModel();

@@ -7,9 +7,10 @@ use tauri::{AppHandle, Emitter, Manager, async_runtime};
 use vi_link::PIPE;
 
 use crate::{
-  desk::{Desk, DeskError, Folder, Installed, Place, PlaceInfo},
+  desk::{Desk, DeskError, Folder, Found, Installed, Place, PlaceInfo},
   game::{GameState, Lasting, Log, Run},
   resources::Monitor,
+  search::Query,
   snippets::Content,
   typings,
   watch::Watch,
@@ -104,6 +105,11 @@ async fn file_reveal(app: AppHandle, place: Place, name: String) -> Result<(), S
       .map_err(|error| DeskError::Snippet(error.into()))
   });
   text(shown.await)
+}
+
+#[tauri::command]
+async fn search(app: AppHandle, query: Query) -> Result<Found, String> {
+  text(off_the_window(app, move |desk| desk.search(&query)).await)
 }
 
 #[tauri::command]
@@ -211,6 +217,7 @@ pub fn run_app() -> tauri::Result<()> {
       file_read,
       file_reveal,
       file_write,
+      search,
       file_create,
       file_rename,
       file_delete,

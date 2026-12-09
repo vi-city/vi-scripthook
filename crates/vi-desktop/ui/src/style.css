@@ -1660,3 +1660,211 @@ body.dragging-row * {
 #file-other .action {
   margin-top: 4px;
 }
+
+/* The search of every file, over the window. */
+
+#search {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 84px;
+  background: #0000008c;
+}
+
+#search[hidden] {
+  display: none;
+}
+
+.search {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 48px));
+  max-height: calc(100vh - 168px);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  box-shadow: 0 16px 40px #00000099;
+  font: 12.5px/1.3 var(--font-ui);
+}
+
+.search .query {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.search .query svg.icon {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.search .query input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: 14px var(--font-ui);
+}
+
+.search .query input::placeholder {
+  color: var(--text-faint);
+}
+
+.search .count {
+  flex: none;
+  color: var(--text-faint);
+  font: 11.5px var(--font-mono);
+}
+
+.search .options {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.search .option {
+  width: 26px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: 11.5px var(--font-mono);
+  cursor: pointer;
+}
+
+.search .option:hover {
+  background: var(--bg-hover);
+}
+
+.search .option.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.search .results {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 6px 8px;
+  overflow-y: auto;
+}
+
+.search .file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+}
+
+.search .file svg.icon {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.search .file .name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.search .file .place {
+  flex: 1;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.search .file .number {
+  color: var(--text-faint);
+  font: 11px var(--font-mono);
+}
+
+.search .match {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+  padding: 0 8px 0 6px;
+  border-left: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.search .match:hover {
+  background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
+}
+
+.search .match.picked {
+  border-left-color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.search .match .line {
+  flex: none;
+  width: 30px;
+  color: var(--text-faint);
+  font: 11.5px var(--font-mono);
+  text-align: right;
+}
+
+.search .match .text {
+  overflow: hidden;
+  color: var(--text-muted);
+  font: 12.5px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.search .match mark {
+  padding: 1px 0;
+  border-radius: 2px;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.search .nothing {
+  padding: 18px 8px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.search .nothing.problem {
+  color: var(--error);
+}
+
+.search .hints {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  height: 32px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+  background: #00000026;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.search .hints .scope {
+  flex: 1;
+}
+
+.search .hints .hint {
+  display: flex;
+  gap: 6px;
+}
+
+.search .hints .key {
+  color: var(--text-muted);
+  font: 11px var(--font-mono);
+}

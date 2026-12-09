@@ -359,6 +359,24 @@ export const fixture: Backend = {
     return bytes === undefined ? { text: files[place].get(name) ?? "" } : { bytes };
   },
   async reveal() {},
+  async search(query) {
+    if (query.text === "") return { files: [], more: false };
+    // The stand-in looks for the text as it is, letter by letter: the options are the Rust half's to honour.
+    const sought = query.case ? query.text : query.text.toLowerCase();
+    const found = (Object.keys(files) as Place[]).flatMap((place) =>
+      [...files[place]].flatMap(([name, text]) => {
+        const matches = text.split("\n").flatMap((line, at) => {
+          const from = (query.case ? line : line.toLowerCase()).indexOf(sought);
+          if (from < 0) return [];
+          const to = from + sought.length;
+          const [before, hit, after] = [line.slice(0, from).trimStart(), line.slice(from, to), line.slice(to)];
+          return [{ line: at + 1, column: from + 1, length: sought.length, before, found: hit, after }];
+        });
+        return matches.length > 0 ? [{ place, name, matches }] : [];
+      }),
+    );
+    return { files: found, more: false };
+  },
   async write(place, name, content) {
     files[place].set(name, content);
     told(place, [name]);
