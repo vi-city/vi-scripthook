@@ -272,6 +272,9 @@ fn parameter_notes<'a>(parameters: impl IntoIterator<Item = &'a Parameter>) -> V
         Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
         Param::ScopedRecordSlot => "scoped record slot 0 or 1".to_owned(),
         Param::NetworkEntryIndex => "an unsigned 16-bit entry index".to_owned(),
+        Param::AnimationData => {
+          "animation dictionary and clip hashes, with optional timing, transforms and flags".to_owned()
+        }
         Param::Managed {
           access: Access::InOut, ..
         } => "initial outfit counters, or null to start at zero".to_owned(),

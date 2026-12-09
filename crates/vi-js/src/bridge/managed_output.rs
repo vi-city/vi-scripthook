@@ -8,10 +8,27 @@ use rquickjs::{Array, Ctx, Exception, Object, Value};
 use vi_natives::signature::{ManagedOutput, Value as Kind};
 
 use super::{
-  faction_trace::FactionTrace, gamer_details::GamerDetails, network_entry_group_details::NetworkEntryGroupDetails,
-  network_record_details::NetworkRecordDetails, outfit_counts::OutfitCounts,
+  Passed,
+  faction_trace::FactionTrace,
+  gamer_details::GamerDetails,
+  network_entry_group_details::NetworkEntryGroupDetails,
+  network_record_details::NetworkRecordDetails,
+  outfit_counts::{OutfitCounts, outfit_counters},
 };
 use crate::marshal;
+
+pub(super) fn lay(
+  ctx: &Ctx<'_>,
+  output: ManagedOutput,
+  name: &str,
+  value: Option<&Value<'_>>,
+) -> rquickjs::Result<Passed> {
+  let counters = match output {
+    ManagedOutput::OutfitCounts => outfit_counters(ctx, name, value)?,
+    _ => [0; 4],
+  };
+  Ok(Passed::Managed { output, counters })
+}
 
 #[repr(C, align(16))]
 #[derive(Default)]

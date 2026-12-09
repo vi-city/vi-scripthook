@@ -356,6 +356,21 @@ fn a_type_is_passed_as_the_table_and_its_name_say() {
 }
 
 #[test]
+fn animation_data_is_a_single_managed_object_cell() {
+  let layouts = layouts();
+  let animation = layouts.get("animationData").expect("the known object layout");
+  assert_eq!(animation.cells, 1);
+  assert_eq!(animation.reference_bytes, None);
+  assert_eq!(animation.managed_payload_bytes, Some(144));
+  assert_eq!(
+    kind::param(&layouts, &taken("data: animationData"), &[]),
+    Ok(Param::AnimationData)
+  );
+  assert!(kind::param(&layouts, &taken("data: out animationData"), &[]).is_err());
+  assert!(Layouts::parse("animationData\t2\t-\tmanaged:144\n").is_err());
+}
+
+#[test]
 fn names_are_rust_identifiers() {
   assert_eq!(names::function("GET_ENTITY_COORDS"), "get_entity_coords");
   assert_eq!(names::function("_GET_PED"), "get_ped");

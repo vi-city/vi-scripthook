@@ -35,6 +35,8 @@ mod tagged_parameter;
 mod task_requests;
 mod transport;
 
+use std::ffi::CString;
+
 pub(super) use hash32_array::packed_hash32_array;
 pub(super) use input_records::ParsedInputRecord;
 use rquickjs::{Array, BigInt, Ctx, Exception, Object, Value};
@@ -60,8 +62,16 @@ pub(crate) fn number(value: &Value<'_>) -> Option<f64> {
   value.as_number().filter(|number| number.is_finite())
 }
 
+pub(super) fn native_string(ctx: &Ctx<'_>, name: &str, value: Option<&Value<'_>>) -> rquickjs::Result<CString> {
+  value
+    .and_then(Value::as_string)
+    .and_then(|text| text.to_string().ok())
+    .and_then(|text| CString::new(text).ok())
+    .ok_or_else(|| wrong(ctx, name, "a string"))
+}
+
 /// A whole cell: a bigint's low 64 bits, or a number that is a whole one.
-fn wide(value: &Value<'_>) -> Option<u64> {
+pub(crate) fn wide(value: &Value<'_>) -> Option<u64> {
   if let Some(big) = value.clone().into_big_int() {
     return big.to_i64().ok().map(|bits| bits as u64);
   }
@@ -348,7 +358,7 @@ fn spatial_positions_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs:
   Ok(record.into_value())
 }
 
-fn read_vector3(ctx: &Ctx<'_>, name: &str, value: &Value<'_>) -> rquickjs::Result<Vector3> {
+pub(crate) fn read_vector3(ctx: &Ctx<'_>, name: &str, value: &Value<'_>) -> rquickjs::Result<Vector3> {
   let [x, y, z] = lanes(value, ["x", "y", "z"]).ok_or_else(|| wrong(ctx, name, "an object { x, y, z }"))?;
   Ok(Vector3::new(x, y, z))
 }

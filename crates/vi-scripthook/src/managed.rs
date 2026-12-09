@@ -23,12 +23,13 @@
 
 #![allow(unsafe_code)]
 
-use std::{mem, sync::OnceLock};
+use std::{hint::black_box, mem, ptr, sync::OnceLock};
 
 use vi_core::{
   builds::Managed,
   call::{self, Handler},
 };
+use vi_natives::AnimationData;
 use vi_process::memory;
 
 /// The scripts' heap among the VM's: the one the game's scheduler makes current before it runs its script threads
@@ -114,6 +115,25 @@ pub unsafe fn set(image: usize, managed: Managed) -> bool {
 /// where no VM was named.
 pub fn own_type(number: usize) -> Option<usize> {
   VM.get().map(|vm| vm.types + number * TYPE)
+}
+
+/// # Safety
+/// The descriptor is the active script's AnimationData type. The VM must capture native stack roots through `call`.
+pub(crate) unsafe fn with_animation_object(descriptor: *const u8, data: &AnimationData, call: &mut dyn FnMut(u64)) {
+  let Some(vm) = VM.get() else { return };
+  let mut root = 0usize;
+  // SAFETY: the script's VM is current, with a native stack root established before allocation.
+  unsafe { (vm.new_object)(&raw mut root, descriptor as usize) };
+  if root == 0 {
+    return;
+  }
+  let payload = data.payload();
+  // SAFETY: 0x145369240 of build 1.0.2.1 allocates the descriptor's 144 payload bytes after an eight-byte
+  // object header. The verified AnimationData descriptor has no traced fields.
+  unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), (root as *mut u8).add(8), payload.len()) };
+  call(root as u64);
+  // Keep the addressable root on the native stack until the call returns.
+  black_box(&root);
 }
 
 impl Vm {

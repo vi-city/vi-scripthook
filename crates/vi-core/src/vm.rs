@@ -129,25 +129,37 @@ pub fn script_type_lookup(image: &ImageView<'_>) -> Option<u32> {
   pattern.matches(image.slice(RVA, pattern.len())?).then_some(RVA)
 }
 
+/// The VM object allocator used for managed animation input, build 1.0.2.1, IDA 0x1407CD470.
+pub fn animation_data_allocator(image: &ImageView<'_>) -> Option<u32> {
+  let build = builds::identify(image.headers())?;
+  verified_rva(
+    image,
+    build.managed.new_object,
+    "56 57 53 48 83 EC 30 48 8D 5C 24 28 48 89 CE 48 89 D7 48 89 D1 4C 8D 44 24 20 48 89 DA \
+     E8 2E FE D2 04 48 8B 13 48 89 F9 E8 A3 BD B9 04 F6 47 6D 40 48 89 C3 74 0A \
+     48 8D 4B 08 FF 97 90 00 00 00 48 8B 05 C1 0C 40 0A 48 89 1E",
+  )
+}
+
 /// The text writer used by the gamer-details worker at 0x141759120, build 1.0.2.1.
 pub fn gamer_display_name_writer(image: &ImageView<'_>) -> Option<u32> {
   const RVA: u32 = 0x0175_9320;
   const BODY: &str = "56 57 48 83 EC 28 48 89 CE 48 89 D1 48 89 D7 E8 8C A3 7B 03 48 8D 4C 24 20 84 C0";
-  verified_text_writer(image, RVA, BODY)
+  verified_rva(image, RVA, BODY)
 }
 
 /// The text writer used by the network-record serializer at 0x144C1EED0, build 1.0.2.1.
 pub fn network_record_text_writer(image: &ImageView<'_>) -> Option<u32> {
   const RVA: u32 = 0x04C1_F020;
   const BODY: &str = "56 57 48 83 EC 28 48 89 CE 48 89 D1 48 89 D7 E8 8C 46 2F 00 48 8D 4C 24 20 84 C0";
-  verified_text_writer(image, RVA, BODY)
+  verified_rva(image, RVA, BODY)
 }
 
-fn verified_text_writer(image: &ImageView<'_>, rva: u32, body: &str) -> Option<u32> {
+fn verified_rva(image: &ImageView<'_>, rva: u32, body: &str) -> Option<u32> {
   if builds::identify(image.headers())?.version != "1.0.2.1" {
     return None;
   }
-  let pattern = Pattern::parse(body).expect("the verified text writer patterns are well formed");
+  let pattern = Pattern::parse(body).expect("the verified routines' patterns are well formed");
   pattern.matches(image.slice(rva, pattern.len())?).then_some(rva)
 }
 
@@ -160,17 +172,17 @@ pub struct NetworkGroupTextRvas {
 /// Text and array routines used by serializer 0x144C1BF80, build 1.0.2.1.
 pub fn network_group_text(image: &ImageView<'_>) -> Option<NetworkGroupTextRvas> {
   Some(NetworkGroupTextRvas {
-    localized_writer: verified_text_writer(
+    localized_writer: verified_rva(
       image,
       0x0323_DC10,
       "56 48 83 EC 30 48 89 CE 48 89 D1 44 89 C2 45 89 C8 E8 AA FA C8 00 48 85 C0 74",
     )?,
-    item_builder: verified_text_writer(
+    item_builder: verified_rva(
       image,
       0x04C1_ACD0,
       "41 57 41 56 56 57 53 48 81 EC A0 00 00 00 48 83 3D 92 34 FB 05 00 48 89 D3 48 89 CE 0F 84",
     )?,
-    find_property: verified_text_writer(
+    find_property: verified_rva(
       image,
       0x03EC_D6D0,
       "66 85 D2 74 1C 0F B7 C2 C1 E0 03 48 8D 14 40 31 C0 44 39 01 74 0E 48 83 C1",

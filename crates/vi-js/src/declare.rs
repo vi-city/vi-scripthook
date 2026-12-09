@@ -394,6 +394,7 @@ fn passed<'a>(parameters: impl IntoIterator<Item = &'a Parameter>) -> Option<(Ve
       Param::PackedHash32Array => taken.push((name, "readonly (number | bigint)[]".to_owned(), true)),
       Param::SpecialAbilitySlot | Param::ScopedRecordSlot => taken.push((name, "0 | 1".to_owned(), true)),
       Param::NetworkEntryIndex => taken.push((name, "number".to_owned(), true)),
+      Param::AnimationData => taken.push((name, "AnimationData".to_owned(), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Managed { output, access } => {
         if access == Access::InOut {

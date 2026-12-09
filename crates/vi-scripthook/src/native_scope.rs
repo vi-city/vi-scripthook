@@ -5,7 +5,7 @@
 use std::{arch::asm, cell::Cell, mem, ptr, sync::OnceLock};
 
 use vi_core::{pe::ImageView, vm};
-use vi_natives::signature::ManagedOutput;
+use vi_natives::{AnimationData, signature::ManagedOutput};
 
 thread_local! {
   static IN_TICK: Cell<bool> = const { Cell::new(false) };
@@ -13,19 +13,19 @@ thread_local! {
 
 type FindType = unsafe extern "win64" fn(*const u8, u64) -> *const u8;
 
-struct ManagedArrayTypes {
+struct ScriptTypes {
   base: usize,
   find_type: FindType,
 }
 
-static MANAGED_ARRAY_TYPES: OnceLock<ManagedArrayTypes> = OnceLock::new();
+static SCRIPT_TYPES: OnceLock<ScriptTypes> = OnceLock::new();
 
 pub(crate) fn register(base: usize, image: &ImageView<'_>) {
   if !vm::supports_native_stack_roots(image) {
     tracing::warn!("managed native outputs are unavailable on this image");
     return;
   }
-  ManagedArrayTypes::register(base, image);
+  ScriptTypes::register(base, image);
   crate::managed_text::install(base, image);
   crate::network_group_text::install(base, image);
   // SAFETY: the verified VM can scan the native stack. The callback runs only inside the tick, which the
@@ -33,6 +33,18 @@ pub(crate) fn register(base: usize, image: &ImageView<'_>) {
   // positive for the whole callback.
   if let Err(error) = unsafe { vi_natives::set_managed_output_scope(run) } {
     tracing::warn!(%error, "managed native output scope registration rejected");
+  }
+  register_animation_data(image);
+}
+
+fn register_animation_data(image: &ImageView<'_>) {
+  if SCRIPT_TYPES.get().is_none() || vm::animation_data_allocator(image).is_none() {
+    tracing::warn!("AnimationData is unavailable on this image");
+    return;
+  }
+  // SAFETY: the allocator and stack root support have been verified. The callback validates the active type.
+  if let Err(error) = unsafe { vi_natives::set_animation_data_host(animation_data) } {
+    tracing::warn!(%error, "AnimationData host registration rejected");
   }
 }
 
@@ -54,10 +66,25 @@ fn run(output: ManagedOutput, call: &mut dyn FnMut()) {
     return;
   }
   // SAFETY: `register` checked this build and the tick is executing on a script thread of the VM.
-  let Some(_depth) = (unsafe { NativeDepth::enter(output) }) else {
+  let Some((_depth, ())) =
+    (unsafe { NativeDepth::enter(|thread| current_script_supports(thread, output).then_some(())) })
+  else {
     return;
   };
   call();
+}
+
+fn animation_data(data: &AnimationData, call: &mut dyn FnMut(u64)) {
+  if !IN_TICK.get() {
+    return;
+  }
+  let Some(types) = SCRIPT_TYPES.get() else { return };
+  // SAFETY: registration verified the code and the tick runs on the VM's current script thread.
+  let Some((_depth, descriptor)) = (unsafe { NativeDepth::enter(|thread| types.animation_data(thread)) }) else {
+    return;
+  };
+  // SAFETY: the descriptor and read gate were checked on this thread and the native depth guard keeps roots active.
+  unsafe { crate::managed::with_animation_object(descriptor, data, call) };
 }
 
 struct NativeDepth {
@@ -68,7 +95,7 @@ struct NativeDepth {
 impl NativeDepth {
   /// # Safety
   /// The caller is in the tick on a script thread of the game, whose TLS accesses have been verified.
-  unsafe fn enter(output: ManagedOutput) -> Option<Self> {
+  unsafe fn enter<T>(resolve: impl FnOnce(*const u8) -> Option<T>) -> Option<(Self, T)> {
     // Build 1.0.2.1, dispatcher 0x143DE22E3 and GC read gate 0x140671607.
     const ACTIVE_VM: usize = 0x1470;
     const VM_ID: usize = 0x3988;
@@ -109,9 +136,7 @@ impl NativeDepth {
       return None;
     }
     // SAFETY: the verified VM read gate is held on the script thread the tick is on.
-    if !unsafe { current_script_supports(tls, output) } {
-      return None;
-    }
+    let resolved = resolve(unsafe { current_script(tls) }?)?;
     // SAFETY: the TLS counter is owned by this thread and its address remains valid through the callback.
     let previous = unsafe { counter.read() };
     if !(0..i32::MAX).contains(&previous) {
@@ -119,27 +144,30 @@ impl NativeDepth {
     }
     // SAFETY: the VM uses the same counter to decide whether to capture this native stack before GC.
     unsafe { ptr::write(counter, previous + 1) };
-    Some(Self { counter, previous })
+    Some((Self { counter, previous }, resolved))
   }
 }
 
 /// # Safety
 /// `tls` is the game TLS of the script thread the tick is on.
-unsafe fn current_script_supports(tls: *const u8, output: ManagedOutput) -> bool {
+unsafe fn current_script(tls: *const u8) -> Option<*const u8> {
   // SAFETY: build 1.0.2.1 lookup 0x144F61F00 reads the current script through this TLS field.
   let script = unsafe { tls.add(0x1478).cast::<*const u8>().read() };
   if script.is_null() {
-    return false;
+    return None;
   }
   // SAFETY: the current context holds its live script thread at +8.
   let thread = unsafe { script.add(8).cast::<*const u8>().read() };
   if thread.is_null() {
-    return false;
+    return None;
   }
   // SAFETY: 0x144F61F00 gets the current thread's registry ID at +0x348.
-  if unsafe { thread.add(0x348).cast::<u32>().read() } == 0 {
-    return false;
-  }
+  (unsafe { thread.add(0x348).cast::<u32>().read() } != 0).then_some(thread)
+}
+
+/// # Safety
+/// `thread` is the active script thread, with the VM read gate held.
+unsafe fn current_script_supports(thread: *const u8, output: ManagedOutput) -> bool {
   match output {
     ManagedOutput::FactionTrace => true,
     ManagedOutput::GamerDetails | ManagedOutput::NetworkRecordDetails => crate::managed_text::available(output),
@@ -148,20 +176,27 @@ unsafe fn current_script_supports(tls: *const u8, output: ManagedOutput) -> bool
     ManagedOutput::CombatContext
     | ManagedOutput::VariantRegistry
     | ManagedOutput::OutfitCounts
-    | ManagedOutput::NetworkEntryGroupDetails => MANAGED_ARRAY_TYPES
+    | ManagedOutput::NetworkEntryGroupDetails => SCRIPT_TYPES
       .get()
       .is_some_and(|types| unsafe { types.available(thread, output) }),
   }
 }
 
-impl ManagedArrayTypes {
+#[derive(Clone, Copy)]
+struct TypeLayout {
+  hash: u64,
+  bytes: u16,
+  gc: u64,
+}
+
+impl ScriptTypes {
   fn register(base: usize, image: &ImageView<'_>) {
     let Some(rva) = vm::script_type_lookup(image) else {
       return;
     };
     // SAFETY: the verified image contains this routine, and it stays mapped throughout runtime.
     let find_type = unsafe { mem::transmute::<usize, FindType>(base + rva as usize) };
-    if MANAGED_ARRAY_TYPES.set(Self { base, find_type }).is_err() {
+    if SCRIPT_TYPES.set(Self { base, find_type }).is_err() {
       tracing::warn!("script type lookup is already registered");
     }
   }
@@ -169,18 +204,47 @@ impl ManagedArrayTypes {
   /// # Safety
   /// The thread is the registered active script on this OS thread, with the VM read gate held.
   unsafe fn available(&self, thread: *const u8, output: ManagedOutput) -> bool {
-    let (element_hash, element_bytes, gc) = match output {
+    let (hash, bytes, gc) = match output {
       ManagedOutput::CombatContext | ManagedOutput::VariantRegistry => (0xFB9E_D3D4_10ED_B0D9, 4u16, 33),
       ManagedOutput::OutfitCounts => (0xACDB_F465_B568_F414, 8u16, 65),
       // Core program 0x48391B87 type 3541, with a single reference in the middle of each element.
       ManagedOutput::NetworkEntryGroupDetails => (0xDEB3_F814_A747_B2BE, 24u16, 0x201B),
       ManagedOutput::FactionTrace | ManagedOutput::GamerDetails | ManagedOutput::NetworkRecordDetails => return false,
     };
+    // SAFETY: the caller established an active script thread and the VM read gate.
+    unsafe {
+      self.descriptor(
+        thread,
+        TypeLayout { hash, bytes, gc },
+        output == ManagedOutput::CombatContext,
+      )
+    }
+    .is_some()
+  }
+
+  /// # Safety
+  /// The thread is the registered active script on this OS thread, with the VM read gate held.
+  unsafe fn animation_data(&self, thread: *const u8) -> Option<*const u8> {
+    // Core program 0x48391B87 type 32, allocated by program 0xDA8B7054 at PC 0x0123BF.
+    let layout = TypeLayout {
+      hash: 0x0166_6BEF_06C0_E884,
+      bytes: AnimationData::PAYLOAD_BYTES as u16,
+      gc: 0x481,
+    };
+    // SAFETY: the caller established an active script thread and the VM read gate.
+    let descriptor = unsafe { self.descriptor(thread, layout, false) }?;
+    // SAFETY: the program retains the descriptor. The allocator at 0x145369284 gets log2 alignment from +0x72.
+    (unsafe { descriptor.add(0x72).read() } == 4).then_some(descriptor)
+  }
+
+  /// # Safety
+  /// The thread is the registered active script on this OS thread, with the VM read gate held.
+  unsafe fn descriptor(&self, thread: *const u8, layout: TypeLayout, cached_combat: bool) -> Option<*const u8> {
     // SAFETY: build 1.0.2.1 script thread vtable 0x146308290 has the always-true predicate at +0x58.
     // 0x144F61E80 only supplies the thread ID for an eligible thread, and ignores state 7.
     let pool_thread = unsafe { thread.cast::<usize>().read() } == self.base + 0x0630_8290;
     if !pool_thread || unsafe { thread.add(0x344).read() } >= 4 {
-      return false;
+      return None;
     }
     // SAFETY: serializer 0x142E88E50 reads its descriptor cache and the retained program from this thread.
     let (cached, program) = unsafe {
@@ -189,25 +253,26 @@ impl ManagedArrayTypes {
         thread.add(0x270).cast::<*const u8>().read(),
       )
     };
-    let descriptor = if output == ManagedOutput::CombatContext && !cached.is_null() {
+    let descriptor = if cached_combat && !cached.is_null() {
       cached
     } else {
       // SAFETY: the active thread retains the linked program. This vtable's import accessor is read-only.
       if program.is_null() || unsafe { program.cast::<usize>().read() } != self.base + 0x0654_FD08 {
-        return false;
+        return None;
       }
       // SAFETY: the program, its imports, and the code and ABI of the read-only lookup have been verified.
-      unsafe { (self.find_type)(program, element_hash) }
+      unsafe { (self.find_type)(program, layout.hash) }
     };
     if descriptor.is_null() {
-      return false;
+      return None;
     }
     // SAFETY: a cached or resolved descriptor remains live with the active program.
-    unsafe {
-      descriptor.add(0x10).cast::<u64>().read() == element_hash
-        && descriptor.add(0x70).cast::<u16>().read() == element_bytes
-        && descriptor.add(8).cast::<u64>().read() == gc
-    }
+    let matches = unsafe {
+      descriptor.add(0x10).cast::<u64>().read() == layout.hash
+        && descriptor.add(0x70).cast::<u16>().read() == layout.bytes
+        && descriptor.add(8).cast::<u64>().read() == layout.gc
+    };
+    matches.then_some(descriptor)
   }
 }
 

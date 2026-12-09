@@ -306,6 +306,17 @@ item. The stock host requires the entry element type to be available to the acti
 host uses `capture_network_group_text` for the localized writer and `with_network_group_items` around
 the item builder.
 
+`natives.playEntityScriptedAnim(entity, animationData)` takes an `AnimationData` object. Supply the
+32-bit dictionary and clip hashes as `dictionary` and `clip`. The optional `blendIn` and `blendOut`
+default to `0.125` and `duration` defaults to `-1`. The object's `position` and `rotation` take
+`Vector3` values. The generated declarations also list the scalar fields whose names still use
+their object offsets.
+
+The stock host allocates the object in the VM and holds it through the native call. If the active
+script program cannot supply the verified type, the call throws. A custom host registers
+`vi_natives::set_animation_data_host` to initialize and hold the managed object through the callback.
+Rust wrappers use `vi_natives::with_animation_data` to borrow it.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

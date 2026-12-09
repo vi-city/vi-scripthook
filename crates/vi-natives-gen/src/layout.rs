@@ -11,6 +11,8 @@ pub struct Layout {
   pub cells: u32,
   /// The bytes a handler reads or writes behind a reference to one, where that is known.
   pub reference_bytes: Option<u32>,
+  /// The payload of a VM object carried in a single cell, excluding its header.
+  pub managed_payload_bytes: Option<u32>,
   pub dwords: Option<u32>,
 }
 
@@ -87,8 +89,8 @@ fn layout(row: &'static str) -> Result<Layout, &'static str> {
   if reference_bytes.is_some_and(|bytes| bytes > cells * 8) {
     return Err("has more bytes behind a reference than its cells hold");
   }
-  let dwords = match fields.next() {
-    None => None,
+  let (dwords, managed_payload_bytes) = match fields.next() {
+    None => (None, None),
     Some("dwords") => {
       let bytes = reference_bytes
         .filter(|bytes| *bytes > 0 && *bytes <= u32::from(u16::MAX) && bytes.is_multiple_of(4))
@@ -96,7 +98,16 @@ fn layout(row: &'static str) -> Result<Layout, &'static str> {
       if bytes.div_ceil(8) != cells {
         return Err("a DWORD record must fit its declared cells exactly");
       }
-      Some(bytes / 4)
+      (Some(bytes / 4), None)
+    }
+    Some(field) if field.starts_with("managed:") => {
+      let bytes = field["managed:".len()..]
+        .parse::<u32>()
+        .map_err(|_| "has a managed payload size that is not a number")?;
+      if cells != 1 || reference_bytes.is_some() || bytes == 0 {
+        return Err("a managed object needs one cell, a payload, and no separate reference size");
+      }
+      (None, Some(bytes))
     }
     Some(_) => return Err("has an unknown field layout"),
   };
@@ -107,6 +118,7 @@ fn layout(row: &'static str) -> Result<Layout, &'static str> {
     name,
     cells,
     reference_bytes,
+    managed_payload_bytes,
     dwords,
   })
 }

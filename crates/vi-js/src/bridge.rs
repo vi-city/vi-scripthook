@@ -12,6 +12,7 @@
 
 #![allow(unsafe_code)]
 
+mod animation;
 mod faction_trace;
 mod gamer_details;
 mod managed_output;
@@ -23,13 +24,13 @@ mod result;
 use std::ffi::CString;
 
 use managed_output::{ManagedSnapshot, ManagedStorage};
-use outfit_counts::outfit_counters;
 use result::finish;
 use rquickjs::{Ctx, Exception, Function, Object, TypedArray, Value, function::Rest, qjs};
 use smallvec::SmallVec;
 use tracing::error;
 use vi_natives::{
-  CancellationSource, EntityReference, NativeInfo, PackedHash32Array, Parameter, ShapeTestEntityList, VmString,
+  AnimationData, CancellationSource, EntityReference, NativeInfo, PackedHash32Array, Parameter, ShapeTestEntityList,
+  VmString,
   signature::{Access, ManagedOutput, Param, Value as Kind},
   types::Entity,
 };
@@ -112,6 +113,7 @@ enum Passed {
   EntityList(usize),
   EntityReference(usize),
   PackedHash32Array(usize),
+  AnimationData,
   /// The address of a cell of the slots.
   Slot(usize),
   /// The token of one of the sources, as it is when the command is called.
@@ -148,6 +150,7 @@ struct Laid<'js> {
   entity_lists: SmallVec<[ShapeTestEntityList; 1]>,
   entity_handles: SmallVec<[Entity; 1]>,
   hash_arrays: SmallVec<[PackedHash32Array; 1]>,
+  animation_data: Option<Box<AnimationData>>,
   /// What the references point at: zero where the script passed nothing.
   slots: Cells,
   slot_alignment: usize,
@@ -273,21 +276,20 @@ fn lay_value<'js>(
   Ok(Passed::Cells(at, kind.cells()))
 }
 
-fn lay_two_slot_index(
+fn lay_index(
   ctx: &Ctx<'_>,
   name: &str,
   given: Option<&Value<'_>>,
   cells: &mut Cells,
+  max: u16,
+  expected: &str,
 ) -> rquickjs::Result<Passed> {
-  let slot = match given.and_then(marshal::number) {
-    Some(0.0) => 0,
-    Some(1.0) => 1,
-    _ => {
-      return Err(Exception::throw_type(ctx, &format!("{name}: expected slot 0 or 1")));
-    }
-  };
+  let slot = given
+    .and_then(marshal::number)
+    .filter(|slot| slot.fract() == 0.0 && (0.0..=f64::from(max)).contains(slot))
+    .ok_or_else(|| Exception::throw_type(ctx, &format!("{name}: expected {expected}")))?;
   let at = cells.len();
-  cells.push(slot);
+  cells.push(slot as u64);
   Ok(Passed::Cells(at, 1))
 }
 
@@ -315,21 +317,6 @@ fn lay_entity_reference(
   let at = entities.len();
   entities.push(entity);
   Ok(Passed::EntityReference(at))
-}
-
-fn lay_network_entry_index(
-  ctx: &Ctx<'_>,
-  name: &str,
-  given: Option<&Value<'_>>,
-  cells: &mut Cells,
-) -> rquickjs::Result<Passed> {
-  let index = given
-    .and_then(marshal::number)
-    .filter(|index| index.fract() == 0.0 && (0.0..=f64::from(u16::MAX)).contains(index))
-    .ok_or_else(|| Exception::throw_type(ctx, &format!("{name}: expected an unsigned 16-bit integer")))?;
-  let at = cells.len();
-  cells.push(index as u64);
-  Ok(Passed::Cells(at, 1))
 }
 
 fn lay_hash32_array<'js>(
@@ -392,12 +379,8 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
     let arg = if takes(parameter) { arguments.next() } else { None };
     let given = arg.filter(|arg| !arg.is_null() && !arg.is_undefined());
     if let Some(output) = parameter.param.managed_output() {
-      let counters = match output {
-        ManagedOutput::OutfitCounts => outfit_counters(ctx, name, given)?,
-        _ => [0; 4],
-      };
+      laid.passed.push(managed_output::lay(ctx, output, name, given)?);
       laid.written.push(Written::Managed);
-      laid.passed.push(Passed::Managed { output, counters });
       continue;
     }
     let passed = match (parameter.param, given) {
@@ -441,15 +424,22 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
       (Param::EntityReference, given) => lay_entity_reference(name, given, &mut laid.entity_handles)?,
       (Param::PackedHash32Array, given) => lay_hash32_array(ctx, name, given, &mut laid.hash_arrays)?,
       (Param::SpecialAbilitySlot | Param::ScopedRecordSlot, given) => {
-        lay_two_slot_index(ctx, name, given, &mut laid.values)?
+        lay_index(ctx, name, given, &mut laid.values, 1, "slot 0 or 1")?
       }
-      (Param::NetworkEntryIndex, given) => lay_network_entry_index(ctx, name, given, &mut laid.values)?,
+      (Param::NetworkEntryIndex, given) => lay_index(
+        ctx,
+        name,
+        given,
+        &mut laid.values,
+        u16::MAX,
+        "an unsigned 16-bit integer",
+      )?,
+      (Param::AnimationData, given) => {
+        animation::lay(ctx, name, given, &mut laid.animation_data)?;
+        Passed::AnimationData
+      }
       (Param::Text, given) => {
-        let text = given.and_then(Value::as_string).and_then(|text| text.to_string().ok());
-        let text = text.and_then(|text| CString::new(text).ok());
-        laid
-          .texts
-          .push(text.ok_or_else(|| fail(format!("{name}: expected a string")))?);
+        laid.texts.push(marshal::native_string(ctx, name, given)?);
         Passed::Text(laid.texts.len() - 1)
       }
       (Param::Pointer | Param::Reference { .. } | Param::Managed { .. }, _) => {
@@ -525,6 +515,7 @@ fn run<'js, R>(
   let mut cells = Cells::new();
   let mut managed_storage = ManagedStorage::default();
   let mut managed_kind = None;
+  let mut animation_slot = None;
   for passed in &laid.passed {
     match *passed {
       Passed::Cells(at, count) => cells.extend_from_slice(&laid.values[at..at + count]),
@@ -533,6 +524,10 @@ fn run<'js, R>(
       Passed::EntityList(index) => cells.push(laid.entity_lists[index].as_ptr() as u64),
       Passed::EntityReference(index) => cells.push(entity_references[index].as_ptr() as u64),
       Passed::PackedHash32Array(index) => cells.push(laid.hash_arrays[index].as_ptr() as u64),
+      Passed::AnimationData => {
+        animation_slot = Some(cells.len());
+        cells.push(0);
+      }
       Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
       Passed::Token(index) => cells.push(laid.sources[index].token().cell()),
       Passed::IndirectSlot { pointer, target } => {
@@ -562,18 +557,20 @@ fn run<'js, R>(
   let began = meter::calling();
   let invoke = |cells: &mut [u64], ret: &mut [u64]| {
     // SAFETY: the cells are laid out as the prototype says. The pointed-to values stay live through the native,
-    // and managed output calls run inside the host's scope on the script thread.
+    // and managed arguments and results stay in the host's scope on the script thread.
     unsafe { vi_natives::invoke(native.hash, cells, ret) };
   };
-  let snapshot = if let Some(kind) = managed_kind {
-    managed_storage.snapshot(ctx, kind, || {
-      invoke(&mut cells, &mut ret);
-      ret.first() != Some(&0)
-    })?
-  } else {
-    invoke(&mut cells, &mut ret);
-    None
-  };
+  let animation = animation_slot.zip(laid.animation_data.as_deref());
+  let snapshot = animation::with_argument(ctx, animation, &mut cells, |cells| {
+    if let Some(kind) = managed_kind {
+      return managed_storage.snapshot(ctx, kind, || {
+        invoke(cells, &mut ret);
+        ret.first() != Some(&0)
+      });
+    }
+    invoke(cells, &mut ret);
+    Ok(None)
+  })?;
   meter::called(native, began);
   let left = Left {
     slots,

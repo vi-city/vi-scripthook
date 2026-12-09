@@ -149,6 +149,7 @@ pub enum Param {
   SpecialAbilitySlot,
   ScopedRecordSlot,
   NetworkEntryIndex,
+  AnimationData,
   Managed {
     output: ManagedOutput,
     access: Access,

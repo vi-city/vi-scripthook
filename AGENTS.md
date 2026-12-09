@@ -164,7 +164,7 @@ Hard requirements:
    `child.rs` (the job object that ends a started program);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
    `crates/vi-natives/src/generated/` (the generated wrappers), `invoker.rs` (the host's function pointer)
-   and `entity_reference.rs` (calls the game's entity resolver);
+   `entity_reference.rs` (calls the game's entity resolver) and `animation_data.rs` (registers the managed input host);
    `crates/vi-js/src/bridge.rs` (a script's call of a command), `bridge/faction_trace.rs` (copies a VM object),
    `bridge/managed_output.rs`, `bridge/outfit_counts.rs` and `bridge/network_entry_group_details.rs` (copy managed output arrays),
    and `heap.rs` (the allocator QuickJS is given);
@@ -183,7 +183,7 @@ Hard requirements:
    `spatial_requests.rs`, `shape_test_entities.rs`, `task_requests.rs`, `keyed_interaction_records.rs`,
    `render_record.rs`, `ability_and_entity_status.rs`, `transport_entry.rs`, `entity_reference.rs`,
    `scoped_entry_query.rs`, `scoped_options.rs`, `faction_trace.rs`, `combat_context.rs`, `outfit_counts.rs`,
-   `gamer_details.rs`, `network_record_details.rs` and `network_entry_group_details.rs`,
+   `gamer_details.rs`, `network_record_details.rs`, `network_entry_group_details.rs` and `animation_data.rs`,
    and the `crates/vi-rml/tests/` files
    `overlay.rs` and `in_frame.rs`, and the `crates/vi-scripthook/tests/` files `support/vm.rs` and `support/game.rs`,
    and `crates/vi-process/tests/code.rs`.

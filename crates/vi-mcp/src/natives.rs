@@ -242,6 +242,9 @@ fn param_words(param: Param) -> String {
     Param::SpecialAbilitySlot => "ability slot 0 or 1".to_owned(),
     Param::ScopedRecordSlot => "scoped record slot 0 or 1".to_owned(),
     Param::NetworkEntryIndex => "an unsigned 16-bit entry index".to_owned(),
+    Param::AnimationData => {
+      "animation dictionary and clip hashes, with optional timing, transforms and flags".to_owned()
+    }
     Param::Pointer => "a raw pointer, which a script cannot pass".to_owned(),
     Param::Reference { pointee, access, .. } => {
       let how = match access {

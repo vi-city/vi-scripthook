@@ -149,6 +149,7 @@ pub enum Param {
   SpecialAbilitySlot,
   ScopedRecordSlot,
   NetworkEntryIndex,
+  AnimationData,
   ManagedOut(ManagedRecord),
   ByteBufferOut {
     length_parameter: usize,
@@ -243,6 +244,9 @@ fn shape(layout: Layout) -> Shape {
   if let Some(record) = ManagedRecord::from_name(layout.name) {
     return Shape::ManagedOut(record);
   }
+  if let Some(parameter) = input_cell(layout.name) {
+    return Shape::InputCell(parameter);
+  }
   let int = |bits, signed| Shape::Plain(Plain::Int { bits, signed });
   match layout.name {
     "void" => Shape::Void,
@@ -301,18 +305,25 @@ fn shape(layout: Layout) -> Shape {
     "scopedRecordQueryParameters" => Shape::InputRecord(InputRecord::ScopedRecordQueryParameters),
     "specialAbilityParameters" => Shape::InputRecord(InputRecord::SpecialAbilityParameters),
     "transportEntryParameters" => Shape::InputRecord(InputRecord::TransportEntryParameters),
-    "specialAbilitySlot" => Shape::InputCell(Param::SpecialAbilitySlot),
     "itemInteractionStartParameters" => Shape::Plain(Plain::ItemInteractionStartParameters),
-    "shapeTestEntityList" => Shape::InputCell(Param::ShapeTestEntityList),
-    "packedHash32Array" => Shape::InputCell(Param::PackedHash32Array),
     "scopedRecordOptions" => Shape::InputRecord(InputRecord::ScopedRecordOptions),
-    "scopedRecordSlot" => Shape::InputCell(Param::ScopedRecordSlot),
-    "networkEntryIndex" => Shape::InputCell(Param::NetworkEntryIndex),
     name if NUMBERS.contains(&name) => int(32, true),
     name => Shape::Plain(Plain::Opaque {
       name,
       cells: layout.cells,
     }),
+  }
+}
+
+fn input_cell(name: &str) -> Option<Param> {
+  match name {
+    "specialAbilitySlot" => Some(Param::SpecialAbilitySlot),
+    "shapeTestEntityList" => Some(Param::ShapeTestEntityList),
+    "packedHash32Array" => Some(Param::PackedHash32Array),
+    "scopedRecordSlot" => Some(Param::ScopedRecordSlot),
+    "networkEntryIndex" => Some(Param::NetworkEntryIndex),
+    "animationData" => Some(Param::AnimationData),
+    _ => None,
   }
 }
 
@@ -337,7 +348,8 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::InputCell(Param::ShapeTestEntityList | Param::PackedHash32Array) => layout.reference_bytes.is_none(),
     Shape::InputCell(Param::SpecialAbilitySlot | Param::ScopedRecordSlot) => layout.reference_bytes == Some(4),
     Shape::InputCell(Param::NetworkEntryIndex) => layout.reference_bytes == Some(2),
-    _ => true,
+    Shape::InputCell(Param::AnimationData) => layout.managed_payload_bytes == Some(144),
+    _ => layout.managed_payload_bytes.is_none(),
   };
   if cells == layout.cells && valid_bytes {
     Ok((layout, shape))

@@ -3,6 +3,14 @@ type Vector2 = { x: number; y: number };
 type Vector3 = { x: number; y: number; z: number };
 /** Four numbers: a quaternion is one. */
 type Vector4 = { x: number; y: number; z: number; w: number };
+type AnimationData = {
+  dictionary: number; clip: number; startPhase?: number; scalar14?: number; scalar18?: number;
+  tag1C?: number; blendIn?: number; blendOut?: number; duration?: number; options34?: number;
+  flags38?: bigint | number; flags40?: bigint | number; flags48?: bigint | number;
+  float50?: number; word54?: number; position?: Vector3; rotation?: Vector3;
+  context78?: number; context7C?: number; context80?: number; options84?: number;
+  flag88?: boolean; flag89?: boolean; flag8A?: boolean;
+};
 type KeyedRecordState = { first: number; second: number; flags: number };
 type ScopedPlacement = { position: Vector3; heading: number };
 type VolumeComponent30Data = { position: Vector3; key: number; status: boolean };

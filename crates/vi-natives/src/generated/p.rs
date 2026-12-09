@@ -285,10 +285,10 @@ pub unsafe fn play_ambient_speech_from_position_native(
 #[inline]
 pub unsafe fn play_entity_scripted_anim(
   entity: impl Into<crate::types::Entity>,
-  animation_data: *const ::core::ffi::c_void,
+  animation_data: &crate::AnimationObject<'_>,
 ) {
   let __p0: crate::types::Entity = entity.into();
-  let mut __args = [__p0.0[0], __p0.0[1], animation_data as u64];
+  let mut __args = [__p0.0[0], __p0.0[1], animation_data.as_cell()];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xB818030E885E113A, &mut __args, &mut []) };
 }
