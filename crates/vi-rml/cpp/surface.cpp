@@ -62,6 +62,14 @@ HRESULT Surface::CreateShared(Frames* frames, int64_t adapter, int width, int he
 	}
 	RETURN_IF_FAILED(D3D11CreateDevice(card.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, kDeviceFlags, kLevels, ARRAYSIZE(kLevels),
 		D3D11_SDK_VERSION, &device_, nullptr, &context_));
+	// The program this draws for keeps the card busy with its own frames. A frame of the Ui's is small, and late is
+	// worse than never: it goes ahead of the queue. A card or a driver that has no say in it leaves it as it is.
+	ComPtr<IDXGIDevice1> scheduled;
+	if (SUCCEEDED(device_.As(&scheduled)))
+	{
+		scheduled->SetGPUThreadPriority(7);
+		scheduled->SetMaximumFrameLatency(1);
+	}
 	D3D11_QUERY_DESC query{};
 	query.Query = D3D11_QUERY_EVENT;
 	RETURN_IF_FAILED(device_->CreateQuery(&query, &drawn_));
