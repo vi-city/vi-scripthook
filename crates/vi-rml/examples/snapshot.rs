@@ -1,6 +1,7 @@
-//! Draws the demo document into memory and writes the picture as a PNG: a look at a document with no window.
+//! Draws a document into memory and writes the picture as a PNG: a look at a document with no window.
 //!
-//! `cargo run --example snapshot -- [picture.png]` (`.tmp/snapshot.png` when none is named)
+//! `cargo run -p vi-rml --example snapshot -- [picture.png [document.rml]]`: `.tmp/snapshot.png` when no picture
+//! is named, and the demo document when no document is.
 #![allow(clippy::print_stdout, clippy::print_stderr)] // a program for the terminal
 
 use std::{
@@ -23,7 +24,11 @@ fn main() -> ExitCode {
   let picture = env::args_os()
     .nth(1)
     .map_or_else(|| PathBuf::from(".tmp/snapshot.png"), PathBuf::from);
-  match snapshot(&picture) {
+  let document = env::args_os().nth(2).map_or_else(
+    || Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/demo/menu.rml"),
+    PathBuf::from,
+  );
+  match snapshot(&picture, &document) {
     Ok(()) => {
       println!("wrote {}", picture.display());
       ExitCode::SUCCESS
@@ -35,14 +40,13 @@ fn main() -> ExitCode {
   }
 }
 
-fn snapshot(picture: &Path) -> Result<(), Box<dyn Error>> {
-  let demo = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/demo");
+fn snapshot(picture: &Path, document: &Path) -> Result<(), Box<dyn Error>> {
   let fonts = PathBuf::from(env::var_os("WINDIR").ok_or("Windows does not say where it is installed")?).join("Fonts");
 
   let mut ui = Ui::in_memory(SIZE, Device::Hardware)?;
   ui.load_font(&fonts.join("segoeui.ttf"), true)?;
   ui.load_font(&fonts.join("segoeuib.ttf"), false)?;
-  ui.load_document(&demo.join("menu.rml"))?;
+  ui.load_document(document)?;
   ui.render()?;
   let mut pixels = ui.pixels()?;
 
