@@ -1,0 +1,260 @@
+use crate::{
+  kind::{Access, Param, Plain, Ret},
+  names,
+};
+
+pub struct Wrapper {
+  pub hash: u64,
+  /// The command's name, or `_0x…` for one known only by its hash.
+  pub command: String,
+  pub named: bool,
+  pub confidence: Option<u8>,
+  pub comment: String,
+  pub function: String,
+  pub params: Vec<Passed>,
+  pub ret: Ret,
+}
+
+pub struct Passed {
+  /// The parameter of the wrapper.
+  pub name: String,
+  /// The parameter as the prototypes name it.
+  pub label: String,
+  pub param: Param,
+  pub nullable: bool,
+}
+
+/// What one parameter adds to a wrapper's body. Locals start with `__`, which no parameter name does.
+#[derive(Default)]
+struct Passing {
+  before: Vec<String>,
+  cells: Vec<String>,
+  after: Vec<String>,
+}
+
+fn one(cell: String) -> Passing {
+  Passing {
+    cells: vec![cell],
+    ..Passing::default()
+  }
+}
+
+fn plain_type(plain: Plain) -> String {
+  match plain {
+    Plain::Bool => "bool".to_owned(),
+    Plain::Int { bits, signed } => format!("{}{bits}", if signed { 'i' } else { 'u' }),
+    Plain::Float => "f32".to_owned(),
+    Plain::Hash { wide: false } => "u32".to_owned(),
+    Plain::Hash { wide: true } | Plain::Raw => "u64".to_owned(),
+    Plain::Vector2 => "crate::Vector2".to_owned(),
+    Plain::Vector3 => "crate::Vector3".to_owned(),
+    Plain::Vector4 => "crate::Vector4".to_owned(),
+    Plain::Opaque { name, .. } => format!("crate::types::{}", names::type_name(name)),
+  }
+}
+
+fn param_type(passed: &Passed) -> String {
+  let optional = |ty: String| {
+    if passed.nullable { format!("Option<{ty}>") } else { ty }
+  };
+  match passed.param {
+    Param::Plain(plain) => plain_type(plain),
+    Param::Text => optional("&::core::ffi::CStr".to_owned()),
+    Param::Pointer { constant: true } => "*const ::core::ffi::c_void".to_owned(),
+    Param::Pointer { constant: false } => "*mut ::core::ffi::c_void".to_owned(),
+    Param::Reference {
+      pointee,
+      access: Access::In,
+      ..
+    } => optional(format!("&{}", plain_type(pointee))),
+    Param::Reference { pointee, .. } => optional(format!("&mut {}", plain_type(pointee))),
+  }
+}
+
+fn pass_plain(name: &str, local: &str, plain: Plain) -> Passing {
+  match plain {
+    Plain::Int { bits: 64, signed: true } => one(format!("{name} as u64")),
+    Plain::Int { signed: true, .. } => one(format!("i64::from({name}) as u64")),
+    Plain::Int { bits: 64, .. } | Plain::Hash { wide: true } | Plain::Raw => one(name.to_owned()),
+    Plain::Bool | Plain::Int { .. } | Plain::Hash { wide: false } => one(format!("u64::from({name})")),
+    Plain::Float => one(format!("u64::from({name}.to_bits())")),
+    Plain::Vector2 => one(format!("{name}.to_cell()")),
+    Plain::Vector3 | Plain::Vector4 => Passing {
+      before: vec![format!("let {local} = {name}.to_cells();")],
+      cells: vec![format!("{local}[0]"), format!("{local}[1]")],
+      after: Vec::new(),
+    },
+    Plain::Opaque { cells, .. } => Passing {
+      cells: (0..cells).map(|cell| format!("{name}.0[{cell}]")).collect(),
+      ..Passing::default()
+    },
+  }
+}
+
+fn pass_text(name: &str, local: &str, nullable: bool) -> Passing {
+  let (built, cell) = if nullable {
+    (
+      format!("{name}.map(crate::VmString::new)"),
+      format!("{local}.as_ref().map_or(0, crate::VmString::as_cell)"),
+    )
+  } else {
+    (format!("crate::VmString::new({name})"), format!("{local}.as_cell()"))
+  };
+  Passing {
+    before: vec![format!("let {local} = {built};")],
+    cells: vec![cell],
+    after: Vec::new(),
+  }
+}
+
+/// A boolean goes through a temporary of the 1 or 4 bytes the handler reads and writes: whatever it writes there
+/// must not land in a `bool`, which holds 0 or 1 only. Every other value is passed by its own address.
+fn pass_temporary(name: &str, local: &str, pointee: Plain, bytes: u32, access: Access) -> Option<Passing> {
+  if pointee != Plain::Bool {
+    return None;
+  }
+  let ty = if bytes == 1 { "u8" } else { "u32" };
+  let initial = if access == Access::Out {
+    "0".to_owned()
+  } else {
+    format!("{ty}::from(*{name})")
+  };
+  let after = if access == Access::In {
+    Vec::new()
+  } else {
+    vec![format!("*{name} = {local} != 0;")]
+  };
+  Some(Passing {
+    before: vec![format!("let mut {local}: {ty} = {initial};")],
+    cells: vec![format!("&raw mut {local} as u64")],
+    after,
+  })
+}
+
+/// The address of the caller's own value, which is of the size the handler reads and writes: a number, or a vector,
+/// whose type is the game's 16 bytes. An opaque value the handler only writes is cleared first: it may write fewer
+/// bytes than the value's cells hold.
+fn address(value: &str, pointee: Plain, access: Access) -> String {
+  match (pointee, access) {
+    (Plain::Opaque { .. }, Access::In) => format!("{value}.0.as_ptr() as u64"),
+    (Plain::Opaque { .. }, Access::InOut) => format!("{value}.0.as_mut_ptr() as u64"),
+    (Plain::Opaque { cells, .. }, Access::Out) => {
+      format!("{{ {value}.0 = [0; {cells}]; {value}.0.as_mut_ptr() as u64 }}")
+    }
+    (_, Access::In) => format!("::core::ptr::from_ref({value}) as u64"),
+    _ => format!("::core::ptr::from_mut({value}) as u64"),
+  }
+}
+
+fn pass(passed: &Passed, index: usize) -> Passing {
+  let name = passed.name.as_str();
+  let local = format!("__p{index}");
+  match passed.param {
+    Param::Plain(plain) => pass_plain(name, &local, plain),
+    Param::Text => pass_text(name, &local, passed.nullable),
+    Param::Pointer { .. } => one(format!("{name} as u64")),
+    Param::Reference { pointee, bytes, access } => {
+      if let Some(passing) = pass_temporary(name, &local, pointee, bytes, access) {
+        passing
+      } else if passed.nullable {
+        one(format!(
+          "{name}.map_or(0, |value| {})",
+          address("value", pointee, access)
+        ))
+      } else {
+        one(address(name, pointee, access))
+      }
+    }
+  }
+}
+
+fn ret_type(ret: Ret) -> Option<String> {
+  match ret {
+    Ret::Void => None,
+    Ret::Plain(plain) => Some(plain_type(plain)),
+  }
+}
+
+fn returned(ret: Ret) -> Option<String> {
+  let Ret::Plain(plain) = ret else { return None };
+  Some(match plain {
+    Plain::Bool => "__ret[0] != 0".to_owned(),
+    Plain::Int {
+      bits: 64,
+      signed: false,
+    }
+    | Plain::Hash { wide: true }
+    | Plain::Raw => "__ret[0]".to_owned(),
+    Plain::Int { .. } | Plain::Hash { wide: false } => format!("__ret[0] as {}", plain_type(plain)),
+    Plain::Float => "f32::from_bits(__ret[0] as u32)".to_owned(),
+    Plain::Vector2 => "crate::Vector2::from_cell(__ret[0])".to_owned(),
+    Plain::Vector3 => "crate::Vector3::from_cells(__ret)".to_owned(),
+    Plain::Vector4 => "crate::Vector4::from_cells(__ret)".to_owned(),
+    Plain::Opaque { .. } => format!("{}(__ret)", plain_type(plain)),
+  })
+}
+
+fn summary(wrapper: &Wrapper) -> String {
+  let known = match (wrapper.named, wrapper.confidence) {
+    (false, _) => format!("`0x{:016X}`, known only by its hash.", wrapper.hash),
+    (true, Some(confidence)) => format!(
+      "`{}` (`0x{:016X}`), name confidence {confidence} of 100.",
+      wrapper.command, wrapper.hash
+    ),
+    (true, None) => format!("`{}` (`0x{:016X}`).", wrapper.command, wrapper.hash),
+  };
+  if wrapper.comment.is_empty() {
+    known
+  } else {
+    format!("{known} {}", wrapper.comment)
+  }
+}
+
+pub fn function(wrapper: &Wrapper) -> String {
+  let passings: Vec<Passing> = wrapper
+    .params
+    .iter()
+    .enumerate()
+    .map(|(index, passed)| pass(passed, index))
+    .collect();
+  let signature: Vec<String> = wrapper
+    .params
+    .iter()
+    .map(|passed| format!("{}: {}", passed.name, param_type(passed)))
+    .collect();
+  let cells: Vec<&str> = passings
+    .iter()
+    .flat_map(|passing| &passing.cells)
+    .map(String::as_str)
+    .collect();
+  let ret_cells = match wrapper.ret {
+    Ret::Void => 0,
+    Ret::Plain(plain) => plain.cells(),
+  };
+
+  let mut body: Vec<String> = passings.iter().flat_map(|passing| passing.before.clone()).collect();
+  if !cells.is_empty() {
+    body.push(format!("let mut __args = [{}];", cells.join(", ")));
+  }
+  if ret_cells != 0 {
+    body.push(format!("let mut __ret = [0u64; {ret_cells}];"));
+  }
+  body.push("// SAFETY: the caller's, by this function's contract.".to_owned());
+  body.push(format!(
+    "unsafe {{ crate::invoke(0x{:016X}, &mut {}, &mut {}) }};",
+    wrapper.hash,
+    if cells.is_empty() { "[]" } else { "__args" },
+    if ret_cells == 0 { "[]" } else { "__ret" },
+  ));
+  body.extend(passings.iter().flat_map(|passing| passing.after.clone()));
+  body.extend(returned(wrapper.ret));
+
+  format!(
+    "/// {}\n///\n/// # Safety\n///\n/// See the crate's documentation.\n#[inline]\npub unsafe fn {}({}){} {{\n  {}\n}}\n",
+    summary(wrapper),
+    wrapper.function,
+    signature.join(", "),
+    ret_type(wrapper.ret).map_or_else(String::new, |ty| format!(" -> {ty}")),
+    body.join("\n  "),
+  )
+}

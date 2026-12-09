@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "Typed wrappers for the game's native commands, generated from the native catalog"
+description = "Typed wrappers for the game's native commands, generated from the native prototypes of vi-decompiler"
 
 [dependencies]
 vi-core.workspace = true

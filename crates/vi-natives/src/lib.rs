@@ -1,8 +1,8 @@
-//! Typed wrappers for the game's native commands, one `unsafe fn` per command of the native catalog.
+//! Typed wrappers for the game's native commands, one `unsafe fn` per command of vi-decompiler's native prototypes.
 //!
-//! A command the catalog has a name for is that name in snake case (`entity::get_entity_coords`). One it knows only
-//! by its hash is `_0x…`, the hash in small letters (`audio::_0x0207adbaa8be3b91`): its namespace and signature are
-//! the catalog's guess, labelled `unnamed`, and the least checked of all.
+//! A command with a name is that name in snake case (`commands::get_entity_coords`). One known only by its hash is
+//! `_0x…`, the hash in small letters (`commands::_0x0207adbaa8be3b91`). A type the prototypes name that the wrappers
+//! only carry from one command to another is a type of [`types`] (`types::Ped`, `types::InventoryId`).
 //!
 //! # Safety
 //!
@@ -10,8 +10,8 @@
 //!
 //! - Call it only on a thread of the game that is running a script, as the scripthook's tick is.
 //! - Handles passed in must name things that still exist.
-//! - The signature is the catalog's, and each wrapper states the catalog's confidence in it. A wrong one makes the
-//!   handler read cells that were not passed or write more than was reserved.
+//! - The signature is the prototype's, worked out from the game's handler and the scripts that call it. A wrong one
+//!   makes the handler read cells that were not passed or write more than was reserved.
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
 
 mod generated;
@@ -20,20 +20,46 @@ mod invoker;
 pub mod signature;
 mod text;
 
-pub use generated::*;
-pub use handles::*;
+pub use generated::{NATIVES, commands, types};
 pub use invoker::{Invoker, InvokerAlreadySet, invoke, set_invoker};
 pub use text::VmString;
-pub use vi_core::call::Vector3;
+pub use vi_core::call::{Vector2, Vector3, Vector4};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NativeInfo {
-  pub namespace: &'static str,
+  /// `_0x…`, the hash, for a command nobody has named.
   pub name: &'static str,
   pub hash: u64,
-  /// The catalog's confidence in the signature, in its own words (`verified-high`, `guide`).
-  pub confidence: &'static str,
-  /// The wrapper's parameters, by name.
-  pub params: &'static [(&'static str, signature::Param)],
+  /// The evidence for what the name says, from 0 to 100, where the name table has it.
+  pub confidence: Option<u8>,
+  /// What the command returns or does, in a sentence of the prototypes.
+  pub comment: &'static str,
+  pub params: &'static [Parameter],
   pub ret: Option<signature::Value>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Parameter {
+  pub name: &'static str,
+  pub param: signature::Param,
+  /// The command takes zero in the cell: no string, no object, no address.
+  pub nullable: bool,
+}
+
+impl Parameter {
+  pub const fn new(name: &'static str, param: signature::Param) -> Self {
+    Self {
+      name,
+      param,
+      nullable: false,
+    }
+  }
+
+  pub const fn nullable(name: &'static str, param: signature::Param) -> Self {
+    Self {
+      name,
+      param,
+      nullable: true,
+    }
+  }
 }

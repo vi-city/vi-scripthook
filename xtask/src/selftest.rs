@@ -24,7 +24,7 @@ const LOG_TIMEOUT: Duration = Duration::from_secs(30);
 /// open meanwhile goes on with the usual ones, and does not take this scripthook for the game's.
 const PIPE: &str = r"\\.\pipe\vi-scripthook-selftest";
 const MCP_PORT: u16 = 46_830;
-const PLAYER_PED_ID: u64 = 0x6471_F11F_F69D_8A77;
+const GET_LOCAL_PLAYER_PED: u64 = 0x6471_F11F_F69D_8A77;
 const FINAL_EVENTS: [&str; 5] = [
   "tick hook installed",
   "tick hook not installed",
@@ -112,7 +112,8 @@ fn connect_mcp() -> std::io::Result<TcpStream> {
 }
 
 /// The scan of the file, the version of the build it is if a known one, and the RVA the tick should be hooked at:
-/// the dispatch function where it and the frame counter are found, as the scripthook decides, else `PLAYER_PED_ID`.
+/// the dispatch function where it and the frame counter are found, as the scripthook decides, else
+/// `GET_LOCAL_PLAYER_PED`.
 fn scan_file(exe: &Path) -> Result<(NativeScan, Option<&'static str>, u32), String> {
   let data = fs::read(exe).map_err(|error| format!("{}: {error}", exe.display()))?;
   let image = ImageView::from_file(&data).map_err(|error| format!("{}: {error}", exe.display()))?;
@@ -128,7 +129,7 @@ fn scan_file(exe: &Path) -> Result<(NativeScan, Option<&'static str>, u32), Stri
   let counter = handler(vm::GET_FRAME_COUNT).map(|handler| vm::frame_counter(&image, handler));
   let tick_rva = match (vm::dispatch(&image), counter) {
     (Ok(dispatch), Some(Ok(_))) => dispatch,
-    _ => handler(PLAYER_PED_ID).ok_or("the scan of the file finds no PLAYER_PED_ID handler")?,
+    _ => handler(GET_LOCAL_PLAYER_PED).ok_or("the scan of the file finds no GET_LOCAL_PLAYER_PED handler")?,
   };
   Ok((scan, build, tick_rva))
 }

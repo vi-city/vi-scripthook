@@ -1,30 +1,38 @@
-//! Turns the native catalog into the Rust source of `vi-natives`: one `unsafe fn` per command, in a file per
-//! namespace. A command the catalog knows only by its hash is the function `_0x…`, that hash in small letters.
+//! Turns the native prototypes of vi-decompiler into the Rust source of `vi-natives`: one `unsafe fn` per command,
+//! and a type per type the prototypes name. A command known only by its hash is the function `_0x…`, that hash in
+//! small letters.
 
-pub mod catalog;
 mod emit;
 pub mod kind;
+pub mod layout;
 pub mod names;
+pub mod prototypes;
 
 use std::{collections::HashSet, fmt};
 
-use catalog::{CatalogError, Native, Patch, Patches, Value};
 pub use emit::GeneratedFile;
-use emit::Wrapper;
+use emit::{Passed, Wrapper};
 use kind::KindError;
+use layout::{LayoutError, Layouts};
+use prototypes::{Alias, Aliases, InputError, Prototype};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum GenerateError {
-  Catalog(CatalogError),
-  Patches(CatalogError),
+  Prototypes(InputError),
+  Names(InputError),
+  Layouts(LayoutError),
+  /// The name table names a command the prototypes do not have.
+  NoPrototype {
+    hash: u64,
+    name: String,
+  },
   /// A value of the command is of a kind the generator cannot pass.
   Kind {
     command: String,
     error: KindError,
   },
-  /// Two commands of one namespace come out under one function name.
+  /// Two commands come out under one function name.
   SameName {
-    namespace: String,
     function: String,
   },
 }
@@ -32,98 +40,100 @@ pub enum GenerateError {
 impl fmt::Display for GenerateError {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
-      GenerateError::Catalog(error) => write!(f, "the catalog: {error}"),
-      GenerateError::Patches(error) => write!(f, "the patches: {error}"),
-      GenerateError::Kind { command, error } => write!(f, "{command}: {error}"),
-      GenerateError::SameName { namespace, function } => {
-        write!(f, "two commands of {namespace} would both be the function `{function}`")
+      GenerateError::Prototypes(error) => write!(f, "the prototypes: {error}"),
+      GenerateError::Names(error) => write!(f, "the names: {error}"),
+      GenerateError::Layouts(error) => write!(f, "{error}"),
+      GenerateError::NoPrototype { hash, name } => {
+        write!(
+          f,
+          "the names have {name} for 0x{hash:016X}, which the prototypes do not have"
+        )
       }
+      GenerateError::Kind { command, error } => write!(f, "{command}: {error}"),
+      GenerateError::SameName { function } => write!(f, "two commands would both be the function `{function}`"),
     }
   }
 }
 
 impl std::error::Error for GenerateError {}
 
-#[derive(Debug, PartialEq, Eq)]
-pub struct Generated {
-  pub files: Vec<GeneratedFile>,
-  /// The commands left without a wrapper, by hash: see [`generate`].
-  pub skipped: Vec<(u64, KindError)>,
-}
-
-/// The source for the commands of `catalog` (the text of `natives.json`), corrected by `patches` (the text of
-/// `native-patches.json`).
-///
-/// A value the generator cannot pass stops the generation when its command has a name: someone has looked at that
-/// command, so the generator is what is behind. A command known only by its hash is skipped instead, and reported:
-/// its signature is the catalog's guess, and some of those describe nothing that can be passed.
-pub fn generate(catalog: &str, patches: Option<&str>) -> Result<Generated, GenerateError> {
-  let natives = catalog::parse(catalog).map_err(GenerateError::Catalog)?;
-  let patches = patches
-    .map(catalog::parse_patches)
+/// The source for the commands of `prototypes` (the text of `native-prototypes.json`), named and scored by `names`
+/// (the text of `native-names.tsv`) where it has them. A type the generator does not know stops the generation:
+/// every prototype is one somebody has worked out, so the generator is what is behind.
+pub fn generate(prototypes: &str, names: Option<&str>) -> Result<Vec<GeneratedFile>, GenerateError> {
+  let prototypes = prototypes::parse(prototypes).map_err(GenerateError::Prototypes)?;
+  let aliases = names
+    .map(prototypes::parse_aliases)
     .transpose()
-    .map_err(GenerateError::Patches)?
+    .map_err(GenerateError::Names)?
     .unwrap_or_default();
+  let layouts = Layouts::load().map_err(GenerateError::Layouts)?;
+  unknown_alias(&prototypes, &aliases)?;
 
-  let mut wrappers = Vec::new();
+  let mut wrappers = prototypes
+    .iter()
+    .map(|prototype| wrapper(prototype, aliases.get(&prototype.hash), &layouts))
+    .collect::<Result<Vec<_>, _>>()?;
+  wrappers.sort_by(|a, b| a.function.cmp(&b.function));
   let mut taken = HashSet::new();
-  let mut skipped = Vec::new();
-  for native in &natives {
-    let wrapper = match wrapper(native, &patches) {
-      Ok(wrapper) => wrapper,
-      Err(GenerateError::Kind { error, .. }) if !native.is_named() => {
-        skipped.push((native.hash, error));
-        continue;
-      }
-      Err(error) => return Err(error),
-    };
-    if !taken.insert((native.namespace.clone(), wrapper.function.clone())) {
-      return Err(GenerateError::SameName {
-        namespace: wrapper.namespace,
-        function: wrapper.function,
-      });
-    }
-    wrappers.push(wrapper);
+  if let Some(twice) = wrappers.iter().find(|wrapper| !taken.insert(&wrapper.function)) {
+    return Err(GenerateError::SameName {
+      function: twice.function.clone(),
+    });
   }
-  // `emit` wants one run per namespace; the sort is stable, so commands keep the catalog's order within it.
-  wrappers.sort_by(|a, b| a.namespace.cmp(&b.namespace));
-  Ok(Generated {
-    files: emit::emit(&wrappers, names::module),
-    skipped,
-  })
+  Ok(emit::emit(&wrappers, &layouts))
 }
 
-fn wrapper(native: &Native, patches: &Patches) -> Result<Wrapper, GenerateError> {
+fn unknown_alias(prototypes: &[Prototype], aliases: &Aliases) -> Result<(), GenerateError> {
+  let known: HashSet<u64> = prototypes.iter().map(|prototype| prototype.hash).collect();
+  // The lowest of them, so the same one is reported every time.
+  match aliases
+    .iter()
+    .filter(|(hash, _)| !known.contains(hash))
+    .min_by_key(|(hash, _)| **hash)
+  {
+    Some((hash, alias)) => Err(GenerateError::NoPrototype {
+      hash: *hash,
+      name: alias.name.clone(),
+    }),
+    None => Ok(()),
+  }
+}
+
+fn wrapper(prototype: &Prototype, alias: Option<&Alias>, layouts: &Layouts) -> Result<Wrapper, GenerateError> {
+  // The name table is the later word on a name, as it is in vi-decompiler.
+  let name = alias.map(|alias| &alias.name).or(prototype.name.as_ref());
+  let command = name.map_or_else(|| format!("_0x{:016X}", prototype.hash), Clone::clone);
   let kind = |error| GenerateError::Kind {
-    command: native.name.clone(),
+    command: command.clone(),
     error,
   };
-  let patch = |param: &Value| patches.get(&native.hash)?.get(&param.name);
-  let names = names::parameters(native.params.iter().map(|param| match patch(param) {
-    Some(Patch::Value { name: Some(name), .. }) => name.as_str(),
-    _ => param.name.as_str(),
-  }));
-  let params = native
-    .params
+  let labels = names::labels(prototype.parameters.iter().map(|parameter| parameter.name.as_str()));
+  let identifiers = names::parameters(prototype.parameters.iter().map(|parameter| parameter.name.as_str()));
+  let params = prototype
+    .parameters
     .iter()
-    .zip(names)
-    .map(|(param, name)| Ok((name, kind::param(param, patch(param)).map_err(kind)?)))
+    .zip(identifiers.into_iter().zip(labels))
+    .map(|(parameter, (name, label))| {
+      Ok(Passed {
+        name,
+        label,
+        param: kind::param(layouts, parameter).map_err(kind)?,
+        nullable: parameter.nullable,
+      })
+    })
     .collect::<Result<_, GenerateError>>()?;
   Ok(Wrapper {
-    hash: native.hash,
-    namespace: native.namespace.clone(),
-    command: native.name.clone(),
-    confidence: native.confidence.clone(),
-    function: function_name(native),
+    hash: prototype.hash,
+    function: match name {
+      Some(name) => names::function(name),
+      None => format!("_0x{:016x}", prototype.hash),
+    },
+    named: name.is_some(),
+    confidence: alias.and_then(|alias| alias.confidence),
+    comment: prototype.comment.clone(),
     params,
-    ret: kind::ret(&native.ret).map_err(kind)?,
+    ret: kind::ret(layouts, &prototype.result).map_err(kind)?,
+    command,
   })
-}
-
-fn function_name(native: &Native) -> String {
-  if native.is_named() {
-    names::function(&native.name)
-  } else {
-    format!("_0x{:016x}", native.hash)
-  }
 }

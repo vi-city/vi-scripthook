@@ -57,12 +57,45 @@ pub fn parameters<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     .enumerate()
     .map(|(index, name)| {
       let mut parameter = identifier(name, &format!("p{index}"));
-      // Two parameters the catalog gives one name: the later one takes its position along.
+      // Two parameters of one name: the later one takes its position along.
       if !taken.insert(parameter.clone()) {
         parameter = format!("{parameter}_{index}");
         taken.insert(parameter.clone());
       }
       parameter
+    })
+    .collect()
+}
+
+/// The Rust type for a type of the prototypes: `inventoryId` is `InventoryId`.
+pub fn type_name(ty: &str) -> String {
+  let mut characters = ty.chars();
+  characters
+    .next()
+    .map(|first| first.to_ascii_uppercase())
+    .into_iter()
+    .chain(characters)
+    .collect()
+}
+
+/// The parameters as the prototypes name them, for the table of signatures. Two of one name: the later one takes
+/// its position along.
+pub fn labels<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+  let mut taken = HashSet::new();
+  names
+    .into_iter()
+    .enumerate()
+    .map(|(index, name)| {
+      let label = if name.is_empty() {
+        format!("p{index}")
+      } else {
+        name.to_owned()
+      };
+      if taken.insert(label.clone()) {
+        label
+      } else {
+        format!("{label}{index}")
+      }
     })
     .collect()
 }

@@ -5,11 +5,13 @@ game's native commands, runs code on the game's script thread, and will load scr
 Series build, run on Windows by larp, whose network commands are stubbed out: the scripthook is for story mode.
 
 - The repository holds no game files. The tools look for them two folders above the workspace, and each takes a flag
-  to look elsewhere: `game_scarlett_master.exe` (the executable), `natives/natives.json` (the native catalog) and
-  `Larp/` (larp's folder).
+  to look elsewhere: `game_scarlett_master.exe` (the executable) and `Larp/` (larp's folder).
+- What the commands are is vi-decompiler's to say, a repository checked out beside this one
+  (`../vi-decompiler`): `native-prototypes.json`, what every command takes and returns, and `native-names.tsv`, how
+  sure each name is.
 - A fact about the game that the code relies on is noted beside that code, in a line or two (rules 14 and 17).
-- The wrappers of `crates/vi-natives` are generated from the native catalog and checked in
-  (`crates/vi-natives/src/generated/`). Never edit them: change the catalog or the generator, and run
+- The wrappers of `crates/vi-natives` are generated from those prototypes and checked in
+  (`crates/vi-natives/src/generated/`). Never edit them: change the prototypes or the generator, and run
   `cargo xtask natives`.
 - Scripts are JavaScript files in `scripts\` beside `vi_scripthook.dll` (`Larp\mods\scripts\*.js`), run by QuickJS
   on the game's script threads; F11 in the game's window reloads them. `crates/vi-js/README.md` says what a script
@@ -31,15 +33,16 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
 - `crates/vi-loader` (`vi-loader`): the way into the process. A proxy for a system DLL `larp.exe` loads (`xinput1_4`
   by default, `winmm` with `VI_PROXY_DLL`): `build.rs` turns every export of the system's copy into a forwarder, and
   the DLL loads `mods\vi_scripthook.dll`. It does nothing else.
-- `crates/vi-natives-gen` (`vi-natives-gen`): turns the native catalog into Rust source — reads the catalog and its
-  patches (`catalog`), decides how each value is passed (`kind`), names things (`names`) and writes one `unsafe fn`
-  per command (`emit`), named `_0x…` where the catalog knows only the hash. A type it does not know stops the
-  generation, except in a command known only by its hash, which is left out and reported. No game, no operating
-  system.
-- `crates/vi-natives` (`vi-natives`): the generated wrappers, one module per namespace (`ped::`, `vehicle::`), with
-  what they need at run time: the handle types (`handles`), the VM string (`text`) and the invoker a host sets
-  (`invoker`). The wrappers are the files of `generated/`, written by `cargo xtask natives`, whose `mod.rs` also
-  lists every command's signature as data (`signature`).
+- `crates/vi-natives-gen` (`vi-natives-gen`): turns vi-decompiler's native prototypes into Rust source — reads the
+  prototypes and the table of names (`prototypes`), knows how many cells and bytes each type of theirs takes
+  (`layout`, a table copied from vi-decompiler into `types.tsv`), decides how each value is passed (`kind`), names
+  things (`names`) and writes one `unsafe fn` per command (`emit`), named `_0x…` where only the hash is known. A type
+  its table does not have stops the generation: the table is then brought up to date. No game, no operating system.
+- `crates/vi-natives` (`vi-natives`): the generated wrappers, all in `commands::`, with what they need at run time:
+  the VM string (`text`), the invoker a host sets (`invoker`), and a type for every type of the prototypes that is
+  only carried from one command to another (`types::Ped`, `types::InventoryId`, made by the macro of `handles`). The
+  wrappers are the files of `generated/`, one per first letter of the names, written by `cargo xtask natives`, whose
+  `mod.rs` also lists every command's signature as data (`signature`).
 - `crates/vi-js` (`vi-js`): the script engine — QuickJS (the `rquickjs` crate) with `console`, `wait(ms)` and the
   timers (`timers`), `keys` and `mouse`, a frame of what the host tells for each tick (`keys`), and `natives`, every
   wrapped command
@@ -81,9 +84,9 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   editor), built into the exe; it draws what the commands return and decides nothing. `crates/vi-desktop/README.md`
   says how to build and run it, and is kept true to the code.
 - `xtask`: the project's tasks, run as `cargo xtask <command>`:
-  - `scan` runs the native scan on the executable file, checks it against the native catalog, and reports where the
-    tick would hook the script VM;
-  - `natives` regenerates the wrappers of `vi-natives` from the native catalog and formats them;
+  - `scan` runs the native scan on the executable file, checks it against the native prototypes (every hash and
+    where its handler is), and reports where the tick would hook the script VM;
+  - `natives` regenerates the wrappers of `vi-natives` from the native prototypes and formats them;
   - `selftest` loads the loader and the scripthook into its own process beside the mapped game image, without starting
     the game, and checks what they report in the log and over the link, and that the MCP server they start answers.
     It serves a pipe and a port of its own (`vi-scripthook-selftest`, 46830), named in the settings it installs, so
@@ -147,10 +150,10 @@ Hard requirements:
     game runs: ask.
 14. A fact about the game — an address, a layout, a hash, what a command takes — enters the code only once it is
     checked in the executable (in IDA, or by `cargo xtask scan`), and the comment beside it says where it comes from
-    and for which build. A catalog's entry is a lead, not a check. The generated wrappers are the one exception:
-    they carry the catalog's signatures as they are, each `unsafe` and labelled with the catalog's confidence; what
-    the generator itself assumes (how a string or a pointer is passed) is checked like any other fact. No bytes of
-    the game enter the repository: tests build the code they need.
+    and for which build. A prototype's entry is a lead, not a check. The generated wrappers are the one exception:
+    they carry the prototypes' signatures as they are, each `unsafe` and labelled with how sure its name is; what
+    the generator itself assumes (how a string, a vector or a reference is passed) is checked like any other fact.
+    No bytes of the game enter the repository: tests build the code they need.
 15. Dependencies go into `[workspace.dependencies]` and are pulled with `workspace = true`. Do not add a crate for
     what a few lines of code can do, and do not write by hand what an established library already does well (inline
     hooks, disassembly, logging): state why a new dependency is needed, or why none fits.

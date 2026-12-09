@@ -1,21 +1,25 @@
 //! Script values to the cells a command takes, and back.
 //!
-//! | The catalog's kind       | In a script                                   |
-//! | ------------------------ | --------------------------------------------- |
-//! | int, float, 32-bit hash  | number                                        |
-//! | 64-bit int or hash, raw  | bigint (a number is taken too)                |
-//! | BOOL                     | boolean                                       |
-//! | Vector3                  | `{ x, y, z }`                                 |
-//! | entity                   | string of 32 hex digits; `null` for none      |
-//! | other handle             | string of 16 hex digits                       |
-//! | string                   | string                                        |
+//! | The prototype's type                        | In a script                                               |
+//! | ------------------------------------------- | --------------------------------------------------------- |
+//! | bool                                        | boolean                                                   |
+//! | a whole number to 32 bits, float, hash32    | number                                                    |
+//! | a whole number of 64 bits, hash64, cell     | bigint (a number is taken too)                            |
+//! | vector2, vector3, vector4 and quaternion    | `{ x, y }`, `{ x, y, z }`, `{ x, y, z, w }`               |
+//! | vmString                                    | string                                                    |
+//! | any other (ped, blip, inventoryId, a record) | string of 16 hex digits a cell, as a command gave it;     |
+//! |                                             | `null` for one of two cells or more that is all zero      |
 
 use rquickjs::{BigInt, Ctx, Exception, Object, Value};
-use vi_core::call::Vector3;
-use vi_natives::signature::{Pointee, Value as Kind};
+use smallvec::SmallVec;
+use vi_core::call::{Vector2, Vector3, Vector4};
+use vi_natives::signature::Value as Kind;
 
-/// The cells of a value of two cells or fewer; a one-cell value leaves the second zero.
-pub type Cells = [u64; 2];
+/// The cells of a call. Nearly every command takes fewer than these hold in place, so a call asks the heap for none.
+pub type Cells = SmallVec<[u64; 16]>;
+
+const HEX_DIGITS: usize = 16;
+const HEX: &[u8; 16] = b"0123456789ABCDEF";
 
 fn wrong<'js>(ctx: &Ctx<'js>, name: &str, expected: &str) -> rquickjs::Error {
   Exception::throw_type(ctx, &format!("{name}: expected {expected}"))
@@ -35,97 +39,163 @@ fn wide(value: &Value<'_>) -> Option<u64> {
     .map(|number| number as i64 as u64)
 }
 
-fn hex(text: &str, digits: usize) -> Option<u64> {
-  (text.len() == digits)
-    .then(|| u64::from_str_radix(text, 16).ok())
-    .flatten()
-}
-
-fn vector(value: &Value<'_>) -> Option<Vector3> {
-  let object = value.as_object()?;
-  let lane = |name| object.get::<_, f64>(name).ok().map(|lane| lane as f32);
-  Some(Vector3 {
-    x: lane("x")?,
-    y: lane("y")?,
-    z: lane("z")?,
+/// A whole number in the low `bits` of a cell: one too large wraps, as it would in the game's own scripts.
+fn narrow(value: &Value<'_>, bits: u8, signed: bool) -> Option<u64> {
+  let whole = number(value)? as i64;
+  let spare = 64 - u32::from(bits);
+  Some(if signed {
+    ((whole << spare) >> spare) as u64
+  } else {
+    (whole as u64) << spare >> spare
   })
 }
 
-pub fn to_cells<'js>(ctx: &Ctx<'js>, name: &str, kind: Kind, value: &Value<'js>) -> rquickjs::Result<Cells> {
-  let one = |cell: Option<u64>, expected| cell.map(|cell| [cell, 0]).ok_or_else(|| wrong(ctx, name, expected));
+fn lanes<const N: usize>(value: &Value<'_>, names: [&str; N]) -> Option<[f32; N]> {
+  let object = value.as_object()?;
+  let mut lanes = [0.0; N];
+  for (lane, name) in lanes.iter_mut().zip(names) {
+    *lane = object.get::<_, f64>(name).ok()? as f32;
+  }
+  Some(lanes)
+}
+
+/// Adds the cells of a value a script only carries, from the hex digits a command gave for it. Nothing is added
+/// when they are not that.
+fn push_opaque(value: &Value<'_>, count: usize, cells: &mut Cells) -> Option<()> {
+  if count >= 2 && (value.is_null() || value.is_undefined()) {
+    cells.extend(std::iter::repeat_n(0, count));
+    return Some(());
+  }
+  let text = value.as_string()?.to_string().ok()?;
+  if text.len() != count * HEX_DIGITS || !text.is_ascii() {
+    return None;
+  }
+  let before = cells.len();
+  for digits in text.as_bytes().chunks_exact(HEX_DIGITS) {
+    let cell = std::str::from_utf8(digits)
+      .ok()
+      .and_then(|digits| u64::from_str_radix(digits, 16).ok());
+    let Some(cell) = cell else {
+      cells.truncate(before);
+      return None;
+    };
+    cells.push(cell);
+  }
+  Some(())
+}
+
+/// Adds the cells of `value` to `cells`: as many as the kind takes.
+pub fn push_cells<'js>(
+  ctx: &Ctx<'js>,
+  name: &str,
+  kind: Kind,
+  value: &Value<'js>,
+  cells: &mut Cells,
+) -> rquickjs::Result<()> {
+  let mut one = |cell: Option<u64>, expected| {
+    cells.push(cell.ok_or_else(|| wrong(ctx, name, expected))?);
+    Ok(())
+  };
   match kind {
-    Kind::Int { wide: false } => one(number(value).map(|number| number as i32 as i64 as u64), "a number"),
+    Kind::Bool => one(value.as_bool().map(u64::from), "a boolean"),
+    Kind::Int { bits: 64, .. } | Kind::Hash { wide: true } | Kind::Raw => {
+      one(wide(value), "a bigint or a whole number")
+    }
+    Kind::Int { bits, signed } => one(narrow(value, bits, signed), "a number"),
     Kind::Float => one(
       number(value).map(|number| u64::from((number as f32).to_bits())),
       "a number",
     ),
-    Kind::Bool => one(value.as_bool().map(u64::from), "a boolean"),
     Kind::Hash { wide: false } => one(wide(value).map(|hash| hash & 0xFFFF_FFFF), "a number"),
-    Kind::Int { wide: true } | Kind::Hash { wide: true } | Kind::Raw => one(wide(value), "a bigint or a whole number"),
-    Kind::Vector3 => vector(value)
-      .map(Vector3::to_cells)
-      .ok_or_else(|| wrong(ctx, name, "an object { x, y, z }")),
-    Kind::Entity if value.is_null() || value.is_undefined() => Ok([0, 0]),
-    Kind::Entity => {
-      let text = value.as_string().and_then(|text| text.to_string().ok());
-      let cells = text.and_then(|text| Some([hex(text.get(..16)?, 16)?, hex(text.get(16..)?, 16)?]));
-      cells.ok_or_else(|| wrong(ctx, name, "an entity (32 hex digits) or null"))
+    Kind::Vector2 => one(
+      lanes(value, ["x", "y"]).map(|[x, y]| Vector2 { x, y }.to_cell()),
+      "an object { x, y }",
+    ),
+    Kind::Vector3 => {
+      let vector = lanes(value, ["x", "y", "z"]).ok_or_else(|| wrong(ctx, name, "an object { x, y, z }"))?;
+      let [x, y, z] = vector;
+      cells.extend(Vector3::new(x, y, z).to_cells());
+      Ok(())
     }
-    Kind::Handle => {
-      let text = value.as_string().and_then(|text| text.to_string().ok());
-      one(text.and_then(|text| hex(&text, 16)), "a handle (16 hex digits)")
+    Kind::Vector4 => {
+      let vector = lanes(value, ["x", "y", "z", "w"]).ok_or_else(|| wrong(ctx, name, "an object { x, y, z, w }"))?;
+      let [x, y, z, w] = vector;
+      cells.extend(Vector4 { x, y, z, w }.to_cells());
+      Ok(())
+    }
+    Kind::Opaque { name: ty, cells: count } => {
+      let count = usize::from(count);
+      push_opaque(value, count, cells).ok_or_else(|| {
+        let expected = format!(
+          "a value of the type {ty} ({} hex digits){}",
+          count * HEX_DIGITS,
+          if count >= 2 { " or null" } else { "" }
+        );
+        wrong(ctx, name, &expected)
+      })
     }
   }
 }
 
-pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: Cells) -> rquickjs::Result<Value<'js>> {
-  let text = |text: String| rquickjs::String::from_str(ctx.clone(), &text).map(rquickjs::String::into_value);
+/// The value in the first cells of `cells`: as many as the kind takes.
+pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::Result<Value<'js>> {
+  let first = cells[0];
+  let pair = || [first, cells[1]];
   Ok(match kind {
-    Kind::Int { wide: false } => Value::new_int(ctx.clone(), cells[0] as i32),
-    Kind::Int { wide: true } => BigInt::from_i64(ctx.clone(), cells[0] as i64)?.into_value(),
-    Kind::Float => Value::new_float(ctx.clone(), f64::from(f32::from_bits(cells[0] as u32))),
-    Kind::Bool => Value::new_bool(ctx.clone(), cells[0] != 0),
-    Kind::Hash { wide: false } => Value::new_number(ctx.clone(), f64::from(cells[0] as u32)),
-    Kind::Hash { wide: true } | Kind::Raw => BigInt::from_u64(ctx.clone(), cells[0])?.into_value(),
-    Kind::Vector3 => vector_object(ctx, Vector3::from_cells(cells))?,
-    Kind::Entity if cells == [0, 0] => Value::new_null(ctx.clone()),
-    Kind::Entity => text(format!("{:016X}{:016X}", cells[0], cells[1]))?,
-    Kind::Handle => text(format!("{:016X}", cells[0]))?,
+    Kind::Bool => Value::new_bool(ctx.clone(), first != 0),
+    Kind::Int { bits: 64, signed: true } => BigInt::from_i64(ctx.clone(), first as i64)?.into_value(),
+    Kind::Int { bits: 64, .. } | Kind::Hash { wide: true } | Kind::Raw => {
+      BigInt::from_u64(ctx.clone(), first)?.into_value()
+    }
+    Kind::Int { bits, signed } => {
+      let spare = 64 - u32::from(bits);
+      if signed {
+        Value::new_int(ctx.clone(), (((first as i64) << spare) >> spare) as i32)
+      } else {
+        Value::new_number(ctx.clone(), f64::from((first << spare >> spare) as u32))
+      }
+    }
+    Kind::Float => Value::new_float(ctx.clone(), f64::from(f32::from_bits(first as u32))),
+    Kind::Hash { wide: false } => Value::new_number(ctx.clone(), f64::from(first as u32)),
+    Kind::Vector2 => {
+      let vector = Vector2::from_cell(first);
+      object(ctx, &[("x", vector.x), ("y", vector.y)])?
+    }
+    Kind::Vector3 => {
+      let vector = Vector3::from_cells(pair());
+      object(ctx, &[("x", vector.x), ("y", vector.y), ("z", vector.z)])?
+    }
+    Kind::Vector4 => {
+      let vector = Vector4::from_cells(pair());
+      object(
+        ctx,
+        &[("x", vector.x), ("y", vector.y), ("z", vector.z), ("w", vector.w)],
+      )?
+    }
+    Kind::Opaque { cells: count, .. } => {
+      let held = &cells[..usize::from(count)];
+      if count >= 2 && held.iter().all(|cell| *cell == 0) {
+        Value::new_null(ctx.clone())
+      } else {
+        let mut digits = SmallVec::<[u8; 2 * HEX_DIGITS]>::new();
+        for cell in held {
+          digits.extend(
+            (0..HEX_DIGITS)
+              .rev()
+              .map(|digit| HEX[(cell >> (digit * 4)) as usize & 0xF]),
+          );
+        }
+        let digits = std::str::from_utf8(&digits).expect("hex digits are ASCII");
+        rquickjs::String::from_str(ctx.clone(), digits)?.into_value()
+      }
+    }
   })
 }
 
-fn vector_object<'js>(ctx: &Ctx<'js>, vector: Vector3) -> rquickjs::Result<Value<'js>> {
+fn object<'js>(ctx: &Ctx<'js>, lanes: &[(&str, f32)]) -> rquickjs::Result<Value<'js>> {
   let object = Object::new(ctx.clone())?;
-  object.set("x", f64::from(vector.x))?;
-  object.set("y", f64::from(vector.y))?;
-  object.set("z", f64::from(vector.z))?;
+  for (name, lane) in lanes {
+    object.set(*name, f64::from(*lane))?;
+  }
   Ok(object.into_value())
-}
-
-/// What a command reads through a pointer, in the 16 bytes the pointer is given. Nothing passed is all zero.
-pub fn to_slot<'js>(ctx: &Ctx<'js>, name: &str, pointee: Pointee, value: &Value<'js>) -> rquickjs::Result<Cells> {
-  if value.is_undefined() || value.is_null() {
-    return Ok([0, 0]);
-  }
-  match pointee {
-    Pointee::Vector3 => to_cells(ctx, name, Kind::Vector3, value),
-    Pointee::Float => to_cells(ctx, name, Kind::Float, value),
-    Pointee::Int => to_cells(ctx, name, Kind::Int { wide: false }, value).map(|[cell, _]| [cell & 0xFFFF_FFFF, 0]),
-    Pointee::Bool32 | Pointee::Bool8 => to_cells(ctx, name, Kind::Bool, value),
-    Pointee::Hash32 => to_cells(ctx, name, Kind::Hash { wide: false }, value),
-    Pointee::Hash64 => to_cells(ctx, name, Kind::Hash { wide: true }, value),
-  }
-}
-
-/// What a command left behind a pointer.
-pub fn from_slot<'js>(ctx: &Ctx<'js>, pointee: Pointee, slot: Cells) -> rquickjs::Result<Value<'js>> {
-  match pointee {
-    Pointee::Vector3 => from_cells(ctx, Kind::Vector3, slot),
-    Pointee::Float => from_cells(ctx, Kind::Float, slot),
-    Pointee::Int => from_cells(ctx, Kind::Int { wide: false }, slot),
-    Pointee::Bool32 => Ok(Value::new_bool(ctx.clone(), slot[0] as u32 != 0)),
-    Pointee::Bool8 => Ok(Value::new_bool(ctx.clone(), slot[0] as u8 != 0)),
-    Pointee::Hash32 => from_cells(ctx, Kind::Hash { wide: false }, slot),
-    Pointee::Hash64 => from_cells(ctx, Kind::Hash { wide: true }, slot),
-  }
 }

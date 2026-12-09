@@ -8,7 +8,7 @@ const SHOWN: usize = 15;
 
 pub fn run(options: &Options<'_>) -> Result<(), String> {
   let exe = options.path("--exe", "game_scarlett_master.exe");
-  let catalog = options.path("--catalog", "natives/natives.json");
+  let prototypes = options.beside_workspace("--prototypes", "vi-decompiler/native-prototypes.json");
 
   let data = fs::read(&exe).map_err(|error| format!("{}: {error}", exe.display()))?;
   let image = ImageView::from_file(&data).map_err(|error| format!("{}: {error}", exe.display()))?;
@@ -36,20 +36,20 @@ pub fn run(options: &Options<'_>) -> Result<(), String> {
     .map_err(|hash| format!("two handlers report the hash {hash:#018X}"))?;
   report_vm(&image, &found);
 
-  if !catalog.exists() {
-    println!("catalog   {} not found: nothing to compare with", catalog.display());
+  if !prototypes.exists() {
+    println!("prototypes {} not found: nothing to compare with", prototypes.display());
     return Ok(());
   }
-  compare(&found, &read_catalog(&catalog)?)
+  compare(&found, &read_prototypes(&prototypes)?)
 }
 
-struct CatalogEntry {
+struct Prototype {
   name: String,
   hash: u64,
   rva: u32,
 }
 
-fn read_catalog(path: &Path) -> Result<Vec<CatalogEntry>, String> {
+fn read_prototypes(path: &Path) -> Result<Vec<Prototype>, String> {
   let fail = |what: &str| format!("{}: {what}", path.display());
   let text = fs::read_to_string(path).map_err(|error| fail(&error.to_string()))?;
   let root: serde_json::Value =
@@ -61,48 +61,42 @@ fn read_catalog(path: &Path) -> Result<Vec<CatalogEntry>, String> {
       .strip_prefix("0x")
       .and_then(|digits| u64::from_str_radix(digits, 16).ok())
   };
-  let mut entries = Vec::new();
-  for natives in root
+  let mut prototypes = Vec::new();
+  for (hash, record) in root["natives"]
     .as_object()
-    .ok_or_else(|| fail("not an object of namespaces"))?
-    .values()
+    .ok_or_else(|| fail("has no object of natives"))?
   {
-    for (hash, record) in natives
-      .as_object()
-      .ok_or_else(|| fail("a namespace is not an object"))?
-    {
-      let rva = record["vi"]["rva"].as_str().and_then(hex);
-      let (Some(hash_value), Some(rva)) = (hex(hash), rva) else {
-        return Err(fail(&format!("{hash}: no usable hash or vi.rva")));
-      };
-      entries.push(CatalogEntry {
-        name: record["name"].as_str().unwrap_or("?").to_owned(),
-        hash: hash_value,
-        rva: rva as u32,
-      });
-    }
+    let rva = record["rva"].as_str().and_then(hex);
+    let (Some(hash_value), Some(rva)) = (hex(hash), rva) else {
+      return Err(fail(&format!("{hash}: no usable hash or rva")));
+    };
+    prototypes.push(Prototype {
+      name: record["name"].as_str().unwrap_or("?").to_owned(),
+      hash: hash_value,
+      rva: rva as u32,
+    });
   }
-  Ok(entries)
+  Ok(prototypes)
 }
 
-fn compare(found: &HashMap<u64, u32>, catalog: &[CatalogEntry]) -> Result<(), String> {
+fn compare(found: &HashMap<u64, u32>, prototypes: &[Prototype]) -> Result<(), String> {
   let mut missing = Vec::new();
   let mut moved = Vec::new();
-  for entry in catalog {
+  for entry in prototypes {
     match found.get(&entry.hash) {
       None => missing.push(format!(
-        "{:#018X} {} (catalog RVA {:#010X})",
+        "{:#018X} {} (prototype RVA {:#010X})",
         entry.hash, entry.name, entry.rva
       )),
       Some(&rva) if rva != entry.rva => moved.push(format!(
-        "{:#018X} {}: catalog RVA {:#010X}, scan {:#010X}",
+        "{:#018X} {}: prototype RVA {:#010X}, scan {:#010X}",
         entry.hash, entry.name, entry.rva, rva
       )),
       Some(_) => {}
     }
   }
-  let cataloged: HashMap<u64, ()> = catalog.iter().map(|entry| (entry.hash, ())).collect();
-  let mut extra: Vec<_> = found.iter().filter(|(hash, _)| !cataloged.contains_key(hash)).collect();
+  let known: HashMap<u64, ()> = prototypes.iter().map(|entry| (entry.hash, ())).collect();
+  let mut extra: Vec<_> = found.iter().filter(|(hash, _)| !known.contains_key(hash)).collect();
   extra.sort_by_key(|&(_, rva)| *rva);
   let extra: Vec<String> = extra
     .iter()
@@ -110,14 +104,14 @@ fn compare(found: &HashMap<u64, u32>, catalog: &[CatalogEntry]) -> Result<(), St
     .collect();
 
   println!(
-    "catalog   {} natives: {} agree, {} missing from the scan, {} at another address; {} scanned handlers are not in the catalog",
-    catalog.len(),
-    catalog.len() - missing.len() - moved.len(),
+    "prototypes {} natives: {} agree, {} missing from the scan, {} at another address; {} scanned handlers have no prototype",
+    prototypes.len(),
+    prototypes.len() - missing.len() - moved.len(),
     missing.len(),
     moved.len(),
     extra.len(),
   );
-  for (title, lines) in [("missing", &missing), ("moved", &moved), ("not in catalog", &extra)] {
+  for (title, lines) in [("missing", &missing), ("moved", &moved), ("no prototype", &extra)] {
     for line in lines.iter().take(SHOWN) {
       println!("  {title}: {line}");
     }
@@ -129,7 +123,7 @@ fn compare(found: &HashMap<u64, u32>, catalog: &[CatalogEntry]) -> Result<(), St
   if missing.is_empty() && moved.is_empty() {
     Ok(())
   } else {
-    Err("the scan disagrees with the catalog".to_owned())
+    Err("the scan disagrees with the prototypes".to_owned())
   }
 }
 

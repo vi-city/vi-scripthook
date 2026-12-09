@@ -2,9 +2,9 @@
 //! function every call of a command goes through (`vi_core::vm::dispatch`) runs the original, then the tick, in the
 //! first call of each frame. The tick is the JavaScript engine's turn.
 //!
-//! Where that function is not found (another build), the hook is on the handler of `PLAYER_PED_ID` instead. Known
-//! issue of that one: a frame in which no script of the game calls it has no tick, about one in seven in the world
-//! on build 1.0.2.1.
+//! Where that function is not found (another build), the hook is on the handler of `GET_LOCAL_PLAYER_PED` instead.
+//! Known issue of that one: a frame in which no script of the game calls it has no tick, about one in seven in the
+//! world on build 1.0.2.1.
 //!
 //! `unsafe`: the game calls the detour, and the tick calls the game's commands.
 
@@ -30,7 +30,7 @@ use tracing::{error, info, warn};
 use vi_core::call::{CallContext, Handler};
 use vi_js::{Engine, Folders};
 use vi_link::{Answer, Evaluation};
-use vi_natives::misc;
+use vi_natives::commands;
 use vi_process::input;
 
 use crate::{
@@ -40,7 +40,7 @@ use crate::{
   link::{self, Inbox, Reply, Work},
 };
 
-const TICK_COMMAND: &str = "PLAYER_PED_ID";
+const TICK_COMMAND: &str = "GET_LOCAL_PLAYER_PED";
 /// How long the scripts may run in one tick before the engine stops them. A frame is 16 to 33 ms.
 /// Pressed in the game's window, it stops every script and loads the scripts folder again.
 /// How many results of code whose request stopped waiting are kept for a `Result`.
@@ -74,7 +74,7 @@ pub enum Source {
   /// The function every call of a command goes through, and the frame counter it is compared with: a tick in every
   /// frame in which any script calls any command.
   Dispatch { rva: u32, counter: u32 },
-  /// The handler of `PLAYER_PED_ID`: a tick only in the frames in which a script calls it.
+  /// The handler of `GET_LOCAL_PLAYER_PED`: a tick only in the frames in which a script calls it.
   Command,
 }
 
@@ -268,7 +268,7 @@ impl State {
   /// them. The tick is whichever comes first.
   fn advance(&mut self, settings: &Settings) {
     // SAFETY: this is a thread of the game running a script: it has just called a command.
-    let frame = unsafe { misc::get_frame_count() };
+    let frame = unsafe { commands::get_frame_count() };
     if self.frame == Some(frame) {
       return;
     }

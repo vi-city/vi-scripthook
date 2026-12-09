@@ -11,7 +11,7 @@ with a `main.js` in it. The scripts are loaded in name order during the first ti
 ```js
 // Logs where the player stands, once a second.
 while (true) {
-  const ped = natives.playerPedId();
+  const ped = natives.getLocalPlayerPed();
   if (ped) {
     const at = natives.getEntityCoords(ped, true);
     console.log(`player at ${at.x.toFixed(1)} ${at.y.toFixed(1)} ${at.z.toFixed(1)}`);
@@ -50,7 +50,7 @@ a frame; `setTick(() => { … })` is the same loop with a way to stop it.
 
 ```js
 const each = setTick(() => {
-  if (natives.isEntityDead(natives.playerPedId())) clearTick(each);
+  if (natives.isEntityMissingOrDead(natives.getLocalPlayerPed())) clearTick(each);
 });
 ```
 
@@ -101,7 +101,7 @@ export function getLap(player) { return laps.get(player) ?? 0; }
 
 // hud\main.js
 import { getLap } from "script:racing";
-console.log(`lap ${getLap(natives.playerPedId())}`);
+console.log(`lap ${getLap(natives.getLocalPlayerPed())}`);
 ```
 
 - `script:racing` is the script `racing`: a folder of that name, or else `racing.js`.
@@ -118,30 +118,38 @@ console.log(`lap ${getLap(natives.playerPedId())}`);
 
 ### Names
 
-Every command of the native catalog is there, directly on `natives`. One the catalog has a name for is that name in
-camel case without leading underscores: `GET_ENTITY_COORDS` is `natives.getEntityCoords`,
-`_GET_PED_IN_TRANSPORT_SEAT` is `natives.getPedInTransportSeat`, `GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD` is
-`natives.getGroundZAndNormalFor3dCoord`.
+Every command of vi-decompiler's native prototypes is there, directly on `natives`, under its name in camel case:
+`GET_ENTITY_COORDS` is `natives.getEntityCoords`, `GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD` is
+`natives.getGroundZAndNormalFor3dCoord`. The names are the project's own, given as each command was worked out from
+the game's code and its scripts, and each carries how sure it is, from 0 to 100. A name says what the command was
+found to do, so some are not the ones other games' catalogs use: `GET_LOCAL_PLAYER_PED`, not `PLAYER_PED_ID`;
+`SET_ENTITY_HEADING_RADIANS`, which takes radians.
 
-About two commands in three are known only by their hash. Such a command is the catalog's name for it as it stands,
-`natives._0x0207ADBAA8BE3B91(…)`. Nobody has worked out what it does, and its parameters are the catalog's guess,
-the least checked there is: a call with the wrong values can crash the game.
+A few dozen commands are known only by their hash. Such a command is `natives._0x03EA8FCE23FA8479(…)`: what it takes
+is worked out, what it is for is not.
 
-The catalog's namespaces (`PED`, `ENTITY`) are not part of a name. No two commands share one; were a catalog to
-bring two that do, the engine would refuse to start and say which.
+No two commands share a name; were the prototypes to bring two that do, the engine would refuse to start and say
+which.
 
 ### Values
 
-| The catalog's type           | In a script                                                             |
-| ---------------------------- | ----------------------------------------------------------------------- |
-| `int`, `float`               | number                                                                  |
-| `Hash` (32 bits)             | number; a bigint is taken too                                           |
-| 64-bit `int` or `Hash`, `Any` | bigint; a whole number is taken too. Returned as a bigint.             |
-| `BOOL`                       | boolean, and only a boolean                                             |
-| `Vector3`                    | an object `{ x, y, z }`                                                 |
-| `Ped`, `Vehicle`, `Entity`…  | a string of 32 hex digits; `null` passes none, and none comes back as `null` |
-| `Cam`, `Blip`, `Volume`…     | a string of 16 hex digits                                               |
-| `const char*`                | string                                                                  |
+| The prototype's type                        | In a script                                                          |
+| ------------------------------------------- | -------------------------------------------------------------------- |
+| `bool`                                      | boolean, and only a boolean                                          |
+| `int8` to `int32`, `uint8` to `uint32`, `float32` | number                                                         |
+| `hash32`                                    | number; a bigint is taken too                                        |
+| `int64`, `uint64`, `hash64`, `cell`         | bigint; a whole number is taken too. Returned as a bigint.           |
+| `vector2`, `vector3`                        | an object `{ x, y }`, `{ x, y, z }`                                  |
+| `vector4`, `quaternion`                     | an object `{ x, y, z, w }`                                           |
+| `vmString`                                  | string                                                               |
+| `ped`, `vehicle`, `entity`, and every other type of two cells or more | a string of 16 hex digits a cell, 32 for an entity; `null` passes one that is all zero, and all zero comes back as `null` |
+| `blip`, `camera`, `inventoryId`, and every other type of one cell | a string of 16 hex digits                      |
+
+The prototypes name some three hundred types of their own: handles, identifiers, whole records of parameters. A
+script only carries a value of such a type, from the command that gave it to the command that takes it, and the
+declaration file names each (`Ped`, `Blip`, `EnterCoverParameters`), so the editor says which is wanted where. Five
+of them are numbers a script counts with, and are numbers here: `playerIndex`, `typeIndex`, `spatialRegionIndex`,
+`spatialRegionEntryIndex` and `entityType`.
 
 Handles are plain strings so that two of them compare with `===` and work as keys of a `Map`. They are the game's
 references as it returned them: valid for this run of the game only.
@@ -151,22 +159,30 @@ while a save loads, the game has a player ped that it then replaces, so the hand
 soon one of an entity that no longer exists. Ask for the player again when it matters, and do not keep the handle from
 load time.
 
-### Pointer parameters
+### Reference parameters
 
-A command that answers through pointers returns an array: its own result first, if it has one, then what each pointer
-parameter holds after the call, in the order of the parameters.
+A command that writes through references returns an array: its own result first, if it has one, then what each of
+those parameters holds after the call, in the order of the parameters.
 
 ```js
 const [minimum, maximum] = natives.getModelDimensions(model);
 const [found, height] = natives.getWaterHeight({ x: 0, y: 0, z: 100 });
 ```
 
-What a script passes for a pointer parameter depends on what is known about it:
+What a script passes for a reference is its direction in the prototype:
 
-- **Written only, and checked** (the catalog's patches say `out`): the script passes nothing for it.
-- **Read and written** (`inout`), **or not checked**: the script passes the starting value in the parameter's place.
-  `undefined` and `null` stand for zero.
-- **A raw pointer** (`Any*`): the command cannot be called from a script. Calling it throws a `TypeError`.
+- **`out`**, written only: the script passes nothing for it.
+- **`in`**, read only: the script passes the value in the parameter's place, and nothing comes back for it.
+- **`inout`**: the script passes the starting value, and what the command left comes back.
+- **A raw pointer** (`nativeDataPointer`, `cString`, or a reference to a type whose size nobody knows): the command
+  cannot be called from a script. Calling it throws a `TypeError`.
+
+For `in` and `inout`, `undefined` and `null` stand for a value that is all zero.
+
+### Null
+
+A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a
+string that is optional, a managed object a script has no way to make (a cancellation token), a raw pointer.
 
 ### When a call is wrong
 
@@ -175,15 +191,16 @@ What a script passes for a pointer parameter depends on what is known about it:
 - An error a script does not catch ends that script and is logged with its stack. The other scripts go on.
 - A script that never yields is stopped once it has run for the tick's time budget (200 ms under the scripthook).
   The rest of that tick's work is done in the next tick.
-- None of this makes a command safe. The catalog's word on what a command takes is used as it is: a wrong signature,
-  or a handle to something that no longer exists, can crash the game exactly as it would from any other language.
+- None of this makes a command safe. The prototype's word on what a command takes is used as it is: a wrong
+  signature, or a handle to something that no longer exists, can crash the game exactly as it would from any other
+  language.
 
 ## How it works
 
 `Engine` owns a QuickJS runtime and context for each script (a realm), and one more for code run on request. It may
 be used from any thread, by one at a time (rquickjs's `parallel` feature): the game runs its scripts on several
 threads, and the tick comes on whichever of them is first in a frame. The scripthook keeps the engine behind the lock
-of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 823 functions of `natives`.
+of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 829 functions of `natives`.
 
 | Module    | What it holds                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------- |
@@ -204,12 +221,17 @@ of its tick. A realm takes about 5 ms to make and 2 MB, most of both the 6 823 f
 | `meter`   | What the scripts cost: each one's time in every tick and the commands it calls, measured while asked for. |
 
 **One call, in order.** `bridge::call` looks at the command's signature, which `vi-natives` carries as data
-(`NATIVES`, written by `cargo xtask natives` from the same catalog as the Rust wrappers). It converts each argument
-with `marshal`, gives every pointer parameter 16 bytes of its own, builds a VM string object for every string, lays
-the cells out, and calls `vi_natives::invoke`. Then it converts the result and reads the 16-byte slots back.
+(`NATIVES`, written by `cargo xtask natives` from the same prototypes as the Rust wrappers). It converts each
+argument with `marshal`, gives every reference zeroed cells of its own, builds a VM string object for every string,
+lays the cells out, and calls `vi_natives::invoke`. Then it converts the result and reads the references' cells back.
 
-**Sixteen bytes for every pointer**, whatever the catalog says it points at: a handler that writes a whole vector
-where the catalog says `float` stays inside them.
+**Room behind every reference.** The prototype says how many bytes a handler reads or writes behind a reference: the
+script's value goes into that many whole cells, never fewer than two, and what comes back is cut to those bytes, so a
+handler that writes the one byte of a `bool` is read as one byte.
+
+**Nothing on the heap for the cells.** The cells of a call, the references' room and the lists that lay them out are
+kept in place (`smallvec`) up to what nearly every command needs: a record of dozens of cells is what goes past it.
+What still asks the heap for memory is the text of each string and handle a script passes, copied out of QuickJS.
 
 **Time is passed in.** `run` and `tick` take the time of the tick as an argument, and `wait` counts from it. The
 tests move time by hand.
@@ -260,7 +282,7 @@ answers with the cells the test set, and for a few commands does what their hand
 `tests/modules.rs` loads folders of scripts written for each test: scripts of several files, imports between scripts,
 the order they load in, what is refused, and the memory limit.
 
-`tests/declare.rs` checks the declared names and signatures against the commands of the catalog.
+`tests/declare.rs` checks the declared names and signatures against the commands of the prototypes.
 
 `tests/costs.rs` checks what is measured: the frames and the turns, the commands a script is billed for, what is
 told again and what is not, when the measuring stops, and the runs of code on request: each with a bill of its own,

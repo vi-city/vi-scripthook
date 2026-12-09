@@ -49,8 +49,8 @@ Without the game, from the signatures `vi-natives` carries as data:
 
 | Tool              | Takes                              | Gives                                                           |
 | ----------------- | ---------------------------------- | --------------------------------------------------------------- |
-| `search_natives`  | `query?`, `namespace?`, `limit?`   | The commands whose catalog name contains every word of the query: name, namespace, hash, the catalog's confidence, and the call in a script. |
-| `describe_native` | `name` or `hash`                   | One command in full: the call in a script, each parameter as the catalog has it, what it returns. |
+| `search_natives`  | `query`, `limit?`                  | The commands whose name contains every word of the query: name, hash, how sure the name is, the call in a script, and what the command does. |
+| `describe_native` | `name` or `hash`                   | One command in full: the call in a script, what it does, each parameter as its prototype has it, what it returns. |
 
 With the game, over the link:
 
@@ -85,8 +85,8 @@ is refused. There are no tools that write the files of `scripts\` (an agent in t
 The server's instructions and the tools' descriptions (`src/tools.rs`) say:
 
 - The code runs in the person's game and changes it: ask before anything that moves, spawns, deletes or saves.
-- A command called with the wrong values can crash the game. The catalog's signatures are leads, and its confidence
-  in each is in what the natives tools return.
+- A command called with the wrong values can crash the game. The names and signatures are leads, worked out from the
+  game's code and its scripts: how sure each name is, is in what the natives tools return.
 - Handles go stale (the player's ped is replaced while a save loads): ask for them again.
 - Code that never yields is stopped after the tick's budget, and code that is waiting cannot be stopped short of a
   reload.

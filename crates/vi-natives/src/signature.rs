@@ -4,52 +4,49 @@
 /// A value passed in cells as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Value {
-  /// 32 bits, or the whole cell when `wide`.
+  Bool,
+  /// A whole number of 8, 16, 32 or 64 bits.
   Int {
-    wide: bool,
+    bits: u8,
+    signed: bool,
   },
   Float,
-  Bool,
   Hash {
     wide: bool,
   },
-  /// A cell whose meaning the catalog does not know.
+  /// A cell whose meaning the prototypes do not give, or an address the command returns.
   Raw,
+  /// Two floats in one cell.
+  Vector2,
   /// Two cells.
   Vector3,
-  /// A reference of two cells; all zero names nothing.
-  Entity,
-  /// A handle of one cell.
-  Handle,
+  /// Four floats in two cells: a quaternion is one.
+  Vector4,
+  /// A value that is only carried from one command to another: a handle, an identifier, a record. `name` is its type
+  /// in the prototypes (`ped`, `inventoryId`). An entity is one of two cells; all zero names nothing.
+  Opaque {
+    name: &'static str,
+    cells: u8,
+  },
 }
 
 impl Value {
   pub fn cells(self) -> usize {
     match self {
-      Value::Vector3 | Value::Entity => 2,
+      Value::Vector3 | Value::Vector4 => 2,
+      Value::Opaque { cells, .. } => usize::from(cells),
       _ => 1,
     }
   }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Pointee {
-  /// Four floats: the handler writes 16 bytes.
-  Vector3,
-  Float,
-  Int,
-  Bool32,
-  Bool8,
-  Hash32,
-  Hash64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Access {
+  /// The command reads the value.
+  In,
+  /// The command writes it.
   Out,
   InOut,
-  /// Nobody has checked what the handler does through the pointer: it may read, write, or write a whole vector.
-  Unchecked,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,11 +54,12 @@ pub enum Param {
   Value(Value),
   /// A cell pointing at a [`crate::VmString`].
   Text,
-  /// An address the catalog says nothing more about.
+  /// An address the prototypes give no size for: nothing can be put behind it for the caller.
   Pointer,
-  /// A cell pointing at a value of the pointee's kind.
+  /// A cell pointing at `bytes` bytes that hold a value of the pointee's kind: all of it, or its low bytes.
   Reference {
-    pointee: Pointee,
+    pointee: Value,
+    bytes: u16,
     access: Access,
   },
 }

@@ -102,7 +102,7 @@ fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Set
   }
 }
 
-/// The function every command call goes through, found by its code; where it is not, `PLAYER_PED_ID`.
+/// The function every command call goes through, found by its code; where it is not, `GET_LOCAL_PLAYER_PED`.
 fn tick_source(game: &GameImage, natives: &HashMap<u64, u32>) -> tick::Source {
   let counter = natives
     .get(&vm::GET_FRAME_COUNT)
@@ -116,7 +116,7 @@ fn tick_source(game: &GameImage, natives: &HashMap<u64, u32>) -> tick::Source {
       warn!(
         ?dispatch,
         ?counter,
-        "the tick rides on PLAYER_PED_ID: it misses the frames in which no script calls it"
+        "the tick rides on GET_LOCAL_PLAYER_PED: it misses the frames in which no script calls it"
       );
       tick::Source::Command
     }

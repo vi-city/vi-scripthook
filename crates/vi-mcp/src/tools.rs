@@ -17,8 +17,9 @@ Looks up the native commands of GTA VI and runs JavaScript in the person's runni
 
 - The code runs in the person's game and changes it. Reading is free; ask the person before anything that moves, \
 spawns, deletes or saves.
-- A command called with values it does not expect can crash the game. The signatures come from a catalog and are \
-leads, not facts: `describe_native` gives the catalog's confidence in each. Describe a command before its first use.
+- A command called with values it does not expect can crash the game. The names and signatures were worked out \
+from the game's code and its scripts, and are leads, not promises: `describe_native` says what a command does and \
+how sure its name is. Describe a command before its first use.
 - Handles go stale: the player's ped is replaced while a save loads. Ask the game for a handle again rather than \
 keeping one.
 - Code that never yields is stopped after 200 ms, and the game stutters meanwhile: `await wait(ms)` in loops. Code \
@@ -28,7 +29,7 @@ person.";
 
 const RUN_SCRIPT: &str = "\
 Run JavaScript in the running game and get its value, with the log lines written while it ran. `source` is the body \
-of an async function (`const ped = natives.playerPedId(); return natives.getEntityCoords(ped, true);`) or a single \
+of an async function (`const ped = natives.getLocalPlayerPed(); return natives.getEntityCoords(ped, true);`) or a single \
 expression (`natives.getClockHours()`). It sees `natives` (every command as a function, see `search_natives`), \
 `wait(ms)` (a promise; `await wait(0)` yields to the next frame), `setTimeout`, `setInterval` and `setTick` with \
 their `clear` functions, `keys` and `mouse` (`keys.isDown(\"F6\")`, `keys.pressed(\"Mouse1\")`, `mouse.wheel()`: the keyboard and the mouse while the game is in front) and `console` (written to \
@@ -39,15 +40,13 @@ This changes the person's game: ask before anything that moves, spawns, deletes 
 struct SearchNatives {
   #[schemars(description = "Words of the command's name, all of which it must contain: `entity coords`, `GET_PED`")]
   query: Option<String>,
-  #[schemars(description = "Only commands of this namespace of the catalog: `ENTITY`, `PED`, `VEHICLE`")]
-  namespace: Option<String>,
   #[schemars(description = "How many commands to show: 20 unless given, 100 at most")]
   limit: Option<usize>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
 struct DescribeNative {
-  #[schemars(description = "The catalog's name (`GET_ENTITY_COORDS`) or the name in a script (`getEntityCoords`)")]
+  #[schemars(description = "The command's name (`GET_ENTITY_COORDS`) or the name in a script (`getEntityCoords`)")]
   name: Option<String>,
   #[schemars(description = "The command's 64-bit hash in hex (`0x6C660BB25792A0F9`), when the name is not known")]
   hash: Option<String>,
@@ -132,21 +131,17 @@ impl Server {
 #[tool_router]
 impl Server {
   #[tool(
-    description = "Find native commands of the game by words of their names. Gives each one's name, namespace, \
-                   hash, the catalog's confidence in its signature, and how a script calls it. Needs no game.",
+    description = "Find native commands of the game by words of their names. Gives each one's name, hash, how sure \
+                   the name is, how a script calls it, and what it does. Needs no game.",
     annotations(read_only_hint = true)
   )]
   async fn search_natives(&self, Parameters(asked): Parameters<SearchNatives>) -> Result<String, String> {
-    natives::search(
-      asked.query.as_deref().unwrap_or_default(),
-      asked.namespace.as_deref(),
-      asked.limit,
-    )
+    natives::search(asked.query.as_deref().unwrap_or_default(), asked.limit)
   }
 
   #[tool(
-    description = "One native command in full: how a script calls it, each parameter as the catalog has it, what \
-                   it returns, and the catalog's confidence in that signature. Give `name` or `hash`. Needs no game.",
+    description = "One native command in full: how a script calls it, what it does, each parameter and what it \
+                   returns as its prototype has them, and how sure its name is. Give `name` or `hash`. Needs no game.",
     annotations(read_only_hint = true)
   )]
   async fn describe_native(&self, Parameters(asked): Parameters<DescribeNative>) -> Result<String, String> {

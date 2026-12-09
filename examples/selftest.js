@@ -42,7 +42,7 @@ const throwsTypeError = (call) => {
 console.log("selftest: waiting for the world");
 let ped = null;
 for (let steady = 0; steady < 20; steady++) {
-  const now = natives.playerPedId();
+  const now = natives.getLocalPlayerPed();
   if (now !== ped || !now || !natives.doesEntityExist(now)) steady = 0;
   ped = now;
   await wait(100);
@@ -79,16 +79,19 @@ check("the clock is a time of day", () => {
 check("the player is an entity handle", () => expect(/^[0-9A-F]{32}$/.test(ped), ped));
 check("the player exists", () => natives.doesEntityExist(ped) === true);
 check("no entity does not exist", () => natives.doesEntityExist(null) === false);
-check("the same handle comes back each time", () => natives.playerPedId() === ped);
+check("the same handle comes back each time", () => natives.getLocalPlayerPed() === ped);
 
 const at = natives.getEntityCoords(ped, true);
 check("the player is somewhere", () => expect(isVector(at), at));
 check("the player has health", () => expect(Number.isInteger(natives.getEntityHealth(ped)), natives.getEntityHealth(ped)));
-check("the player is alive", () => natives.isEntityDead(ped) === false);
-check("the player faces a direction", () => expect(between(natives.getEntityHeading(ped), 0, 360), natives.getEntityHeading(ped)));
+check("the player is alive", () => natives.isEntityMissingOrDead(ped) === false);
+check("the player faces a direction, in radians", () => {
+  const heading = natives.getEntityHeadingRadians(ped);
+  return expect(between(heading, -2 * Math.PI, 2 * Math.PI), heading);
+});
 
 // A 64-bit value out and back in, and vectors written through pointers.
-const model = natives.getEntityModel(ped);
+const model = natives.getEntityModelId(ped);
 check("the player's model is a 64-bit hash", () => expect(typeof model === "bigint" && model !== 0n, model));
 check("the model has dimensions", () => {
   const [minimum, maximum] = natives.getModelDimensions(model);
@@ -121,7 +124,7 @@ check("the weather is two types and a blend", () => {
 check("a wrong type is a TypeError", () => throwsTypeError(() => natives.getEntityCoords(ped, "yes")));
 check("a missing argument is a TypeError", () => throwsTypeError(() => natives.getEntityCoords(ped)));
 check("an argument too many is a TypeError", () => throwsTypeError(() => natives.getClockHours(1)));
-// Its fifth parameter is a raw pointer: four arguments get the call that far.
-check("a raw pointer is a TypeError", () => throwsTypeError(() => natives.taskEnterCover(0n, 0n, 0n, 0n)));
+// Its parameter is a raw pointer, which a script has no way to make.
+check("a raw pointer is a TypeError", () => throwsTypeError(() => natives.applyLinkedEntriesForDescriptor(0n)));
 
 console[failed ? "error" : "log"](`selftest: ${passed} passed, ${failed} failed`);

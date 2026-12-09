@@ -45,28 +45,21 @@ fn a_vector_is_three_floats_over_two_cells() {
     u64::from(1.5f32.to_bits()) | u64::from((-2.0f32).to_bits()) << 32,
     u64::from(1024.25f32.to_bits()) | 0xFFFF_FFFF << 32,
   ];
-  assert_eq!(
-    Vector3::from_cells(cells),
-    Vector3 {
-      x: 1.5,
-      y: -2.0,
-      z: 1024.25
-    }
-  );
+  assert_eq!(Vector3::from_cells(cells), Vector3::new(1.5, -2.0, 1024.25));
 }
 
 #[test]
-fn a_vector_round_trips_through_cells_and_lanes_with_a_zero_fourth_lane() {
-  let vector = Vector3 {
-    x: -0.5,
-    y: 3.25,
-    z: 1e9,
-  };
+fn a_vector_round_trips_through_cells_and_is_the_four_floats_a_handler_writes() {
+  let mut vector = Vector3::new(-0.5, 3.25, 1e9);
   let cells = vector.to_cells();
   assert_eq!(cells[1] >> 32, 0);
   assert_eq!(Vector3::from_cells(cells), vector);
-  assert_eq!(vector.to_lanes(), [-0.5, 3.25, 1e9, 0.0]);
-  assert_eq!(Vector3::from_lanes([-0.5, 3.25, 1e9, 7.0]), vector);
+
+  // SAFETY: a vector is 16 bytes of four floats, which is what is being tested.
+  unsafe { *std::ptr::from_mut(&mut vector).cast::<[f32; 4]>() = [1.0, 2.0, 3.0, 99.0] };
+  // The fourth float is not the vector's: it is neither compared nor passed on.
+  assert_eq!(vector, Vector3::new(1.0, 2.0, 3.0));
+  assert_eq!(vector.to_cells()[1] >> 32, 0);
 }
 
 #[test]

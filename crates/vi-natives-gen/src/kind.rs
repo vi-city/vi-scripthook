@@ -1,60 +1,73 @@
 use std::fmt;
 
-use crate::catalog::{Patch, Pointee, Value};
+use crate::{
+  layout::{Layout, Layouts},
+  prototypes::{Direction, Parameter},
+};
 
-// The catalog's evidence that a handler passes the whole 64-bit cell on, and that it unpacks a VM string into its
-// characters.
-const WIDE: &str = "wrapper:i64";
-const UNPACKED_STRING: &str = "wrapper:string-unpack";
-
-const WIDE_HANDLES: [&str; 5] = ["Entity", "Ped", "Vehicle", "Object", "Pickup"];
-const SCALAR_HANDLES: [&str; 9] = [
-  "AnimScene",
-  "Blip",
-  "Cam",
-  "FireId",
-  "Interior",
-  "ItemSet",
-  "Prompt",
-  "ScrHandle",
-  "Volume",
+/// Whole numbers scripts count with, though the prototypes give each a name of its own.
+const NUMBERS: [&str; 5] = [
+  "entityType",
+  "playerIndex",
+  "spatialRegionEntryIndex",
+  "spatialRegionIndex",
+  "typeIndex",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Plain {
-  Int { wide: bool },
-  Float,
   Bool,
-  Hash { wide: bool },
+  Int {
+    bits: u32,
+    signed: bool,
+  },
+  Float,
+  Hash {
+    wide: bool,
+  },
   Raw,
+  Vector2,
   Vector3,
-  Handle(&'static str),
-  Scalar(&'static str),
+  Vector4,
+  /// A value the wrappers only carry: `name` is the type in the prototypes.
+  Opaque {
+    name: &'static str,
+    cells: u32,
+  },
 }
 
 impl Plain {
   pub fn cells(self) -> u32 {
     match self {
-      Plain::Vector3 | Plain::Handle(_) => 2,
+      Plain::Vector3 | Plain::Vector4 => 2,
+      Plain::Opaque { cells, .. } => cells,
       _ => 1,
     }
   }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+  In,
+  Out,
+  InOut,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Param {
   Plain(Plain),
+  /// A VM string, built from the caller's text.
   Text,
+  /// An address the generator cannot give storage for: raw data, or a reference whose size is not known.
   Pointer {
     constant: bool,
   },
-  /// A pointer the patches have checked.
-  Out {
-    pointee: Pointee,
-    inout: bool,
+  /// The address of `bytes` bytes holding a value of the pointee's kind.
+  Reference {
+    pointee: Plain,
+    bytes: u32,
+    access: Access,
   },
-  /// A pointer whose pointee is only what the catalog declares: nobody has checked what the handler does with it.
-  Declared(Pointee),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,90 +77,173 @@ pub enum Ret {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+pub enum Problem {
+  /// The type is not in the generator's table.
+  Unknown,
+  /// The table gives the type another size than the generator passes it in.
+  Size,
+  /// `void` where a value is passed.
+  NoValue,
+  /// A reference the generator has not been taught to pass: to a vector other than `vector3`.
+  Reference,
+  /// A reference that may be zero, to a value that is passed through a temporary.
+  NullableReference,
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub struct KindError {
   pub ty: String,
-  pub cells: u32,
+  pub problem: Problem,
 }
 
 impl fmt::Display for KindError {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    write!(
-      f,
-      "the generator does not know the type `{}` in {} cell(s)",
-      self.ty, self.cells
-    )
+    let ty = &self.ty;
+    match self.problem {
+      Problem::Unknown => write!(f, "the generator's table (types.tsv) does not have the type `{ty}`"),
+      Problem::Size => write!(f, "the table gives `{ty}` a size the generator does not pass it in"),
+      Problem::NoValue => write!(f, "`{ty}` is not a value to pass"),
+      Problem::Reference => write!(f, "the generator does not pass a reference to `{ty}`"),
+      Problem::NullableReference => write!(f, "the generator does not pass a reference to `{ty}` that may be zero"),
+    }
   }
 }
 
 impl std::error::Error for KindError {}
 
-fn unknown(value: &Value) -> KindError {
-  KindError {
-    ty: value.ty.clone(),
-    cells: value.cells,
-  }
+enum Shape {
+  Void,
+  Plain(Plain),
+  Text,
+  Address,
 }
 
-fn plain(value: &Value) -> Option<Plain> {
-  let wide = value.has_evidence(WIDE);
-  let kind = match value.ty.as_str() {
-    "int" => Plain::Int { wide },
-    "float" => Plain::Float,
-    "BOOL" => Plain::Bool,
-    "Hash" => Plain::Hash { wide },
-    "Any" => Plain::Raw,
-    "Vector3" => Plain::Vector3,
-    ty => {
-      let named = |names: &[&'static str]| names.iter().copied().find(|&name| name == ty);
-      named(&WIDE_HANDLES)
-        .map(Plain::Handle)
-        .or_else(|| named(&SCALAR_HANDLES).map(Plain::Scalar))?
-    }
-  };
-  (kind.cells() == value.cells).then_some(kind)
-}
-
-pub fn param(value: &Value, patch: Option<&Patch>) -> Result<Param, KindError> {
-  let is_pointer = value.ty.ends_with('*') && value.cells == 1;
-  let is_string = value.ty == "const char*" && value.cells == 1;
-  match patch {
-    Some(&Patch::Out { pointee, inout }) if is_pointer && !is_string => Ok(Param::Out { pointee, inout }),
-    Some(Patch::Text) if is_string => Ok(Param::Text),
-    Some(Patch::Value { ty, .. }) if !is_pointer => {
-      let retyped = Value {
-        ty: ty.clone(),
-        ..value.clone()
-      };
-      // The type the patch names must fill the cells the handler takes: those are counted, not guessed.
-      plain(&retyped).map(Param::Plain).ok_or_else(|| unknown(&retyped))
-    }
-    // A patch for a parameter it does not fit is a mistake in the patches, not something to pass over.
-    Some(_) => Err(unknown(value)),
-    None if is_string && value.has_evidence(UNPACKED_STRING) => Ok(Param::Text),
-    None if is_pointer => Ok(match declared_pointee(&value.ty) {
-      Some(pointee) => Param::Declared(pointee),
-      None => Param::Pointer {
-        constant: value.ty.starts_with("const "),
-      },
+fn shape(layout: Layout) -> Shape {
+  let int = |bits, signed| Shape::Plain(Plain::Int { bits, signed });
+  match layout.name {
+    "void" => Shape::Void,
+    "vmString" => Shape::Text,
+    "cString" | "nativeDataPointer" => Shape::Address,
+    "bool" | "bool32" => Shape::Plain(Plain::Bool),
+    "int8" => int(8, true),
+    "int16" => int(16, true),
+    "int32" => int(32, true),
+    "int64" => int(64, true),
+    "uint8" => int(8, false),
+    "uint16" => int(16, false),
+    "uint32" => int(32, false),
+    "uint64" => int(64, false),
+    "float32" => Shape::Plain(Plain::Float),
+    "hash32" => Shape::Plain(Plain::Hash { wide: false }),
+    "hash64" => Shape::Plain(Plain::Hash { wide: true }),
+    "cell" => Shape::Plain(Plain::Raw),
+    "vector2" => Shape::Plain(Plain::Vector2),
+    "vector3" => Shape::Plain(Plain::Vector3),
+    "vector4" | "quaternion" => Shape::Plain(Plain::Vector4),
+    name if NUMBERS.contains(&name) => int(32, true),
+    name => Shape::Plain(Plain::Opaque {
+      name,
+      cells: layout.cells,
     }),
-    None => plain(value).map(Param::Plain).ok_or_else(|| unknown(value)),
   }
 }
 
-fn declared_pointee(ty: &str) -> Option<Pointee> {
-  match ty {
-    "Vector3*" => Some(Pointee::Vector3),
-    "float*" => Some(Pointee::Float),
-    "int*" => Some(Pointee::Int),
-    "Hash*" => Some(Pointee::Hash32),
-    "BOOL*" => Some(Pointee::Bool32),
+fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
+  let fail = |problem| KindError {
+    ty: ty.to_owned(),
+    problem,
+  };
+  let layout = layouts.get(ty).ok_or_else(|| fail(Problem::Unknown))?;
+  let shape = shape(layout);
+  let cells = match shape {
+    Shape::Void => 0,
+    Shape::Plain(plain) => plain.cells(),
+    Shape::Text | Shape::Address => 1,
+  };
+  if cells == layout.cells {
+    Ok((layout, shape))
+  } else {
+    Err(fail(Problem::Size))
+  }
+}
+
+/// The bytes behind a reference to a value the wrappers have a type of exactly that size for, or pass through a
+/// temporary of it.
+fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
+  match pointee {
+    Plain::Bool => Some(&[1, 4]),
+    Plain::Int { bits: 8, .. } => Some(&[1]),
+    Plain::Int { bits: 16, .. } => Some(&[2]),
+    Plain::Int { bits: 64, .. } | Plain::Hash { wide: true } => Some(&[8]),
+    Plain::Int { .. } | Plain::Float | Plain::Hash { wide: false } => Some(&[4]),
+    Plain::Vector3 => Some(&[16]),
+    Plain::Raw | Plain::Vector2 | Plain::Vector4 | Plain::Opaque { .. } => None,
+  }
+}
+
+fn reference(
+  ty: &str,
+  layout: Layout,
+  shape: &Shape,
+  direction: Direction,
+  nullable: bool,
+) -> Result<Param, KindError> {
+  let fail = |problem| KindError {
+    ty: ty.to_owned(),
+    problem,
+  };
+  let access = match direction {
+    Direction::In => Access::In,
+    Direction::Out => Access::Out,
+    Direction::InOut => Access::InOut,
+  };
+  let (&Shape::Plain(pointee), Some(bytes)) = (shape, layout.reference_bytes) else {
+    return Ok(Param::Pointer {
+      constant: access == Access::In,
+    });
+  };
+  match pointee {
+    Plain::Opaque { .. } => {}
+    Plain::Vector2 | Plain::Vector4 | Plain::Raw => return Err(fail(Problem::Reference)),
+    _ if !pointee_bytes(pointee).is_some_and(|sizes| sizes.contains(&bytes)) => return Err(fail(Problem::Size)),
+    Plain::Bool if nullable => return Err(fail(Problem::NullableReference)),
+    _ => {}
+  }
+  Ok(Param::Reference { pointee, bytes, access })
+}
+
+pub fn param(layouts: &Layouts, parameter: &Parameter) -> Result<Param, KindError> {
+  let ty = parameter.ty.as_str();
+  let (layout, shape) = known(layouts, ty)?;
+  if let Some(direction) = parameter.direction {
+    return reference(ty, layout, &shape, direction, parameter.nullable);
+  }
+  match shape {
+    Shape::Plain(plain) => Ok(Param::Plain(plain)),
+    Shape::Text => Ok(Param::Text),
+    Shape::Address => Ok(Param::Pointer {
+      constant: ty == "cString",
+    }),
+    Shape::Void => Err(KindError {
+      ty: ty.to_owned(),
+      problem: Problem::NoValue,
+    }),
+  }
+}
+
+pub fn ret(layouts: &Layouts, ty: &str) -> Result<Ret, KindError> {
+  Ok(match known(layouts, ty)?.1 {
+    Shape::Void => Ret::Void,
+    Shape::Plain(plain) => Ret::Plain(plain),
+    // An address: the wrappers do not read what it points at.
+    Shape::Text | Shape::Address => Ret::Plain(Plain::Raw),
+  })
+}
+
+/// The name and the cells of a type the wrappers only carry.
+pub fn opaque(layout: Layout) -> Option<(&'static str, u32)> {
+  match shape(layout) {
+    Shape::Plain(Plain::Opaque { name, cells }) => Some((name, cells)),
     _ => None,
   }
-}
-
-pub fn ret(value: &Value) -> Result<Ret, KindError> {
-  if value.ty == "void" && value.cells == 0 {
-    return Ok(Ret::Void);
-  }
-  plain(value).map(Ret::Plain).ok_or_else(|| unknown(value))
 }

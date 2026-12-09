@@ -15,15 +15,15 @@ if (query.has("resources")) {
 }
 
 const snippets = new Map<string, string>([
-  ["heal-player.js", "const ped = natives.playerPedId();\nnatives.setEntityHealth(ped, 200, 0);\n"],
+  ["heal-player.js", "const ped = natives.getLocalPlayerPed();\nnatives.setEntityHealth(ped, 200, null, false, false);\n"],
   ["probe-water.js", "return natives.getWaterHeight({ x: 0, y: 0, z: 100 });\n"],
   [
     "where-am-i.js",
     [
       "// Where the player is standing, and how they are doing.",
-      "const ped = natives.playerPedId();",
+      "const ped = natives.getLocalPlayerPed();",
       "const at = natives.getEntityCoords(ped, true);",
-      "const heading = natives.getEntityHeading(ped);",
+      "const heading = natives.getEntityHeadingRadians(ped);",
       "",
       "console.log(`at ${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)}`);",
       "",
@@ -38,51 +38,85 @@ const snippets = new Map<string, string>([
 
 const declarations = `
 type Vector3 = { x: number; y: number; z: number };
+/** \`entity\`: 32 hex digits, as a command gave it. \`null\` is one that is all zero. */
 type Entity = string;
+/** \`ped\`: 32 hex digits, as a command gave it. \`null\` is one that is all zero. */
+type Ped = string;
 declare const natives: {
   /**
-   * \`PLAYER_PED_ID\` \`0xD80958FC74E988A6\` in PLAYER
+   * \`GET_LOCAL_PLAYER_PED\` \`0x6471F11FF69D8A77\`
    *
-   * @returns an entity handle
-   * @confidence verified-high — how sure the catalog is of this signature
+   * Returns the current local player’s ped handle.
+   *
+   * @returns a \`ped\`, as a command gave it
+   * @confidence 99 of 100 — how sure the name is of what the command does
    */
-  playerPedId(): Entity | null;
+  getLocalPlayerPed(): Ped | null;
   /**
-   * \`GET_ENTITY_COORDS\` \`0x6C660BB25792A0F9\` in ENTITY
+   * \`GET_ENTITY_COORDS\` \`0x6C660BB25792A0F9\`
    *
-   * @param entity an entity handle
-   * @param alive true or false
+   * Returns the entity’s world position as a Vector3 value. A failed lookup yields a zero vector.
+   *
+   * @param entity a \`entity\`, as a command gave it
+   * @param reservedFlag true or false
    * @returns a position { x, y, z }
-   * @confidence guide — how sure the catalog is of this signature
+   * @confidence 99 of 100 — how sure the name is of what the command does
    */
-  getEntityCoords(entity: Entity | null, alive: boolean): Vector3;
+  getEntityCoords(entity: Entity | null, reservedFlag: boolean): Vector3;
   /**
-   * \`GET_ENTITY_HEADING\` \`0x91D0AAF83DCF226A\` in ENTITY
+   * \`GET_ENTITY_HEADING_RADIANS\` \`0x91D0AAF83DCF226A\`
    *
-   * @param entity an entity handle
+   * Returns the entity’s heading in radians, or zero if the entity cannot be resolved.
+   *
+   * @param entity a \`entity\`, as a command gave it
    * @returns a number
-   * @confidence corroborated — how sure the catalog is of this signature
+   * @confidence 98 of 100 — how sure the name is of what the command does
    */
-  getEntityHeading(entity: Entity | null): number;
+  getEntityHeadingRadians(entity: Entity | null): number;
   /**
-   * \`GET_ENTITY_HEALTH\` \`0x158C3F087DC97878\` in ENTITY
+   * \`GET_ENTITY_HEALTH\` \`0x158C3F087DC97878\`
    *
-   * @param entity an entity handle
+   * Returns the entity’s current health as an integer.
+   *
+   * @param entity a \`entity\`, as a command gave it
    * @returns a whole number
-   * @confidence verified-high — how sure the catalog is of this signature
+   * @confidence 98 of 100 — how sure the name is of what the command does
    */
   getEntityHealth(entity: Entity | null): number;
   /**
-   * \`SET_CLOCK_TIME\` \`0x04D21127C5AD3A60\` in CLOCK
+   * \`SET_ENTITY_HEALTH\` \`0x742054EA53D89812\`
+   *
+   * Sets the entity's health, using the source entity and damage options when applicable.
+   *
+   * @param entity a \`entity\`, as a command gave it
+   * @param health a whole number
+   * @param sourceEntity a \`entity\`, as a command gave it
+   * @param damageOptionA true or false
+   * @param damageOptionB true or false
+   * @confidence 99 of 100 — how sure the name is of what the command does
+   */
+  setEntityHealth(entity: Entity | null, health: number, sourceEntity: Entity | null, damageOptionA: boolean, damageOptionB: boolean): void;
+  /**
+   * \`SET_CLOCK_TIME\` \`0x04D21127C5AD3A60\`
+   *
+   * Sets the game clock time. notify controls whether the handler first emits a clock-change notification.
    *
    * @param hour a whole number
    * @param minute a whole number
    * @param second a whole number
    * @param notify true or false
-   * @confidence verified-high — how sure the catalog is of this signature
+   * @confidence 98 of 100 — how sure the name is of what the command does
    */
   setClockTime(hour: number, minute: number, second: number, notify: boolean): void;
-  /** \`GET_WATER_HEIGHT\` in WATER. */
+  /**
+   * \`GET_WATER_HEIGHT\` \`0xD77EC09603574DC0\`
+   *
+   * Queries the water surface height into the output float and returns whether the surface passes the visibility check.
+   *
+   * @param position a position { x, y, z }
+   * @returns true or false, then what each reference holds after the call
+   * @confidence 98 of 100 — how sure the name is of what the command does
+   */
   getWaterHeight(position: Vector3): [boolean, number];
 };
 declare function wait(ms: number): Promise<void>;
@@ -107,7 +141,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 let stoppedRun = false;
 const scripts = new Map<string, string>([
   ["broken.js", "return 1; // a script is a module: this does not load\n"],
-  ["position.js", "while (true) {\n  console.log('position', natives.getEntityCoords(natives.playerPedId(), true));\n  await wait(1000);\n}\n"],
+  ["position.js", "while (true) {\n  console.log('position', natives.getEntityCoords(natives.getLocalPlayerPed(), true));\n  await wait(1000);\n}\n"],
   ["selftest.js", "console.log('selftest: 25 passed, 0 failed');\n"],
   ["racing/main.js", 'import { laps } from "./track/layout.js";\n\nexport function lap(n) {\n  return n % laps;\n}\n'],
   ["racing/track/layout.js", "export const laps = 3;\n"],

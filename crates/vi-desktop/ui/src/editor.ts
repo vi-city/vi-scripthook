@@ -193,7 +193,7 @@ export function createEditor(host: HTMLElement, declarations: string, events: Ed
 
   const models = new Map<string, monaco.editor.ITextModel>();
 
-  // The completions' details (a command's parameters, its hash, the catalog's confidence) are shown beside the list
+  // The completions' details (a command's parameters, its hash, how sure its name is) are shown beside the list
   // from the start, as the design has them, not only once asked for. Monaco has no option for it: its own toggle is
   // run once, the first time the list shows.
   const suggest = editor.getContribution("editor.contrib.suggestController") as

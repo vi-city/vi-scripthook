@@ -13,7 +13,7 @@
 //!
 //! Nothing in the executable points at the handlers, so the scan reads the hash out of every function of this shape:
 //! those of the exception directory, and the leaf handlers, which have no unwind data, at the 16-byte boundaries of
-//! the code. Checked on build 1.0.2.1: it finds the catalog's 6,829 handlers and nothing else.
+//! the code. Checked on build 1.0.2.1: it finds the 6,829 handlers vi-decompiler's prototypes have and nothing else.
 
 use std::{collections::HashMap, fmt};
 

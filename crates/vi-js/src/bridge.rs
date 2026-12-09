@@ -1,8 +1,9 @@
 //! `natives`: every wrapped command as a function, `natives.getEntityCoords(ped, true)`.
 //!
-//! A script passes a command's parameters in order, leaving out those the command only writes through a pointer. A
-//! command with pointer parameters returns an array: its result, if it has one, then what each pointer holds after
-//! the call. A command that takes a raw pointer cannot be called from a script.
+//! A script passes a command's parameters in order, leaving out those the command only writes through a reference.
+//! A command that writes through references returns an array: its result, if it has one, then what each of them
+//! holds after the call. `null` is zero in the cell, for a parameter the prototypes say may be. A command that takes
+//! a raw pointer cannot be called from a script, unless the pointer may be zero.
 //!
 //! `unsafe`: a call runs a handler of the game on cells built here.
 
@@ -11,10 +12,11 @@
 use std::ffi::CString;
 
 use rquickjs::{Array, Ctx, Exception, Function, Object, Value, function::Rest};
+use smallvec::SmallVec;
 use tracing::error;
 use vi_natives::{
-  NativeInfo, VmString,
-  signature::{Access, Param},
+  NativeInfo, Parameter, VmString,
+  signature::{Access, Param, Value as Kind},
 };
 
 use crate::{
@@ -26,13 +28,9 @@ pub fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
   let natives = Object::new(ctx.clone())?;
   for native in vi_natives::NATIVES {
     let name = camel_case(native.name);
-    // A command is named without its namespace, so no two may share a name, nor take one every object has.
+    // No two commands may share a name, nor take one every object has.
     if natives.contains_key(name.as_str())? {
-      error!(
-        command = native.name,
-        namespace = native.namespace,
-        "the name {name} is taken already"
-      );
+      error!(command = native.name, "the name {name} is taken already");
       return Err(Exception::throw_type(ctx, &format!("two commands are named {name}")));
     }
     let function = Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Rest<Value<'js>>| {
@@ -43,7 +41,7 @@ pub fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
   ctx.globals().set("natives", natives)
 }
 
-/// `GET_ENTITY_COORDS` as `getEntityCoords`. A command known only by its hash keeps the catalog's name for it,
+/// `GET_ENTITY_COORDS` as `getEntityCoords`. A command known only by its hash keeps its name as it is,
 /// `_0x0207ADBAA8BE3B91`.
 pub(crate) fn camel_case(command: &str) -> String {
   let hash = command.strip_prefix("_0x");
@@ -60,97 +58,161 @@ pub(crate) fn camel_case(command: &str) -> String {
   name
 }
 
-/// Where one parameter's cell comes from, once every argument is converted.
+/// Where one parameter's cells come from, once every argument is converted.
 enum Passed {
-  Cells(Cells, usize),
+  /// Cells of the values, from an index on.
+  Cells(usize, usize),
   Text(usize),
+  /// The address of a cell of the slots.
   Slot(usize),
+  Zero,
 }
 
-fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: Vec<Value<'js>>) -> rquickjs::Result<Value<'js>> {
-  let takes = |param: &Param| {
-    !matches!(
-      param,
-      Param::Reference {
-        access: Access::Out,
-        ..
-      }
-    )
-  };
-  let expected = native.params.iter().filter(|(_, param)| takes(param)).count();
-  if args.len() > expected {
-    let message = format!("{} takes {expected} argument(s), not {}", native.name, args.len());
-    return Err(Exception::throw_type(ctx, &message));
-  }
+/// What a command wrote behind a reference: `bytes` of a value of the kind, at a cell of the slots.
+struct Written {
+  kind: Kind,
+  bytes: u16,
+  at: usize,
+}
 
-  let undefined = Value::new_undefined(ctx.clone());
+/// Everything a call passes, laid out before any address is taken of it. Each list holds in place what a command
+/// usually has, so most calls ask the heap for nothing but their strings.
+#[derive(Default)]
+struct Laid {
+  passed: SmallVec<[Passed; 8]>,
+  values: Cells,
+  texts: SmallVec<[CString; 2]>,
+  /// What the references point at: zero where the script passed nothing.
+  slots: Cells,
+  written: SmallVec<[Written; 4]>,
+}
+
+fn takes(parameter: &Parameter) -> bool {
+  !matches!(
+    parameter.param,
+    Param::Reference {
+      access: Access::Out,
+      ..
+    }
+  )
+}
+
+/// The cells behind a reference: what the handler reads or writes, and never fewer than a vector's.
+fn slot_cells(pointee: Kind, bytes: u16) -> usize {
+  pointee.cells().max(usize::from(bytes).div_ceil(8)).max(2)
+}
+
+fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: Vec<Value<'js>>) -> rquickjs::Result<Laid> {
+  let fail = |message: String| Exception::throw_type(ctx, &message);
   let mut args = args.into_iter();
-  let mut passed = Vec::with_capacity(native.params.len());
-  let mut texts = Vec::new();
-  let mut slots: Vec<Cells> = Vec::new();
-  let mut references = Vec::new();
-  for (name, param) in native.params {
-    let arg = if takes(param) { args.next() } else { None };
-    passed.push(match *param {
-      Param::Value(kind) => {
-        let arg = arg.ok_or_else(|| Exception::throw_type(ctx, &format!("{}: {name} is missing", native.name)))?;
-        Passed::Cells(marshal::to_cells(ctx, name, kind, &arg)?, kind.cells())
+  let mut laid = Laid::default();
+  for parameter in native.params {
+    let name = parameter.name;
+    let arg = if takes(parameter) { args.next() } else { None };
+    let given = arg.filter(|arg| !arg.is_null() && !arg.is_undefined());
+    let passed = match (parameter.param, given) {
+      // What a command only writes always has somewhere to go, so the script gets as many values every time.
+      (Param::Reference { pointee, bytes, access }, given)
+        if given.is_some() || !parameter.nullable || access == Access::Out =>
+      {
+        let at = laid.slots.len();
+        if let Some(given) = given.filter(|_| access != Access::Out) {
+          marshal::push_cells(ctx, name, pointee, &given, &mut laid.slots)?;
+        }
+        laid.slots.resize(at + slot_cells(pointee, bytes), 0);
+        if access != Access::In {
+          laid.written.push(Written {
+            kind: pointee,
+            bytes,
+            at,
+          });
+        }
+        Passed::Slot(at)
       }
-      Param::Text => {
-        let text = arg
+      (_, None) if parameter.nullable => Passed::Zero,
+      // Null is a value of its own for a kind that has one: an entity that is none.
+      (Param::Value(kind), given) => {
+        let null = Value::new_null(ctx.clone());
+        let given = match given {
+          None if matches!(kind, Kind::Opaque { cells: 2.., .. }) => &null,
+          None => return Err(fail(format!("{}: {name} is missing", native.name))),
+          Some(ref given) => given,
+        };
+        let at = laid.values.len();
+        marshal::push_cells(ctx, name, kind, given, &mut laid.values)?;
+        Passed::Cells(at, kind.cells())
+      }
+      (Param::Text, given) => {
+        let text = given
           .as_ref()
           .and_then(Value::as_string)
           .and_then(|text| text.to_string().ok());
         let text = text.and_then(|text| CString::new(text).ok());
-        texts.push(text.ok_or_else(|| Exception::throw_type(ctx, &format!("{name}: expected a string")))?);
-        Passed::Text(texts.len() - 1)
+        laid
+          .texts
+          .push(text.ok_or_else(|| fail(format!("{name}: expected a string")))?);
+        Passed::Text(laid.texts.len() - 1)
       }
-      Param::Pointer => {
-        let message = format!("{}: {name} is a raw pointer, which a script cannot pass", native.name);
-        return Err(Exception::throw_type(ctx, &message));
+      (Param::Pointer | Param::Reference { .. }, _) => {
+        return Err(fail(format!(
+          "{}: {name} is a raw pointer, which a script cannot pass",
+          native.name
+        )));
       }
-      Param::Reference { pointee, .. } => {
-        slots.push(marshal::to_slot(
-          ctx,
-          name,
-          pointee,
-          arg.as_ref().unwrap_or(&undefined),
-        )?);
-        references.push(pointee);
-        Passed::Slot(slots.len() - 1)
-      }
-    });
+    };
+    laid.passed.push(passed);
   }
+  Ok(laid)
+}
 
-  // Neither list grows from here on, so the addresses taken of their elements stay good through the call.
-  let strings: Vec<VmString<'_>> = texts.iter().map(|text| VmString::new(text)).collect();
-  let slot_base = slots.as_mut_ptr();
-  let mut cells = Vec::new();
-  for passed in &passed {
+fn call<'js>(ctx: &Ctx<'js>, native: &'static NativeInfo, args: Vec<Value<'js>>) -> rquickjs::Result<Value<'js>> {
+  let expected = native.params.iter().filter(|parameter| takes(parameter)).count();
+  if args.len() > expected {
+    let message = format!("{} takes {expected} argument(s), not {}", native.name, args.len());
+    return Err(Exception::throw_type(ctx, &message));
+  }
+  let mut laid = lay(ctx, native, args)?;
+
+  // Nothing grows from here on, so the addresses taken of the strings and the slots stay good through the call.
+  let strings: SmallVec<[VmString<'_>; 2]> = laid.texts.iter().map(|text| VmString::new(text)).collect();
+  let slot_base = laid.slots.as_mut_ptr();
+  let mut cells = Cells::new();
+  for passed in &laid.passed {
     match *passed {
-      Passed::Cells(value, count) => cells.extend_from_slice(&value[..count]),
+      Passed::Cells(at, count) => cells.extend_from_slice(&laid.values[at..at + count]),
       Passed::Text(index) => cells.push(strings[index].as_cell()),
-      Passed::Slot(index) => cells.push(slot_base.wrapping_add(index) as u64),
+      Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
+      Passed::Zero => cells.push(0),
     }
   }
-  let mut ret: Cells = [0, 0];
-  let ret_cells = native.ret.map_or(0, |kind| kind.cells());
+  let mut ret = Cells::from_elem(0, native.ret.map_or(0, Kind::cells));
   let began = meter::calling();
-  // SAFETY: the cells are laid out as the catalog's signature of this command says, with every pointer among them
-  // aimed at 16 bytes or a string that outlive the call. Scripts run in the tick, on the game's script thread. Whether
-  // the signature is right is the catalog's word, as for the generated wrappers.
-  unsafe { vi_natives::invoke(native.hash, &mut cells, &mut ret[..ret_cells]) };
+  // SAFETY: the cells are laid out as the prototype of this command says, with every pointer among them aimed at a
+  // string, or at zeroed cells no fewer than the prototype says the handler reads or writes, that outlive the call.
+  // Scripts run in the tick, on the game's script thread. Whether the prototype is right is vi-decompiler's word, as
+  // for the generated wrappers.
+  unsafe { vi_natives::invoke(native.hash, &mut cells, &mut ret) };
   meter::called(native, began);
 
-  let result = native.ret.map(|kind| marshal::from_cells(ctx, kind, ret)).transpose()?;
-  if references.is_empty() {
+  let undefined = Value::new_undefined(ctx.clone());
+  let result = native
+    .ret
+    .map(|kind| marshal::from_cells(ctx, kind, &ret))
+    .transpose()?;
+  if laid.written.is_empty() {
     return Ok(result.unwrap_or(undefined));
   }
   let returned = Array::new(ctx.clone())?;
-  let written = references
+  for written in &laid.written {
+    // The handler wrote that many bytes: what is above them in the cell is not the value's.
+    if written.bytes < 8 {
+      laid.slots[written.at] &= (1 << (written.bytes * 8)) - 1;
+    }
+  }
+  let written = laid
+    .written
     .iter()
-    .zip(&slots)
-    .map(|(pointee, slot)| marshal::from_slot(ctx, *pointee, *slot));
+    .map(|written| marshal::from_cells(ctx, written.kind, &laid.slots[written.at..]));
   for (index, value) in result.map(Ok).into_iter().chain(written).enumerate() {
     returned.set(index, value?)?;
   }

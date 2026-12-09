@@ -33,7 +33,7 @@ try {
     }
 
     Write-Output "== file size (max $maxLines lines)"
-    # Written by `cargo xtask natives`, a file per namespace of the catalog (AGENTS.md, rule 2).
+    # Written by `cargo xtask natives`, a file per first letter of the commands' names (AGENTS.md, rule 2).
     $generated = 'crates[\\/]vi-natives[\\/]src[\\/]generated[\\/]'
     $oversized = @("crates", "xtask") | ForEach-Object {
         Get-ChildItem -Path (Join-Path $repositoryRoot $_) -Recurse -Filter *.rs -File

@@ -498,17 +498,23 @@ fn the_declarations_name_every_command_and_what_a_script_has_beside_them() {
       native.name
     );
   }
-  assert!(text.contains("  getEntityCoords(entity: Entity | null, alive: boolean): Vector3;"));
-  let coords = text
-    .find("`GET_ENTITY_COORDS` `0x6C660BB25792A0F9` in ENTITY")
-    .expect("its documentation");
-  let coords = &text[coords..text[coords..].find("*/").map_or(text.len(), |end| coords + end)];
-  assert!(coords.contains("@param entity an entity handle"), "{coords}");
-  assert!(coords.contains("@param alive true or false"), "{coords}");
+  assert!(text.contains("  getEntityCoords(entity: Entity | null, reservedFlag: boolean): Vector3;"));
+  // The documentation of one command: from where it starts to where its comment ends.
+  let documented = |start: &str| {
+    let at = text.find(start).expect("its documentation");
+    &text[at..text[at..].find("*/").map_or(text.len(), |end| at + end)]
+  };
+  let coords = documented("`GET_ENTITY_COORDS` `0x6C660BB25792A0F9`");
+  assert!(coords.contains("   * Returns the entity"), "{coords}");
+  assert!(
+    coords.contains("@param entity a `entity`, as a command gave it"),
+    "{coords}"
+  );
+  assert!(coords.contains("@param reservedFlag true or false"), "{coords}");
   assert!(coords.contains("@returns a position { x, y, z }"), "{coords}");
   assert!(coords.contains("@confidence "), "{coords}");
+  assert!(text.contains("type Entity = string;"));
   assert!(text.contains("declare function wait(ms: number): Promise<void>;"));
   assert!(text.contains("declare const console: {"));
-  let by_hash = text.find("Known only by its hash").expect("some commands have no name");
-  assert!(text[by_hash..].contains("@confidence unnamed"));
+  assert!(!documented("Known only by its hash").contains("@confidence"));
 }

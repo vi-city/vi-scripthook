@@ -4,8 +4,8 @@ A script hook for GTA VI: JavaScript scripts that call the game's native command
 them, and an MCP server through which an AI agent can look up commands and run code in the game.
 
 > **Beta.** It runs on one build of the game, the Xbox Series build 1.0.2.1 as [larp](https://github.com/larpcity/larp)
-> runs it on Windows, in story mode. The signatures of the commands come from a community catalog and are leads, not
-> facts: a command called with values it does not expect can crash the game.
+> runs it on Windows, in story mode. The names and signatures of the commands were worked out from the game's code and
+> its scripts, and are leads, not promises: a command called with values it does not expect can crash the game.
 
 ## What it is
 
@@ -44,7 +44,7 @@ The scripthook and the desktop app must come from one release; the app says so w
 `Larp\mods\scripts\hello.js`:
 
 ```js
-const ped = natives.playerPedId();
+const ped = natives.getLocalPlayerPed();
 setInterval(() => {
   const at = natives.getEntityCoords(ped, true);
   console.log(`at ${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)}`);
@@ -87,7 +87,7 @@ written by and what each crate does.
 | `vi-core` | Reads the executable: finds every native handler, the script VM's dispatch and frame counter. No OS. |
 | `vi-process` | The process the scripthook runs in: memory, modules, keys, child programs. |
 | `vi-loader` | The proxy DLL larp loads, which loads the scripthook. |
-| `vi-natives-gen`, `vi-natives` | The native catalog turned into Rust wrappers, and what they need at run time. |
+| `vi-natives-gen`, `vi-natives` | The native prototypes of vi-decompiler turned into Rust wrappers, and what they need at run time. |
 | `vi-js` | The script engine: QuickJS realms, timers, imports between scripts, what each costs. |
 | `vi-link` | The named pipe between the scripthook and the programs that drive it. |
 | `vi-scripthook` | The DLL in the game: the tick, the commands, the link. |

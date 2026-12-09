@@ -1,0 +1,49 @@
+//! The signature of every wrapper as data, for a host that passes values it only knows at run time.
+
+use super::function::{Passed, Wrapper};
+use crate::kind::{Param, Plain, Ret};
+
+fn value(plain: Plain) -> String {
+  match plain {
+    Plain::Bool => "V::Bool".to_owned(),
+    Plain::Int { bits, signed } => format!("V::Int {{ bits: {bits}, signed: {signed} }}"),
+    Plain::Float => "V::Float".to_owned(),
+    Plain::Hash { wide } => format!("V::Hash {{ wide: {wide} }}"),
+    Plain::Raw => "V::Raw".to_owned(),
+    Plain::Vector2 => "V::Vector2".to_owned(),
+    Plain::Vector3 => "V::Vector3".to_owned(),
+    Plain::Vector4 => "V::Vector4".to_owned(),
+    Plain::Opaque { name, cells } => format!("V::Opaque {{ name: \"{name}\", cells: {cells} }}"),
+  }
+}
+
+fn parameter(passed: &Passed) -> String {
+  let param = match passed.param {
+    Param::Plain(plain) => format!("P::Value({})", value(plain)),
+    Param::Text => "P::Text".to_owned(),
+    Param::Pointer { .. } => "P::Pointer".to_owned(),
+    Param::Reference { pointee, bytes, access } => format!(
+      "P::Reference {{ pointee: {}, bytes: {bytes}, access: A::{access:?} }}",
+      value(pointee)
+    ),
+  };
+  let made = if passed.nullable { "nullable" } else { "new" };
+  format!("X::{made}(\"{}\", {param})", passed.label)
+}
+
+pub fn row(wrapper: &Wrapper) -> String {
+  let params: Vec<String> = wrapper.params.iter().map(parameter).collect();
+  let ret = match wrapper.ret {
+    Ret::Void => "None".to_owned(),
+    Ret::Plain(plain) => format!("Some({})", value(plain)),
+  };
+  format!(
+    "  crate::NativeInfo {{ name: \"{}\", hash: 0x{:016X}, confidence: {:?}, comment: {:?}, params: &[{}], ret: {ret} \
+     }},\n",
+    wrapper.command,
+    wrapper.hash,
+    wrapper.confidence,
+    wrapper.comment,
+    params.join(", "),
+  )
+}

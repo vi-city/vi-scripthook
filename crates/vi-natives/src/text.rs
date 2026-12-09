@@ -8,7 +8,7 @@ use std::{
 ///
 /// A handler finds the characters at `+0x28`, or, when bit `0x04` of the byte at `+0x14` is set, behind the pointer
 /// stored there. Checked in the handlers of `GET_HASH_KEY` and `PRINTSTRING`, build 1.0.2.1. Those read nothing else
-/// of the object, so this holds only for parameters the catalog marks as unpacked strings.
+/// of the object, so this holds only for parameters the prototypes type as `vmString`.
 #[repr(C)]
 pub struct VmString<'a> {
   header: [u8; 0x14],

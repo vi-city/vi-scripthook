@@ -4122,6 +4122,7 @@ dependencies = [
  "parking_lot",
  "rquickjs",
  "serde_json",
+ "smallvec",
  "tracing",
  "tracing-subscriber",
  "vi-core",
@@ -4172,6 +4173,7 @@ dependencies = [
 name = "vi-natives-gen"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "serde_json",
 ]
 

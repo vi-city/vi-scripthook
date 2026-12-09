@@ -1,41 +1,20 @@
-use vi_core::call::EntityRef;
+use crate::types::{Entity, Object, Ped, Pickup, Prop, Vehicle};
 
-/// References of two cells. All zero names nothing, which is how a command says "none".
-macro_rules! entity_handles {
-  ($($name:ident),+) => {$(
+/// A type per type of the prototypes that the wrappers only carry, holding the cells as a command gave them.
+macro_rules! opaque_types {
+  ($($name:ident: $cells:literal,)+) => {$(
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub struct $name(EntityRef);
+    pub struct $name(pub [u64; $cells]);
 
     impl $name {
-      pub fn from_cells(cells: [u64; 2]) -> Option<Self> {
-        let reference = EntityRef(cells);
-        (!reference.is_null()).then_some(Self(reference))
-      }
-
-      pub fn to_cells(self) -> [u64; 2] {
-        self.0.0
+      /// All zero: for a reference, how a command says "none".
+      pub fn is_null(self) -> bool {
+        self.0 == [0; $cells]
       }
     }
   )+};
 }
-
-/// Handles of one cell, passed back exactly as a command returned them.
-macro_rules! cell_handles {
-  ($($name:ident),+) => {$(
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub struct $name(u64);
-
-    impl $name {
-      pub fn from_cell(cell: u64) -> Self {
-        Self(cell)
-      }
-
-      pub fn to_cell(self) -> u64 {
-        self.0
-      }
-    }
-  )+};
-}
+pub(crate) use opaque_types;
 
 macro_rules! entities {
   ($($name:ident),+) => {$(
@@ -47,8 +26,4 @@ macro_rules! entities {
   )+};
 }
 
-entity_handles!(Entity, Ped, Vehicle, Object, Pickup);
-entities!(Ped, Vehicle, Object);
-cell_handles!(
-  AnimScene, Blip, Cam, FireId, Interior, ItemSet, Prompt, ScrHandle, Volume
-);
+entities!(Ped, Vehicle, Object, Prop, Pickup);

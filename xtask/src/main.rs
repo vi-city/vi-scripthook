@@ -21,13 +21,14 @@ const USAGE: &str = "\
 cargo xtask <command>
 
   scan      Find the native handlers in the game executable and check them
-            against the native catalog.
-              --exe <file>       default: ../../game_scarlett_master.exe
-              --catalog <file>   default: ../../natives/natives.json
+            against vi-decompiler's native prototypes.
+              --exe <file>         default: ../../game_scarlett_master.exe
+              --prototypes <file>  default: ../vi-decompiler/native-prototypes.json
 
   natives   Regenerate the wrappers of vi-natives (crates/vi-natives/src/generated)
-            from the native catalog and native-patches.json beside it.
-              --catalog <file>   default: ../../natives/natives.json
+            from vi-decompiler's native prototypes and its table of names.
+              --prototypes <file>  default: ../vi-decompiler/native-prototypes.json
+              --names <file>       default: native-names.tsv beside the prototypes
 
   selftest  Load the loader and the scripthook into this process together
             with the game image, and check what they do. Does not start the
@@ -119,6 +120,14 @@ impl<'a> Options<'a> {
     match self.value(name) {
       Some(path) => PathBuf::from(path),
       None => workspace_root().join("../..").join(default),
+    }
+  }
+
+  /// A file of a repository checked out beside this one.
+  pub fn beside_workspace(&self, name: &str, default: &str) -> PathBuf {
+    match self.value(name) {
+      Some(path) => PathBuf::from(path),
+      None => workspace_root().join("..").join(default),
     }
   }
 }

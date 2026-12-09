@@ -1,35 +1,46 @@
 use vi_natives_gen::{
-  GenerateError, GeneratedFile,
-  catalog::{CatalogError, Patch, Pointee, Value},
-  generate,
-  kind::{self, KindError, Param, Plain, Ret},
+  GenerateError, GeneratedFile, generate,
+  kind::{self, Access, KindError, Param, Plain, Problem, Ret},
+  layout::{LayoutError, Layouts},
   names,
+  prototypes::{self, Direction, InputError, Parameter},
 };
 
-fn native(name: &str, params: &[(&str, &str, u32, &str)], ret: (&str, u32)) -> String {
-  let list = |items: Vec<String>| items.join(", ");
+/// A parameter as `name: type`, with `in`, `out` or `inout` before the type of a reference and `?` after one that
+/// may be zero: `groundZ: out float32`, `text: vmString?`.
+fn parameter(text: &str) -> String {
+  let (name, ty) = text.split_once(": ").expect("a parameter is `name: type`");
+  let (ty, nullable) = match ty.strip_suffix('?') {
+    Some(ty) => (ty, true),
+    None => (ty, false),
+  };
+  let (direction, ty) = match ty.split_once(' ') {
+    Some((direction, ty)) => (format!(r#", "direction": "{direction}""#), ty),
+    None => (String::new(), ty),
+  };
+  let nullable = if nullable { r#", "nullable": true"# } else { "" };
+  format!(r#"{{ "name": "{name}", "type": "{ty}"{direction}{nullable} }}"#)
+}
+
+fn native(name: Option<&str>, parameters: &[&str], result: &str) -> String {
+  let parameters: Vec<String> = parameters.iter().map(|text| parameter(text)).collect();
+  let name = name.map_or_else(String::new, |name| format!(r#""name": "{name}", "#));
   format!(
-    r#"{{ "name": "{name}", "params": [{}], "return_type": "{}",
-         "vi": {{ "cells": [{}], "retc": {}, "confidence": "guide", "param_evidence": [{}] }} }}"#,
-    list(
-      params
-        .iter()
-        .map(|(name, ty, ..)| format!(r#"{{ "type": "{ty}", "name": "{name}" }}"#))
-        .collect()
-    ),
-    ret.0,
-    list(params.iter().map(|(.., cells, _)| cells.to_string()).collect()),
-    ret.1,
-    list(params.iter().map(|(.., evidence)| format!(r#""{evidence}""#)).collect()),
+    r#"{{ "rva": "0x04468310", {name}"parameters": [{}], "result": "{result}",
+         "return_comment": "What it gives.", "evidence": "Seen in a script." }}"#,
+    parameters.join(", ")
   )
 }
 
-fn catalog(namespace: &str, natives: &[(&str, String)]) -> String {
+fn prototypes(natives: &[(&str, String)]) -> String {
   let natives: Vec<String> = natives
     .iter()
     .map(|(hash, native)| format!(r#""{hash}": {native}"#))
     .collect();
-  format!(r#"{{ "{namespace}": {{ {} }} }}"#, natives.join(", "))
+  format!(
+    r#"{{ "build": {{ "version": "1.0.2.1" }}, "natives": {{ {} }} }}"#,
+    natives.join(", ")
+  )
 }
 
 fn file<'a>(files: &'a [GeneratedFile], name: &str) -> &'a str {
@@ -40,284 +51,333 @@ fn file<'a>(files: &'a [GeneratedFile], name: &str) -> &'a str {
     .source
 }
 
-fn value(ty: &str, cells: u32, evidence: &str) -> Value {
-  Value {
-    name: "value".to_owned(),
-    ty: ty.to_owned(),
-    cells,
-    evidence: evidence.to_owned(),
-  }
+fn taken(text: &str) -> Parameter {
+  let parsed: Parameter = serde_json::from_str(&parameter(text)).expect("the parameter is valid");
+  parsed
+}
+
+fn layouts() -> Layouts {
+  Layouts::load().expect("the generator's own table is valid")
 }
 
 #[test]
-fn a_command_becomes_an_unsafe_function_in_its_namespace_module() {
+fn a_command_becomes_an_unsafe_function_in_the_file_of_its_first_letter() {
   let coords = native(
-    "GET_ENTITY_COORDS",
-    &[("entity", "Entity", 2, ""), ("alive", "BOOL", 1, "")],
-    ("Vector3", 2),
+    Some("GET_ENTITY_COORDS"),
+    &["entity: entity", "reservedFlag: bool"],
+    "vector3",
   );
-  let files = generate(&catalog("ENTITY", &[("0x6C660BB25792A0F9", coords)]), None)
-    .expect("the catalog is valid")
-    .files;
+  let hours = native(Some("SET_CLOCK_HOURS"), &["hours: int32"], "void");
+  let names = "# hash, name, confidence\n0x6C660BB25792A0F9\tGET_ENTITY_COORDS\t99\n";
+  let files = generate(
+    &prototypes(&[("0x6C660BB25792A0F9", coords), ("0x0000000000000002", hours)]),
+    Some(names),
+  )
+  .expect("the prototypes are valid");
   assert_eq!(
     files.iter().map(|file| file.name.as_str()).collect::<Vec<_>>(),
-    ["entity.rs", "mod.rs"]
+    ["g.rs", "s.rs", "types.rs", "mod.rs"]
   );
-  let (source, index) = (file(&files, "entity.rs"), file(&files, "mod.rs"));
+  let (source, index) = (file(&files, "g.rs"), file(&files, "mod.rs"));
 
-  assert!(index.contains("pub mod entity;"));
+  assert!(index.contains("mod g;\nmod s;\npub mod types;"));
+  assert!(index.contains("pub mod commands {\n  pub use super::g::*;\n  pub use super::s::*;\n}"));
   assert!(index.contains("#![allow(unsafe_code)]"));
-  assert!(source.contains("pub unsafe fn get_entity_coords(entity: crate::Entity, alive: bool) -> crate::Vector3 {"));
-  assert!(source.contains("let mut __args = [__p0[0], __p0[1], u64::from(alive)];"));
+  assert!(
+    source.contains("/// `GET_ENTITY_COORDS` (`0x6C660BB25792A0F9`), name confidence 99 of 100. What it gives.\n")
+  );
+  assert!(source.contains(
+    "pub unsafe fn get_entity_coords(entity: crate::types::Entity, reserved_flag: bool) -> crate::Vector3 {"
+  ));
+  assert!(source.contains("let mut __args = [entity.0[0], entity.0[1], u64::from(reserved_flag)];"));
   assert!(source.contains("unsafe { crate::invoke(0x6C660BB25792A0F9, &mut __args, &mut __ret) };"));
   assert!(index.contains(concat!(
-    r#"NativeInfo { namespace: "ENTITY", name: "GET_ENTITY_COORDS", hash: 0x6C660BB25792A0F9, "#,
-    r#"confidence: "guide", params: &[("entity", P::Value(V::Entity)), ("alive", P::Value(V::Bool))], "#,
-    r#"ret: Some(V::Vector3) }"#
+    r#"NativeInfo { name: "GET_ENTITY_COORDS", hash: 0x6C660BB25792A0F9, confidence: Some(99), "#,
+    r#"comment: "What it gives.", params: &[X::new("entity", P::Value(V::Opaque { name: "entity", cells: 2 })), "#,
+    r#"X::new("reservedFlag", P::Value(V::Bool))], ret: Some(V::Vector3) }"#
   )));
+  // A name the table does not score has no confidence.
+  assert!(file(&files, "s.rs").contains("/// `SET_CLOCK_HOURS` (`0x0000000000000002`). What it gives.\n"));
+  assert!(index.contains(r#"name: "SET_CLOCK_HOURS", hash: 0x0000000000000002, confidence: None,"#));
 }
 
 #[test]
 fn a_command_known_only_by_its_hash_is_the_function_of_that_hash() {
-  let unnamed = native("_0x18C6D4AAB7600333", &[], ("void", 0));
-  let named = native("_NAMED_BY_THE_COMMUNITY", &[], ("void", 0));
-  let both = catalog(
-    "MISC",
-    &[("0x18C6D4AAB7600333", unnamed), ("0x0000000000000001", named)],
-  );
-  let files = generate(&both, None).expect("the catalog is valid").files;
-  let source = file(&files, "misc.rs");
-  assert!(source.contains("pub unsafe fn _0x18c6d4aab7600333() {"));
-  assert!(source.contains("crate::invoke(0x18C6D4AAB7600333, &mut [], &mut [])"));
-  assert!(source.contains("pub unsafe fn named_by_the_community() {"));
-  assert!(source.contains("crate::invoke(0x0000000000000001, &mut [], &mut [])"));
+  let files = generate(
+    &prototypes(&[("0x0207ADBAA8BE3B91", native(None, &["p0: cell"], "void"))]),
+    None,
+  )
+  .expect("the prototypes are valid");
+  let source = file(&files, "unnamed.rs");
+
+  assert!(source.contains("/// `0x0207ADBAA8BE3B91`, known only by its hash. What it gives.\n"));
+  assert!(source.contains("pub unsafe fn _0x0207adbaa8be3b91(p0: u64) {"));
+  assert!(file(&files, "mod.rs").contains(r#"name: "_0x0207ADBAA8BE3B91", hash: 0x0207ADBAA8BE3B91"#));
 }
 
 #[test]
-fn a_command_known_only_by_its_hash_is_skipped_when_a_value_cannot_be_passed() {
-  let odd = native("_0x00000000000000AA", &[("matrix", "Matrix", 4, "")], ("void", 0));
-  let fine = native("FINE", &[], ("void", 0));
-  let both = catalog("MISC", &[("0x00000000000000AA", odd), ("0x0000000000000001", fine)]);
-  let generated = generate(&both, None).expect("the named command is enough");
-  let unknown = KindError {
-    ty: "Matrix".to_owned(),
-    cells: 4,
-  };
-  assert_eq!(generated.skipped, vec![(0xAA, unknown)]);
-  assert!(
-    generated
-      .files
-      .iter()
-      .all(|file| !file.source.contains("00000000000000AA"))
+fn the_name_table_is_the_later_word_on_a_name() {
+  let files = generate(
+    &prototypes(&[("0x0000000000000001", native(Some("OLD_NAME"), &[], "void"))]),
+    Some("0x0000000000000001\tBETTER_NAME\n"),
+  )
+  .expect("the inputs are valid");
+  assert!(file(&files, "b.rs").contains("pub unsafe fn better_name() {"));
+
+  assert_eq!(
+    generate(
+      &prototypes(&[("0x0000000000000001", native(None, &[], "void"))]),
+      Some("0x0000000000000009\tNOWHERE\t90\n"),
+    ),
+    Err(GenerateError::NoPrototype {
+      hash: 9,
+      name: "NOWHERE".to_owned(),
+    })
   );
-  assert!(file(&generated.files, "misc.rs").contains("pub unsafe fn fine() {"));
 }
 
 #[test]
-fn a_patched_pointer_is_a_mutable_reference_written_back_after_the_call() {
+fn every_type_of_the_table_that_is_only_carried_gets_a_type() {
+  let files = generate(&prototypes(&[]), None).expect("no prototypes is valid");
+  let types = file(&files, "types.rs");
+
+  assert!(types.contains("crate::handles::opaque_types! {\n"));
+  assert!(types.contains("  Ped: 2,\n"));
+  assert!(types.contains("  InventoryId: 1,\n"));
+  assert!(types.contains("  EnterCoverParameters: 16,\n"));
+  // What the wrappers pass as a value of Rust's own is no type of theirs.
+  for passed in [
+    "Bool",
+    "Int32",
+    "Vector3",
+    "Quaternion",
+    "VmString",
+    "PlayerIndex",
+    "Void",
+  ] {
+    assert!(!types.contains(&format!("  {passed}: ")), "{passed}");
+  }
+}
+
+#[test]
+fn a_value_is_written_through_a_reference_of_the_size_the_table_gives() {
   let dimensions = native(
-    "GET_MODEL_DIMENSIONS",
-    &[("model", "Hash", 1, "wrapper:i64"), ("minimum", "Vector3*", 1, "")],
-    ("void", 0),
+    Some("GET_MODEL_DIMENSIONS"),
+    &[
+      "modelKey: hash64",
+      "minimum: out vector3",
+      "visible: inout bool",
+      "count: out int32",
+    ],
+    "void",
   );
-  let patches = r#"{ "natives": { "0x2FAB58182347222A": { "parameters": {
-    "minimum": { "ref": "Vector3Ref", "direction": "out" } } } } }"#;
-  let files = generate(&catalog("MISC", &[("0x2FAB58182347222A", dimensions)]), Some(patches))
-    .expect("valid")
-    .files;
-  let source = file(&files, "misc.rs");
-  assert!(source.contains("pub unsafe fn get_model_dimensions(model: u64, minimum: &mut crate::Vector3) {"));
-  assert!(source.contains("let mut __p1: [f32; 4] = Default::default();"));
-  assert!(source.contains("*minimum = crate::Vector3::from_lanes(__p1);"));
-}
+  let files = generate(&prototypes(&[("0x2FAB58182347222A", dimensions)]), None).expect("the prototypes are valid");
+  let source = file(&files, "g.rs");
 
-#[test]
-fn an_unchecked_pointer_is_a_reference_of_the_declared_type_passed_through_a_temporary() {
-  let params = [
-    ("height", "float*", 1, ""),
-    ("normal", "Vector3*", 1, ""),
-    ("data", "Any*", 1, ""),
-  ];
-  let probe = native("PROBE", &params, ("void", 0));
-  let files = generate(&catalog("WATER", &[("0x0000000000000006", probe)]), None)
-    .expect("the catalog is valid")
-    .files;
-  let source = file(&files, "water.rs");
-  assert!(
-    source
-      .contains("pub unsafe fn probe(height: &mut f32, normal: &mut crate::Vector3, data: *mut ::core::ffi::c_void) {")
-  );
-  // Sixteen bytes for the float too: the handler may write a vector there.
-  assert!(source.contains("let mut __p0: [f32; 4] = [*height, 0.0, 0.0, 0.0];"));
-  assert!(source.contains("let mut __p1: [f32; 4] = normal.to_lanes();"));
-  assert!(source.contains("let mut __args = [__p0.as_mut_ptr() as u64, __p1.as_mut_ptr() as u64, data as u64];"));
-  assert!(source.contains("*height = __p0[0];"));
-  assert!(source.contains("*normal = crate::Vector3::from_lanes(__p1);"));
+  assert!(source.contains(
+    "pub unsafe fn get_model_dimensions(model_key: u64, minimum: &mut crate::Vector3, visible: &mut bool, count: &mut \
+     i32) {"
+  ));
+  // The handler writes into the caller's own vector and number. A `bool` is the one value that goes through a
+  // temporary: the byte a handler writes must not land in one.
+  assert!(source.contains("let mut __p2: u8 = u8::from(*visible);"));
+  assert!(source.contains(concat!(
+    "let mut __args = [model_key, ::core::ptr::from_mut(minimum) as u64, &raw mut __p2 as u64, ",
+    "::core::ptr::from_mut(count) as u64];"
+  )));
+  assert!(!source.contains("__p1"));
+  assert!(source.contains("*visible = __p2 != 0;"));
   assert!(file(&files, "mod.rs").contains(concat!(
-    r#"params: &[("height", P::Reference { pointee: T::Float, access: A::Unchecked }), "#,
-    r#"("normal", P::Reference { pointee: T::Vector3, access: A::Unchecked }), ("data", P::Pointer)], ret: None"#
+    r#"X::new("minimum", P::Reference { pointee: V::Vector3, bytes: 16, access: A::Out }), "#,
+    r#"X::new("visible", P::Reference { pointee: V::Bool, bytes: 1, access: A::InOut }), "#,
+    r#"X::new("count", P::Reference { pointee: V::Int { bits: 32, signed: true }, bytes: 4, access: A::Out })"#
   )));
 }
 
 #[test]
-fn a_type_the_generator_does_not_know_stops_the_generation() {
-  let odd = native("ODD", &[("matrix", "Matrix", 4, "")], ("void", 0));
-  assert_eq!(
-    generate(&catalog("MISC", &[("0x0000000000000002", odd)]), None),
-    Err(GenerateError::Kind {
-      command: "ODD".to_owned(),
-      error: KindError {
-        ty: "Matrix".to_owned(),
-        cells: 4
-      }
-    })
+fn what_may_be_zero_is_an_option() {
+  let remove = native(
+    Some("REMOVE_WEAPON"),
+    &[
+      "label: vmString?",
+      "weapon: in weaponGuid?",
+      "record: out lookupRecordHeader",
+    ],
+    "int32",
   );
-  // A known type in the wrong number of cells is unknown too.
+  let files = generate(&prototypes(&[("0x0000000000000003", remove)]), None).expect("the prototypes are valid");
+  let source = file(&files, "r.rs");
+
+  assert!(source.contains("label: Option<&::core::ffi::CStr>,"));
+  assert!(source.contains("weapon: Option<&crate::types::WeaponGuid>,"));
+  assert!(source.contains("record: &mut crate::types::LookupRecordHeader) -> i32 {"));
+  assert!(source.contains("let __p0 = label.map(crate::VmString::new);"));
+  assert!(source.contains("__p0.as_ref().map_or(0, crate::VmString::as_cell),"));
+  assert!(source.contains("weapon.map_or(0, |value| value.0.as_ptr() as u64),"));
+  // The handler may write fewer bytes than the value's cells hold.
+  assert!(source.contains("record.0 = [0; 2];"));
+  assert!(file(&files, "mod.rs").contains(r#"X::nullable("label", P::Text), X::nullable("weapon", P::Reference {"#));
+}
+
+#[test]
+fn a_type_the_table_does_not_have_stops_the_generation() {
+  let error = |parameters: &[&str], result: &str| {
+    generate(
+      &prototypes(&[("0x0000000000000001", native(Some("DO_IT"), parameters, result))]),
+      None,
+    )
+    .expect_err("the generator cannot pass it")
+  };
+  let kind = |ty: &str, problem| GenerateError::Kind {
+    command: "DO_IT".to_owned(),
+    error: KindError {
+      ty: ty.to_owned(),
+      problem,
+    },
+  };
+
   assert_eq!(
-    kind::param(&value("Ped", 1, ""), None),
-    Err(KindError {
-      ty: "Ped".to_owned(),
-      cells: 1
-    })
+    error(&["value: brandNewRecord"], "void"),
+    kind("brandNewRecord", Problem::Unknown)
+  );
+  assert_eq!(error(&[], "brandNewRecord"), kind("brandNewRecord", Problem::Unknown));
+  assert_eq!(error(&["nothing: void"], "void"), kind("void", Problem::NoValue));
+  assert_eq!(
+    error(&["rotation: out quaternion"], "void"),
+    kind("quaternion", Problem::Reference)
   );
   assert_eq!(
-    kind::ret(&value("void", 1, "")),
-    Err(KindError {
-      ty: "void".to_owned(),
-      cells: 1
-    })
+    error(&["visible: out bool?"], "void"),
+    kind("bool", Problem::NullableReference)
+  );
+  assert_eq!(
+    error(&["value: brandNewRecord"], "void").to_string(),
+    "DO_IT: the generator's table (types.tsv) does not have the type `brandNewRecord`"
   );
 }
 
 #[test]
 fn two_commands_under_one_function_name_stop_the_generation() {
-  let twins = catalog(
-    "PED",
-    &[
-      ("0x0000000000000003", native("_IS_PED", &[], ("void", 0))),
-      ("0x0000000000000004", native("IS_PED", &[], ("void", 0))),
-    ],
-  );
+  let both = prototypes(&[
+    ("0x0000000000000001", native(Some("GET_PED"), &[], "void")),
+    ("0x0000000000000002", native(Some("_GET_PED"), &[], "void")),
+  ]);
   assert_eq!(
-    generate(&twins, None),
+    generate(&both, None),
     Err(GenerateError::SameName {
-      namespace: "PED".to_owned(),
-      function: "is_ped".to_owned()
+      function: "get_ped".to_owned(),
     })
   );
 }
 
 #[test]
-fn a_catalog_that_is_not_shaped_as_expected_is_refused() {
+fn inputs_that_are_not_shaped_as_expected_are_refused() {
   assert!(matches!(
-    generate("[", None),
-    Err(GenerateError::Catalog(CatalogError::Json(_)))
+    generate("[]", None),
+    Err(GenerateError::Prototypes(InputError::Json(_)))
   ));
-  let no_cells =
-    r#"{ "MISC": { "0x0000000000000005": { "name": "X", "params": [], "return_type": "void", "vi": {} } } }"#;
-  assert!(matches!(
-    generate(no_cells, None),
-    Err(GenerateError::Catalog(CatalogError::Shape { .. }))
-  ));
-}
-
-#[test]
-fn widths_and_strings_follow_the_catalogs_evidence() {
   assert_eq!(
-    kind::param(&value("int", 1, "wrapper:i32"), None),
-    Ok(Param::Plain(Plain::Int { wide: false }))
+    generate(&prototypes(&[("PLAYER", native(None, &[], "void"))]), None),
+    Err(GenerateError::Prototypes(InputError::Entry {
+      entry: "PLAYER".to_owned(),
+      problem: "is not keyed by a 0x hash",
+    }))
+  );
+  let names = |text| prototypes::parse_aliases(text).expect_err("the table is not valid");
+  assert_eq!(
+    names("0x01\tGET_PED\t101\n"),
+    InputError::Entry {
+      entry: "0x01".to_owned(),
+      problem: "has a confidence that is not a number from 0 to 100",
+    }
   );
   assert_eq!(
-    kind::param(&value("int", 1, "x | wrapper:i64"), None),
-    Ok(Param::Plain(Plain::Int { wide: true }))
+    names("0x01\tGET_PED\t90\n0x01\tGET_PED_AGAIN\t90\n"),
+    InputError::Entry {
+      entry: "0x01".to_owned(),
+      problem: "is named twice",
+    }
   );
   assert_eq!(
-    kind::ret(&value("Hash", 1, "wrapper:i64")),
-    Ok(Ret::Plain(Plain::Hash { wide: true }))
-  );
-  assert_eq!(kind::ret(&value("Ped", 2, "")), Ok(Ret::Plain(Plain::Handle("Ped"))));
-  assert_eq!(kind::ret(&value("void", 0, "")), Ok(Ret::Void));
-
-  let unpacked = value("const char*", 1, "wrapper:string-unpack");
-  assert_eq!(kind::param(&unpacked, None), Ok(Param::Text));
-  let passed_on = value("const char*", 1, "wrapper:i64");
-  assert_eq!(kind::param(&passed_on, None), Ok(Param::Pointer { constant: true }));
-  assert_eq!(kind::param(&passed_on, Some(&Patch::Text)), Ok(Param::Text));
-  assert_eq!(
-    kind::param(&value("Any*", 1, ""), None),
-    Ok(Param::Pointer { constant: false })
-  );
-  assert_eq!(
-    kind::param(&value("float*", 1, ""), None),
-    Ok(Param::Declared(Pointee::Float))
-  );
-  assert_eq!(
-    kind::param(&value("Vector3*", 1, "wrapper:i64"), None),
-    Ok(Param::Declared(Pointee::Vector3))
-  );
-
-  let out = Patch::Out {
-    pointee: Pointee::Float,
-    inout: false,
-  };
-  assert_eq!(
-    kind::param(&value("float*", 1, ""), Some(&out)),
-    Ok(Param::Out {
-      pointee: Pointee::Float,
-      inout: false
+    Layouts::parse("ped\t2\t16\nwide\t1\t16\n").err(),
+    Some(LayoutError {
+      line: 2,
+      problem: "has more bytes behind a reference than its cells hold",
     })
   );
-  // A patch that does not fit its parameter is a mistake, not something to pass over.
-  assert!(kind::param(&value("float", 1, ""), Some(&out)).is_err());
 }
 
 #[test]
-fn a_patched_value_takes_the_type_and_the_name_the_patch_gives_it() {
-  // Two cells are a vector or an entity, and the catalog guessed the vector.
-  let quaternion = native(
-    "GET_ENTITY_QUATERNION",
-    &[("vec0", "Vector3", 2, "cmd-proto:__m128 **"), ("w", "float*", 1, "")],
-    ("void", 0),
-  );
-  let patches = r#"{ "natives": { "0x2EDAE1E0ED4ED0A7": { "parameters": {
-    "vec0": { "type": "Entity", "name": "entity" } } } } }"#;
-  let files = generate(&catalog("ENTITY", &[("0x2EDAE1E0ED4ED0A7", quaternion)]), Some(patches))
-    .expect("valid")
-    .files;
-  assert!(
-    file(&files, "entity.rs").contains("pub unsafe fn get_entity_quaternion(entity: crate::Entity, w: &mut f32) {")
-  );
-  assert!(file(&files, "mod.rs").contains(r#"params: &[("entity", P::Value(V::Entity)), "#));
+fn a_type_is_passed_as_the_table_and_its_name_say() {
+  let layouts = layouts();
+  let param = |text: &str| kind::param(&layouts, &taken(text));
+  let opaque = |name, cells| Plain::Opaque { name, cells };
 
-  let retyped = |ty: &str| Patch::Value {
-    ty: ty.to_owned(),
-    name: None,
-  };
-  let two_cells = value("Vector3", 2, "");
   assert_eq!(
-    kind::param(&two_cells, Some(&retyped("Ped"))),
-    Ok(Param::Plain(Plain::Handle("Ped")))
+    param("value: uint8"),
+    Ok(Param::Plain(Plain::Int { bits: 8, signed: false }))
   );
-  // A type of another size than the cells the handler takes, and a pointer made a value, are mistakes.
-  assert!(kind::param(&two_cells, Some(&retyped("int"))).is_err());
-  assert!(kind::param(&value("float*", 1, ""), Some(&retyped("float"))).is_err());
+  assert_eq!(
+    param("value: int64"),
+    Ok(Param::Plain(Plain::Int { bits: 64, signed: true }))
+  );
+  assert_eq!(param("value: hash64"), Ok(Param::Plain(Plain::Hash { wide: true })));
+  assert_eq!(param("value: bool32"), Ok(Param::Plain(Plain::Bool)));
+  assert_eq!(param("value: quaternion"), Ok(Param::Plain(Plain::Vector4)));
+  assert_eq!(param("value: vector2"), Ok(Param::Plain(Plain::Vector2)));
+  // A number scripts count with, though it has a name of its own.
+  assert_eq!(
+    param("player: playerIndex"),
+    Ok(Param::Plain(Plain::Int { bits: 32, signed: true }))
+  );
+  assert_eq!(param("ped: ped"), Ok(Param::Plain(opaque("ped", 2))));
+  assert_eq!(
+    param("callback: managedDelegate"),
+    Ok(Param::Plain(opaque("managedDelegate", 1)))
+  );
+  assert_eq!(param("text: vmString"), Ok(Param::Text));
+  assert_eq!(param("text: cString"), Ok(Param::Pointer { constant: true }));
+  assert_eq!(param("data: nativeDataPointer"), Ok(Param::Pointer { constant: false }));
+
+  let reference = |pointee, bytes, access| Ok(Param::Reference { pointee, bytes, access });
+  assert_eq!(param("value: out bool"), reference(Plain::Bool, 1, Access::Out));
+  assert_eq!(param("value: inout bool32"), reference(Plain::Bool, 4, Access::InOut));
+  assert_eq!(param("blip: out blip"), reference(opaque("blip", 1), 4, Access::Out));
+  assert_eq!(
+    param("array: out managedArray"),
+    reference(opaque("managedArray", 1), 8, Access::Out)
+  );
+  assert_eq!(
+    param("record: in lookupRecordHeader"),
+    reference(opaque("lookupRecordHeader", 2), 12, Access::In)
+  );
+  // Nothing can be put behind an address whose size nobody knows.
+  assert_eq!(
+    param("data: in nativeDataPointer"),
+    Ok(Param::Pointer { constant: true })
+  );
+  assert_eq!(param("value: out cell"), Ok(Param::Pointer { constant: false }));
+  assert_eq!(taken("value: inout cell").direction, Some(Direction::InOut));
+
+  assert_eq!(kind::ret(&layouts, "void"), Ok(Ret::Void));
+  assert_eq!(kind::ret(&layouts, "ped"), Ok(Ret::Plain(opaque("ped", 2))));
+  // An address: the wrappers do not read what it points at.
+  assert_eq!(kind::ret(&layouts, "vmString"), Ok(Ret::Plain(Plain::Raw)));
+  assert_eq!(kind::ret(&layouts, "nativeDataPointer"), Ok(Ret::Plain(Plain::Raw)));
 }
 
 #[test]
 fn names_are_rust_identifiers() {
+  assert_eq!(names::function("GET_ENTITY_COORDS"), "get_entity_coords");
+  assert_eq!(names::function("_GET_PED"), "get_ped");
+  assert_eq!(names::function("3D_COORD"), "n_3d_coord");
+  assert_eq!(names::type_name("inventoryId"), "InventoryId");
   assert_eq!(
-    names::function("_GET_PED_IN_TRANSPORT_SEAT"),
-    "get_ped_in_transport_seat"
+    names::parameters(["type", "reservedFlag", "reservedFlag", ""]),
+    ["type_", "reserved_flag", "reserved_flag_2", "p3"]
   );
-  assert_eq!(names::function("VI_CREATE_PED_ASYNC_V2"), "vi_create_ped_async_v2");
   assert_eq!(
-    names::function("GET_GROUND_Z_FOR_3D_COORD"),
-    "get_ground_z_for_3d_coord"
-  );
-  assert_eq!(names::module("_UNNAMED"), "unnamed");
-  assert_eq!(names::module("PED"), "ped");
-  assert_eq!(
-    names::parameters(["modelHash", "type", "", "p0", "type", "outX"]),
-    ["model_hash", "type_", "p2", "p0", "type__4", "out_x"]
+    names::labels(["type", "reservedFlag", "reservedFlag", ""]),
+    ["type", "reservedFlag", "reservedFlag2", "p3"]
   );
 }

@@ -77,8 +77,8 @@ the Resources tab (`?resources=racing` with that script picked).
 - **Reload** (the arrows on the `scripts` folder) stops every script and loads `scripts\` again, as F11 in the
   game does. It saves first, since the game reads what is on disk.
 - **The editor** is Monaco. It completes and checks against a declaration file made from the commands' signatures
-  (`typings`): every command on `natives` with its parameters, the catalog's name and hash, and the catalog's
-  confidence. A command that takes a raw pointer is declared deprecated, with that as the reason.
+  (`typings`): every command on `natives` with its parameters, its name and hash, what it does, and how sure the
+  name is. A command that takes a raw pointer is declared deprecated, with that as the reason.
 - **Resources** (the pulse on the `scripts` folder) opens a tab that says what each script costs the game: the
   milliseconds its turn takes of a frame, on average and in its slowest frame, the commands it calls and the timers
   it holds, over the last second, ten seconds or minute. Above the table, what all the scripts take together, drawn

@@ -3,7 +3,7 @@ use std::fmt::Write;
 use vi_js::declare;
 use vi_natives::{
   NATIVES, NativeInfo,
-  signature::{Access, Param, Pointee, Value},
+  signature::{Access, Param, Value},
 };
 
 const GLOBALS: &str = "
@@ -79,7 +79,7 @@ declare const console: {
 
 /// What a script sees, as a TypeScript declaration file: the editor completes and checks code against it.
 pub fn declarations() -> String {
-  let mut text = String::from(declare::TYPES);
+  let mut text = declare::types(NATIVES);
   text.push_str("\n/** The game's commands. */\ndeclare const natives: {\n");
   for native in NATIVES {
     member(&mut text, native);
@@ -89,20 +89,20 @@ pub fn declarations() -> String {
   text
 }
 
-/// A command as a member of `natives`, its documentation laid out as the editor's tooltip shows it: the catalog's
-/// name and the hash, then each parameter, what comes back, and how sure the catalog is.
+/// A command as a member of `natives`, its documentation laid out as the editor's tooltip shows it: the command's
+/// name and hash, what it does, then each parameter, what comes back, and how sure the name is.
 fn member(text: &mut String, native: &NativeInfo) {
   let name = declare::name(native);
   let hash = native.hash;
-  let namespace = native.namespace;
-  let what = if native.name == name {
-    format!(
-      "`{name}` in {namespace}\n   *\n   * Known only by its hash: nobody has worked out what it does, and its parameters \
-       are a guess."
-    )
+  let mut what = if native.name == name {
+    format!("`{name}`\n   *\n   * Known only by its hash: nobody has named it.")
   } else {
-    format!("`{}` `0x{hash:016X}` in {namespace}", native.name)
+    format!("`{}` `0x{hash:016X}`", native.name)
   };
+  if !native.comment.is_empty() {
+    // The comment is the prototypes' own text, and must not end the documentation it is put into.
+    what.push_str(&format!("\n   *\n   * {}", native.comment.replace("*/", "* /")));
+  }
   let mut tags = String::new();
   // Writing to a `String` cannot fail.
   for (param, note) in parameter_notes(native) {
@@ -111,11 +111,12 @@ fn member(text: &mut String, native: &NativeInfo) {
   if let Some(note) = return_note(native) {
     let _ = writeln!(tags, "   * @returns {note}");
   }
-  let confidence = native.confidence;
-  let _ = writeln!(
-    tags,
-    "   * @confidence {confidence} \u{2014} how sure the catalog is of this signature"
-  );
+  if let Some(confidence) = native.confidence {
+    let _ = writeln!(
+      tags,
+      "   * @confidence {confidence} of 100 \u{2014} how sure the name is of what the command does"
+    );
+  }
   let _ = match declare::signature(native) {
     Some(signature) => writeln!(text, "  /**\n   * {what}\n   *\n{tags}   */\n  {name}{signature};"),
     None => writeln!(
@@ -127,59 +128,69 @@ fn member(text: &mut String, native: &NativeInfo) {
 }
 
 /// What each parameter a script passes is, in a few words, in the order it passes them.
-fn parameter_notes(native: &NativeInfo) -> Vec<(&'static str, String)> {
+fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
   native
     .params
     .iter()
-    .filter_map(|(name, param)| match *param {
-      Param::Value(kind) => Some((*name, value_note(kind).to_owned())),
-      Param::Text => Some((*name, "text".to_owned())),
-      Param::Reference {
-        access: Access::Out, ..
-      }
-      | Param::Pointer => None,
-      Param::Reference { pointee, .. } => Some((*name, format!("{}, read and written back", pointee_note(pointee)))),
+    .filter_map(|parameter| {
+      let note = match parameter.param {
+        Param::Value(kind) => value_note(kind),
+        Param::Text => "text".to_owned(),
+        Param::Pointer if parameter.nullable => "a raw pointer: only `null` can be passed".to_owned(),
+        Param::Reference {
+          access: Access::Out, ..
+        }
+        | Param::Pointer => return None,
+        Param::Reference {
+          pointee,
+          access: Access::In,
+          ..
+        } => format!("{}, which the command reads", value_note(pointee)),
+        Param::Reference { pointee, .. } => format!("{}, read and written back", value_note(pointee)),
+      };
+      let note = if parameter.nullable {
+        format!("{note}, or `null`")
+      } else {
+        note
+      };
+      Some((declare::parameter_name(parameter.name), note))
     })
     .collect()
 }
 
 fn return_note(native: &NativeInfo) -> Option<String> {
-  let written = native
-    .params
-    .iter()
-    .any(|(_, param)| matches!(param, Param::Reference { .. }));
+  let written = native.params.iter().any(|parameter| {
+    matches!(
+      parameter.param,
+      Param::Reference {
+        access: Access::Out | Access::InOut,
+        ..
+      }
+    )
+  });
   match (native.ret, written) {
-    (Some(kind), false) => Some(value_note(kind).to_owned()),
+    (Some(kind), false) => Some(value_note(kind)),
     (Some(kind), true) => Some(format!(
-      "{}, then what each pointer holds after the call",
+      "{}, then what each reference holds after the call",
       value_note(kind)
     )),
-    (None, true) => Some("what each pointer holds after the call".to_owned()),
+    (None, true) => Some("what each reference holds after the call".to_owned()),
     (None, false) => None,
   }
 }
 
-fn value_note(kind: Value) -> &'static str {
+fn value_note(kind: Value) -> String {
   match kind {
-    Value::Int { wide: false } => "a whole number",
-    Value::Int { wide: true } => "a 64-bit whole number, a bigint",
-    Value::Float => "a number",
-    Value::Bool => "true or false",
-    Value::Hash { wide: false } => "a hash",
-    Value::Hash { wide: true } => "a 64-bit hash, a bigint",
-    Value::Raw => "a value the catalog does not know, a bigint",
-    Value::Vector3 => "a position { x, y, z }",
-    Value::Entity => "an entity handle",
-    Value::Handle => "a handle",
-  }
-}
-
-fn pointee_note(pointee: Pointee) -> &'static str {
-  match pointee {
-    Pointee::Vector3 => "a position { x, y, z }",
-    Pointee::Float => "a number",
-    Pointee::Int => "a whole number",
-    Pointee::Bool32 | Pointee::Bool8 => "true or false",
-    Pointee::Hash32 | Pointee::Hash64 => "a hash",
+    Value::Bool => "true or false".to_owned(),
+    Value::Int { bits: 64, .. } => "a 64-bit whole number, a bigint".to_owned(),
+    Value::Int { .. } => "a whole number".to_owned(),
+    Value::Float => "a number".to_owned(),
+    Value::Hash { wide: false } => "a hash".to_owned(),
+    Value::Hash { wide: true } => "a 64-bit hash, a bigint".to_owned(),
+    Value::Raw => "a value nobody has typed, a bigint".to_owned(),
+    Value::Vector2 => "two numbers { x, y }".to_owned(),
+    Value::Vector3 => "a position { x, y, z }".to_owned(),
+    Value::Vector4 => "four numbers { x, y, z, w }".to_owned(),
+    Value::Opaque { name, .. } => format!("a `{name}`, as a command gave it"),
   }
 }

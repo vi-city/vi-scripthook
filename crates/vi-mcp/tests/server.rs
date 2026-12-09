@@ -94,7 +94,7 @@ fn a_natives_tool_answers_without_the_game() {
   let call = r#"{"name":"describe_native","arguments":{"name":"GET_ENTITY_COORDS"}}"#;
   let described = session.ask(2, "tools/call", call);
   assert!(
-    described.contains("natives.getEntityCoords(entity: Entity | null, alive: boolean): Vector3"),
+    described.contains("natives.getEntityCoords(entity: Entity | null, reservedFlag: boolean): Vector3"),
     "{described}"
   );
   assert!(!described.contains(r#""isError":true"#), "{described}");

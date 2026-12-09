@@ -8,12 +8,12 @@ use std::{
   time::{Duration, Instant},
 };
 
-use vi_core::call::Vector3;
+use vi_core::call::{Vector3, Vector4};
 use vi_js::Engine;
 
 const GET_CLOCK_HOURS: u64 = 0x3D4E_6E66_37D3_0DF7;
 const SET_CLOCK_TIME: u64 = 0x04D2_1127_C5AD_3A60;
-const PLAYER_PED_ID: u64 = 0x6471_F11F_F69D_8A77;
+const GET_LOCAL_PLAYER_PED: u64 = 0x6471_F11F_F69D_8A77;
 const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
 const GET_HASH_KEY: u64 = 0x36D4_0BF6_D8EA_1B16;
 const GET_MODEL_DIMENSIONS: u64 = 0x2FAB_5818_2347_222A;
@@ -21,6 +21,10 @@ const GET_POSIX_TIME: u64 = 0x587B_1BAA_6FCC_752B;
 const GET_FRAME_COUNT: u64 = 0x030E_FF3E_8820_56A7;
 const GET_CURR_WEATHER_STATE: u64 = 0xCBD0_EB0D_F539_864D;
 const DOES_ENTITY_EXIST: u64 = 0xD1F0_E988_2BD4_2914;
+const SET_HOUR_IN_EPOCH_SECONDS: u64 = 0xCE75_0273_2F02_8AF2;
+const FILL_KEYED_LOOKUP_RECORD_HEADER: u64 = 0xCF7B_019C_E3A9_2DC9;
+const REMOVE_WEAPON_FROM_PED_BY_GUID: u64 = 0x6E7E_EB7A_AE3C_48EA;
+const CONJUGATE_QUATERNION: u64 = 0xD428_C97C_C219_B340;
 
 thread_local! {
   static ANSWERS: RefCell<HashMap<u64, Vec<u64>>> = RefCell::new(HashMap::new());
@@ -28,7 +32,7 @@ thread_local! {
   static FRAME: Cell<u64> = const { Cell::new(0) };
 }
 
-/// Records the call and answers with the cells the test set for the command; for three commands, does what their
+/// Records the call and answers with the cells the test set for the command; for some commands, does what their
 /// handlers do with the pointers they are given.
 unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
   CALLS.with_borrow_mut(|calls| calls.push((hash, args.to_vec())));
@@ -43,7 +47,7 @@ unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
   // SAFETY: the engine under test passes pointers to live values of these layouts, which is what is being tested.
   unsafe {
     match hash {
-      GET_HASH_KEY => {
+      GET_HASH_KEY if args[0] != 0 => {
         let string = args[0] as *const u8;
         assert!(*string.add(0x14) & 0x04 != 0, "the characters are behind a pointer");
         let characters = *string.add(0x28).cast::<*const c_char>();
@@ -54,11 +58,14 @@ unsafe fn game(hash: u64, args: &mut [u64], ret: &mut [u64]) {
         *(args[2] as *mut [f32; 4]) = [4.0, 5.0, 6.0, 99.0];
       }
       GET_POSIX_TIME => {
-        // A whole vector through the first pointer, as a handler mislabelled in the catalog would write.
-        *(args[0] as *mut [i32; 4]) = [7, 111, 222, 333];
-        *(args[1] as *mut i32) = 8;
-        *(args[2] as *mut i32) += 1;
+        for (cell, value) in args.iter().zip([2026, 12, 9, 13, 37, 5]) {
+          *(*cell as *mut i32) = value;
+        }
       }
+      SET_HOUR_IN_EPOCH_SECONDS => *(args[0] as *mut i32) += args[1] as i32,
+      // The handler writes the 12 bytes of the record, and no more.
+      FILL_KEYED_LOOKUP_RECORD_HEADER => *(args[1] as *mut [u32; 3]) = [0x11, 0x22, 0x33],
+      REMOVE_WEAPON_FROM_PED_BY_GUID if args[2] != 0 => ret[0] = (*(args[2] as *const [u64; 2]))[1],
       _ => {}
     }
   }
@@ -84,19 +91,14 @@ fn shown() -> Vec<Vec<u64>> {
 
 #[test]
 fn a_script_calls_commands_with_its_own_values_and_gets_theirs() {
-  let position = Vector3 {
-    x: 1.5,
-    y: -2.0,
-    z: 30.0,
-  }
-  .to_cells();
+  let position = Vector3::new(1.5, -2.0, 30.0).to_cells();
   let engine = engine(&[
     (GET_CLOCK_HOURS, &[14]),
-    (PLAYER_PED_ID, &[0xAAAA, 0xBBBB]),
+    (GET_LOCAL_PLAYER_PED, &[0xAAAA, 0xBBBB]),
     (GET_ENTITY_COORDS, &position),
   ]);
   let script = r#"
-    const ped = natives.playerPedId();
+    const ped = natives.getLocalPlayerPed();
     const at = natives.getEntityCoords(ped, true);
     const same = ped === "000000000000AAAA000000000000BBBB" && at.y === -2;
     natives.setClockTime(natives.getClockHours(), at.x * 2, at.z, same);
@@ -134,19 +136,59 @@ fn a_wait_of_nothing_still_yields_to_the_next_tick() {
 }
 
 #[test]
-fn strings_go_in_and_what_a_command_writes_through_pointers_comes_back() {
+fn strings_go_in_and_what_a_command_writes_through_references_comes_back() {
   let engine = engine(&[]);
   let script = r#"
     const length = natives.getHashKey("adder");
     const [minimum, maximum] = natives.getModelDimensions(0x1234n);
     natives.setClockTime(length, minimum.y, maximum.z, false);
-    const [month, day, hour, minute] = natives.getPosixTime(0, 0, 10, 40, null);
-    natives.setClockTime(month, day, hour, minute === 40);
+    const [year, month, day, hour, minute, second] = natives.getPosixTime();
+    natives.setClockTime(year - month, day + hour, minute + second, false);
+    const [seconds] = natives.setHourInEpochSeconds(100, 7);
+    natives.setClockTime(seconds, 0, 0, false);
   "#;
   engine
     .run("pointers.js", script, Instant::now())
     .expect("the script loads");
-  assert_eq!(shown(), [[5, 2, 6, 0], [7, 8, 11, 1]]);
+  assert_eq!(shown(), [[5, 2, 6, 0], [2014, 22, 42, 0], [107, 0, 0, 0]]);
+}
+
+#[test]
+fn what_a_script_only_carries_is_hex_digits_and_null_is_zero() {
+  let turned = Vector4 {
+    x: -1.0,
+    y: -2.0,
+    z: -3.0,
+    w: 4.0,
+  };
+  let engine = engine(&[
+    (GET_LOCAL_PLAYER_PED, &[0xAAAA, 0xBBBB]),
+    (FILL_KEYED_LOOKUP_RECORD_HEADER, &[1]),
+    (CONJUGATE_QUATERNION, &turned.to_cells()),
+  ]);
+  let script = r#"
+    const ped = natives.getLocalPlayerPed();
+    const [filled, record] = natives.fillKeyedLookupRecordHeader(5);
+    const removed = natives.removeWeaponFromPedByGuid(ped, "00000000000000030000000000000004", 9);
+    const none = natives.removeWeaponFromPedByGuid(ped, null, 9);
+    const turned = natives.conjugateQuaternion({ x: 1, y: 2, z: 3, w: 4 });
+    natives.setClockTime(removed, none, turned.w, record === "00000022000000110000000000000033");
+    natives.setClockTime(natives.getHashKey(null), natives.getHashKey(), 0, filled);
+  "#;
+  engine
+    .run("carried.js", script, Instant::now())
+    .expect("the script loads");
+  let calls = CALLS.with_borrow(Clone::clone);
+  // A reference that may be zero is zero for `null`, and the address of the value otherwise.
+  assert!(calls.contains(&(REMOVE_WEAPON_FROM_PED_BY_GUID, vec![0xAAAA, 0xBBBB, 0, 9])));
+  let rotation = Vector4 {
+    x: 1.0,
+    y: 2.0,
+    z: 3.0,
+    w: 4.0,
+  };
+  assert!(calls.contains(&(CONJUGATE_QUATERNION, rotation.to_cells().to_vec())));
+  assert_eq!(shown(), [[4, 0, 4, 1], [0, 0, 0, 1]]);
 }
 
 #[test]
@@ -158,7 +200,7 @@ fn a_call_a_script_gets_wrong_is_an_error_it_can_catch() {
       () => natives.setClockTime(12),
       () => natives.getClockHours(12),
       () => natives.getEntityCoords("not an entity", true),
-      () => natives.taskEnterCover(0n, 0n, 0n, 0n, 0n),
+      () => natives.applyLinkedEntriesForDescriptor(0n),
     ];
     let caught = 0;
     for (const call of wrong) {
@@ -359,7 +401,7 @@ fn a_tick_function_that_throws_is_not_called_again() {
 #[test]
 fn the_selftest_example_runs_to_its_summary() {
   let source = include_str!("../../../examples/selftest.js");
-  let engine = engine(&[(PLAYER_PED_ID, &[0xAAAA, 0xBBBB]), (DOES_ENTITY_EXIST, &[1])]);
+  let engine = engine(&[(GET_LOCAL_PLAYER_PED, &[0xAAAA, 0xBBBB]), (DOES_ENTITY_EXIST, &[1])]);
   let start = Instant::now();
   engine.run("selftest.js", source, start).expect("the script loads");
   for frame in 1..=400 {
@@ -373,7 +415,7 @@ fn the_selftest_example_runs_to_its_summary() {
 #[test]
 fn the_position_example_reports_every_second() {
   let source = include_str!("../../../examples/position.js");
-  let engine = engine(&[(PLAYER_PED_ID, &[0xAAAA, 0xBBBB])]);
+  let engine = engine(&[(GET_LOCAL_PLAYER_PED, &[0xAAAA, 0xBBBB])]);
   let start = Instant::now();
   engine.run("position.js", source, start).expect("the script loads");
   for second in 1..=3 {
@@ -480,7 +522,7 @@ fn every_command_is_on_natives_under_a_name_of_its_own() {
   let by_hash = vi_natives::NATIVES
     .iter()
     .find(|native| native.name.starts_with("_0x"))
-    .expect("the catalog has commands known only by their hash");
+    .expect("the prototypes have commands known only by their hash");
   let id = engine
     .eval(&format!("typeof natives.{}", by_hash.name), None, Instant::now())
     .expect("the code compiles");
