@@ -169,3 +169,40 @@ fn a_resized_ui_draws_at_its_new_size() {
     "drawn to the last pixel"
   );
 }
+
+#[test]
+fn a_property_of_an_elements_own_style_moves_it_and_one_that_is_none_is_refused() {
+  let _alone = alone();
+  let mut ui = ui();
+  let rules = "#box { position: absolute; left: 0px; top: 0px; width: 20px; height: 20px; background: #ff0000; }";
+  let document = ui
+    .load_document_text(&document(r#"<div id="box"/>"#, rules), "test.rml")
+    .expect("the document");
+  assert_eq!(pixel(&drawn(&mut ui), 10, 10), [255, 0, 0, 255]);
+
+  ui.set_property(document, "box", "left", "150px").expect("the property");
+  ui.set_property(document, "box", "top", "60px").expect("the property");
+  let moved = drawn(&mut ui);
+  assert_eq!(pixel(&moved, 10, 10), [0, 0, 0, 0], "it is no longer where it was");
+  assert_eq!(
+    pixel(&moved, 160, 70),
+    [255, 0, 0, 255],
+    "but where its style now puts it"
+  );
+
+  ui.set_property(document, "box", "display", "none")
+    .expect("the property");
+  assert_eq!(
+    pixel(&drawn(&mut ui), 160, 70),
+    [0, 0, 0, 0],
+    "and it can be taken out of the picture"
+  );
+  assert!(matches!(
+    ui.set_property(document, "box", "no-such-property", "1px"),
+    Err(Error::Refused { .. })
+  ));
+  assert!(matches!(
+    ui.set_property(document, "nobody", "left", "1px"),
+    Err(Error::NotFound)
+  ));
+}

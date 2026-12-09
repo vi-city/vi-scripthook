@@ -91,6 +91,11 @@ declare const ui: {
   setContent(document: number, id: string, rml: string): void;
   /** Gives the element of this id a class, or takes it away. */
   setClass(document: number, id: string, name: string, on: boolean): void;
+  /**
+   * Sets one property of the element's own style, written as a style sheet writes it: `left` and `120px`. For what
+   * changes every frame, such as where an element is; what a class can say belongs in the style sheet.
+   */
+  setStyle(document: number, id: string, property: string, value: string): void;
 };
 
 /** Written to `vi_scripthook.log`, and shown in the console. */

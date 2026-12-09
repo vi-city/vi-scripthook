@@ -30,6 +30,8 @@ pub struct Host {
   /// Replaces what is inside the element of this id.
   pub set_content: fn(document: u32, id: &str, rml: &str),
   pub set_class: fn(document: u32, id: &str, class: &str, on: bool),
+  /// Sets one property of the element's own style, as a style sheet writes it.
+  pub set_style: fn(document: u32, id: &str, property: &str, value: &str),
 }
 
 static HOST: OnceLock<Host> = OnceLock::new();
@@ -161,6 +163,14 @@ pub fn install(ctx: &Ctx<'_>, folder: Option<PathBuf>) -> rquickjs::Result<Docum
     })?,
   )?;
 
+  install_changes(ctx, &ui, &open)?;
+
+  ctx.globals().set("ui", ui)?;
+  Ok(Documents(open))
+}
+
+/// The functions that change an element of a document by its id.
+fn install_changes<'js>(ctx: &Ctx<'js>, ui: &Object<'js>, open: &Open) -> rquickjs::Result<()> {
   let mine = open.clone();
   ui.set(
     "setContent",
@@ -185,6 +195,16 @@ pub fn install(ctx: &Ctx<'_>, folder: Option<PathBuf>) -> rquickjs::Result<Docum
     )?,
   )?;
 
-  ctx.globals().set("ui", ui)?;
-  Ok(Documents(open))
+  let mine = open.clone();
+  ui.set(
+    "setStyle",
+    Function::new(
+      ctx.clone(),
+      move |ctx: Ctx<'_>, document: u32, id: String, property: String, value: String| {
+        (owned(&ctx, &mine, document)?.set_style)(document, &id, &property, &value);
+        Ok::<(), rquickjs::Error>(())
+      },
+    )?,
+  )?;
+  Ok(())
 }

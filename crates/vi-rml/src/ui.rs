@@ -230,6 +230,25 @@ impl Ui {
     check(status, "changing an element", 0)
   }
 
+  /// Sets one property of the element's own style, written as a style sheet writes it: `left` and `120px`.
+  /// [`Error::Refused`] for a property RmlUi does not know, or a value it cannot read.
+  pub fn set_property(&mut self, document: Document, id: &str, name: &str, value: &str) -> Result<(), Error> {
+    // SAFETY: as in `load_font`.
+    let status = unsafe {
+      ffi::vi_rml_set_property(
+        self.raw.as_ptr(),
+        document.0,
+        text(id),
+        id.len(),
+        text(name),
+        name.len(),
+        text(value),
+        value.len(),
+      )
+    };
+    check(status, "changing an element's style", 0)
+  }
+
   /// Lays out and draws a frame, and shows it in the window if there is one, which waits for the screen's next
   /// refresh. Returns how long the picture stays true with nothing else changing: zero while something moves,
   /// `None` at rest.

@@ -90,6 +90,10 @@ int32_t vi_rml_set_inner_rml(ViRml* ui, uint32_t document, const char* id, size_
 	size_t rml_length);
 int32_t vi_rml_set_class(ViRml* ui, uint32_t document, const char* id, size_t id_length, const char* name,
 	size_t name_length, int32_t on);
+// One property of the element's own style, as a style sheet writes it: "left" and "120px". VI_RML_REFUSED for a
+// property RmlUi does not know or a value it cannot read.
+int32_t vi_rml_set_property(ViRml* ui, uint32_t document, const char* id, size_t id_length, const char* name,
+	size_t name_length, const char* value, size_t value_length);
 
 // Lays out and draws a frame, and shows it in the window if there is one. `*next_update` is how many seconds may
 // pass before the next frame is due with nothing else changing: zero while something moves, infinite at rest.

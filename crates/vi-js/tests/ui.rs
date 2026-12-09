@@ -26,6 +26,7 @@ fn engine() -> (Engine, MutexGuard<'static, ()>) {
     show: |document, visible| note(format!("show {document} {visible}")),
     set_content: |document, id, rml| note(format!("content {document} {id} {rml}")),
     set_class: |document, id, class, on| note(format!("class {document} {id} {class} {on}")),
+    set_style: |document, id, property, value| note(format!("style {document} {id} {property} {value}")),
   });
   ASKED.lock().clear();
   let engine = Engine::new(Duration::from_millis(200)).expect("the engine starts");
@@ -53,7 +54,8 @@ fn a_script_loads_a_document_and_changes_it_by_the_number_it_was_given() {
   let (_, written) = document("changes");
   let source = format!(
     "const menu = ui.load('{written}'); ui.setContent(menu, 'clock', '<b>12:00</b>'); \
-     ui.setClass(menu, 'row', 'selected', true); ui.show(menu, false); ui.close(menu); return typeof menu"
+     ui.setClass(menu, 'row', 'selected', true); ui.setStyle(menu, 'row', 'left', '12px'); ui.show(menu, false); \
+     ui.close(menu); return typeof menu"
   );
   assert_eq!(run(&engine, &source), Ok("\"number\"".to_owned()));
 
@@ -65,6 +67,7 @@ fn a_script_loads_a_document_and_changes_it_by_the_number_it_was_given() {
       format!("load {number} {written}"),
       format!("content {number} clock <b>12:00</b>"),
       format!("class {number} row selected true"),
+      format!("style {number} row left 12px"),
       format!("show {number} false"),
       format!("close {number}"),
     ]

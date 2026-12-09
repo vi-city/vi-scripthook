@@ -270,6 +270,19 @@ int32_t vi_rml_set_class(ViRml* ui, uint32_t document, const char* id, size_t id
 	});
 }
 
+int32_t vi_rml_set_property(ViRml* ui, uint32_t document, const char* id, size_t id_length, const char* name,
+	size_t name_length, const char* value, size_t value_length)
+{
+	return Guarded([&]() -> int32_t {
+		if (!ui)
+			return VI_RML_ARGUMENT;
+		Rml::Element* element = ui->Element(document, id, id_length);
+		if (!element)
+			return VI_RML_NOT_FOUND;
+		return element->SetProperty(Text(name, name_length), Text(value, value_length)) ? VI_RML_OK : VI_RML_REFUSED;
+	});
+}
+
 int32_t vi_rml_render(ViRml* ui, double* next_update, int32_t* hresult)
 {
 	return Guarded([&]() -> int32_t {

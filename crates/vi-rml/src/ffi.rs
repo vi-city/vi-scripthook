@@ -87,6 +87,16 @@ unsafe extern "C" {
     name_length: usize,
     on: i32,
   ) -> i32;
+  pub fn vi_rml_set_property(
+    ui: *mut ViRml,
+    document: u32,
+    id: *const c_char,
+    id_length: usize,
+    name: *const c_char,
+    name_length: usize,
+    value: *const c_char,
+    value_length: usize,
+  ) -> i32;
   pub fn vi_rml_render(ui: *mut ViRml, next_update: *mut f64, hresult: *mut i32) -> i32;
   pub fn vi_rml_read_pixels(ui: *mut ViRml, pixels: *mut u8, length: usize, hresult: *mut i32) -> i32;
 }

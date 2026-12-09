@@ -49,6 +49,7 @@ pub fn start() {
     show,
     set_content,
     set_class,
+    set_style,
   };
   if let Err(error) = vi_js::ui::set_host(host) {
     warn!(%error, "the scripts' documents are drawn as before");
@@ -125,5 +126,12 @@ fn set_class(number: u32, id: &str, class: &str, on: bool) {
   let (id, class) = (id.to_owned(), class.to_owned());
   with(number, "changing an element's class", move |ui, document| {
     ui.set_class(document, &id, &class, on)
+  });
+}
+
+fn set_style(number: u32, id: &str, property: &str, value: &str) {
+  let (id, property, value) = (id.to_owned(), property.to_owned(), value.to_owned());
+  with(number, "changing an element's style", move |ui, document| {
+    ui.set_property(document, &id, &property, &value)
   });
 }
