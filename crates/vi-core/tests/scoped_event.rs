@@ -131,6 +131,29 @@ fn scoped_event_array_span_validates_width_and_descriptor() {
 }
 
 #[test]
+fn scoped_event_status_only_writers_do_not_produce_managed_payloads() {
+  use vi_core::scoped_event::payload::{Span, Writer, indexed_layout};
+
+  let downed = indexed_layout(59, 0xAA6D_2DC0).expect("downed event payload");
+  let heat_trace = indexed_layout(637, 0x00FF_FB9C).expect("heat trace payload");
+  assert_eq!(downed.bytes, 128);
+  let writer = Writer {
+    rva: 0x0000_4810,
+    span: Span::NoWrite(0),
+    reference: None,
+  };
+  assert!(writer.matches(downed));
+  assert!(!writer.matches(heat_trace));
+  assert!(
+    !Writer {
+      span: Span::NoWrite(3),
+      ..writer
+    }
+    .matches(downed)
+  );
+}
+
+#[test]
 fn scoped_event_direct_hash_also_requires_the_constructed_class_and_writer() {
   use vi_core::scoped_event::payload::direct_layout;
 

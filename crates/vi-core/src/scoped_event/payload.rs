@@ -103,6 +103,7 @@ fn layout_bytes(layouts: &[(u32, u16)], event_hash: u32) -> Option<u16> {
 pub enum Span {
   Exact(u16),
   AtMost(u16),
+  NoWrite(i32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,6 +118,7 @@ impl Writer {
     let fits = match self.span {
       Span::Exact(bytes) => bytes == layout.bytes,
       Span::AtMost(bytes) => (1..=bytes).contains(&layout.bytes),
+      Span::NoWrite(status) => status == 0 && (1..=MAX_BYTES).contains(&usize::from(layout.bytes)),
     };
     fits
       && self.reference == layout.reference.map(|reference| reference.kind)
@@ -137,9 +139,22 @@ pub fn verified_writers(image: &ImageView<'_>) -> Vec<Writer> {
       })
     })
     .chain(queued_writer(image))
+    .chain(status_writers(image))
     .collect();
   writers.sort_unstable_by_key(|writer| writer.rva);
   writers
+}
+
+fn status_writers<'a>(image: &'a ImageView<'_>) -> impl Iterator<Item = Writer> + 'a {
+  [(0x0000_4810, "31 C0 C3", 0), (0x0055_2F00, "B8 03 00 00 00 C3", 3)]
+    .into_iter()
+    .filter_map(|(rva, body, status)| {
+      Some(Writer {
+        rva: verified_rva(image, rva, body)?,
+        span: Span::NoWrite(status),
+        reference: None,
+      })
+    })
 }
 
 fn queued_writer(image: &ImageView<'_>) -> Option<Writer> {

@@ -6,7 +6,7 @@ use std::{mem, sync::OnceLock};
 
 use vi_core::{
   pe::ImageView,
-  scoped_event::payload::{self, Layout, ReferenceKind, Writer},
+  scoped_event::payload::{self, Layout, ReferenceKind, Span, Writer},
   vm,
 };
 use vi_natives::scoped_event::{self as api, DispatchResult, EventPayload, EventReference, ReadError, ReferenceValue};
@@ -86,36 +86,40 @@ fn dispatch(category: u32, index: u32) -> Result<DispatchResult, ReadError> {
       });
     }
     let object = list.pool(events.base)?.object(index)?;
+    let (vtable, writer) = event_writer(events.base, object).ok_or(ReadError::UnsupportedPayload)?;
+    if let Span::NoWrite(status) = writer.span
+      && status != 0
+    {
+      return Ok(DispatchResult { status, payload: None });
+    }
     let id = list.event_id(object)?;
     let hash = events.event_hash(category, id).ok_or(ReadError::StaleList)?;
-    let (target, layout) = serializer(events.base, object, category, id, hash).ok_or(ReadError::UnsupportedPayload)?;
+    let layout = event_layout(category, id, hash, vtable, writer).ok_or(ReadError::UnsupportedPayload)?;
+    // SAFETY: this is the event's vtable slot +0x38 and its verified build-specific writer.
+    let target = unsafe { mem::transmute::<usize, Serialize>(events.base + writer.rva as usize) };
     crate::native_scope::with_native_roots(|| serialize(events, object, target, layout))
       .ok_or(ReadError::Unavailable)?
   })
 }
 
-fn serializer(base: usize, object: usize, category: u32, id: u32, hash: u32) -> Option<(Serialize, Layout)> {
+fn event_writer(base: usize, object: usize) -> Option<(u32, Writer)> {
   let vtable = pointer(object)?;
   let target = pointer(vtable.checked_add(payload::WRITER_SLOT)?)?;
   let rva = u32::try_from(target.checked_sub(base)?).ok()?;
-  let layout = if category == 0 {
-    payload::indexed_layout(id, hash)?
-  } else {
-    let vtable = u32::try_from(vtable.checked_sub(base)?).ok()?;
-    if category == 4 {
-      payload::queued_layout(hash, vtable, rva).or_else(|| payload::direct_layout(hash, vtable, rva))?
-    } else {
-      payload::direct_layout(hash, vtable, rva)?
-    }
-  };
   let writers = WRITERS.get()?;
   let index = writers.binary_search_by_key(&rva, |writer| writer.rva).ok()?;
-  if !writers[index].matches(layout) {
-    return None;
-  }
-  // SAFETY: this is the event's vtable slot +0x38 and its verified build-specific writer.
-  let target = unsafe { mem::transmute::<usize, Serialize>(target) };
-  Some((target, layout))
+  Some((u32::try_from(vtable.checked_sub(base)?).ok()?, writers[index]))
+}
+
+fn event_layout(category: u32, id: u32, hash: u32, vtable: u32, writer: Writer) -> Option<Layout> {
+  let layout = if category == 0 {
+    payload::indexed_layout(id, hash)?
+  } else if category == 4 {
+    payload::queued_layout(hash, vtable, writer.rva).or_else(|| payload::direct_layout(hash, vtable, writer.rva))?
+  } else {
+    payload::direct_layout(hash, vtable, writer.rva)?
+  };
+  writer.matches(layout).then_some(layout)
 }
 
 fn serialize(events: &Events, object: usize, target: Serialize, layout: Layout) -> Result<DispatchResult, ReadError> {
