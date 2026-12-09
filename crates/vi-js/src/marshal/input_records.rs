@@ -3,12 +3,14 @@ use std::ffi::CString;
 use rquickjs::{Ctx, Object, Value};
 use vi_natives::{
   DescriptorQueueRequest, EntityOrPositionSpatialRequest, IkPointAtParameters, InteractionActionSettings,
-  LinkedEntriesDescriptor, MeleeTaskParameters, PreparedInputRecord, SpatialCollectionRequest, TaskSlotTarget,
-  TrackedLookupRecord, UiStateEventData, VehicleManagementEventData, VolumeLockRequest, signature::InputRecord,
+  LinkedEntriesDescriptor, MeleeTaskParameters, PreparedInputRecord, RenderRecordParameters, SpatialCollectionRequest,
+  TaskSlotTarget, TrackedLookupRecord, UiStateEventData, VehicleManagementEventData, VolumeLockRequest,
+  signature::InputRecord,
 };
 
 use super::{
-  descriptors, dword_tuple, packed_records::word_field, spatial_requests, task_requests, wide, words, wrong,
+  descriptors, dword_tuple, packed_records::word_field, render_record, spatial_requests, task_requests, wide, words,
+  wrong,
 };
 
 pub(crate) enum ParsedInputRecord {
@@ -24,6 +26,7 @@ pub(crate) enum ParsedInputRecord {
   Melee(MeleeTaskParameters),
   IkPointAt(IkPointAtParameters),
   TrackedLookup(TrackedLookupRecord),
+  Render(RenderRecordParameters),
 }
 
 fn interaction(record: &Object<'_>) -> rquickjs::Result<InteractionActionSettings<CString>> {
@@ -74,6 +77,7 @@ impl ParsedInputRecord {
       InputRecord::MeleeTaskParameters => Self::Melee(task_requests::melee(record)?),
       InputRecord::IkPointAtParameters => Self::IkPointAt(task_requests::point_at(record)?),
       InputRecord::TrackedLookupRecord => Self::TrackedLookup(descriptors::tracked_lookup(record)?),
+      InputRecord::RenderRecordParameters => Self::Render(render_record::parse(record)?),
     })
   }
 
@@ -91,6 +95,7 @@ impl ParsedInputRecord {
       Self::Melee(record) => record.prepare(),
       Self::IkPointAt(record) => record.prepare(),
       Self::TrackedLookup(record) => record.prepare(),
+      Self::Render(record) => record.prepare(),
     }
   }
 }

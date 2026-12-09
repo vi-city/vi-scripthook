@@ -116,6 +116,7 @@ pub enum InputRecord {
   MeleeTaskParameters,
   IkPointAtParameters,
   TrackedLookupRecord,
+  RenderRecordParameters,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

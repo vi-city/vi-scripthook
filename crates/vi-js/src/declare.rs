@@ -128,9 +128,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
     }
   }
   let mut text = String::from(BUILTIN_TYPES);
-  append_descriptor_types(&mut text, &input_records);
-  append_spatial_request_types(&mut text, &input_records);
-  append_task_request_types(&mut text, &input_records);
+  append_input_record_types(&mut text, &input_records);
   if has_event_start_data {
     text.push_str(
       "type EventStartData = {\n  triggerType: number; contentId: Guid128 | null; eventVariant: number; eventType: number;\n  eventSubtype: number; playthroughId: bigint | number; missionGiver: number; launchMethod: number; vehicleName: number;\n};\n",
@@ -197,9 +195,21 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
     | InputRecord::EntityOrPositionSpatialRequest
     | InputRecord::SpatialCollectionRequest
     | InputRecord::VolumeLockRequest
-    | InputRecord::IkPointAtParameters => &[ENTITY],
+    | InputRecord::IkPointAtParameters
+    | InputRecord::RenderRecordParameters => &[ENTITY],
     InputRecord::MeleeTaskParameters => &[ENTITY, Value::Opaque { name: "ped", cells: 2 }],
     _ => &[],
+  }
+}
+
+fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>) {
+  append_descriptor_types(text, records);
+  append_spatial_request_types(text, records);
+  append_task_request_types(text, records);
+  if records.contains(&InputRecord::RenderRecordParameters) {
+    text.push_str(
+      "type RenderRecordParameters = {\n  renderKey: number; entity: Entity | null;\n  position: Vector3; direction: Vector3; up: Vector3; size: Vector3;\n  color: readonly [red: number, green: number, blue: number, alpha: number];\n  float6c: number; float70: number; flag74: boolean; flag75: boolean; flag76: boolean; flag77: boolean;\n  byte79: number; byte7a: number;\n};\n",
+    );
   }
 }
 

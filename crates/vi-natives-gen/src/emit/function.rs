@@ -92,7 +92,8 @@ fn param_type(passed: &Passed) -> String {
         | InputRecord::EntityOrPositionSpatialRequest
         | InputRecord::MeleeTaskParameters
         | InputRecord::IkPointAtParameters
-        | InputRecord::TrackedLookupRecord => {
+        | InputRecord::TrackedLookupRecord
+        | InputRecord::RenderRecordParameters => {
           return format!("&crate::{record:?}");
         }
       };

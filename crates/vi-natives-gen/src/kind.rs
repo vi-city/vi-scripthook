@@ -93,6 +93,7 @@ pub enum InputRecord {
   MeleeTaskParameters,
   IkPointAtParameters,
   TrackedLookupRecord,
+  RenderRecordParameters,
 }
 
 impl InputRecord {
@@ -106,6 +107,7 @@ impl InputRecord {
       Self::MeleeTaskParameters => 68,
       Self::SpatialCollectionRequest => 72,
       Self::VolumeLockRequest | Self::IkPointAtParameters => 76,
+      Self::RenderRecordParameters => 128,
     }
   }
 }
@@ -246,6 +248,7 @@ fn shape(layout: Layout) -> Shape {
     "meleeTaskParameters" => Shape::InputRecord(InputRecord::MeleeTaskParameters),
     "ikPointAtParameters" => Shape::InputRecord(InputRecord::IkPointAtParameters),
     "trackedLookupRecord" => Shape::InputRecord(InputRecord::TrackedLookupRecord),
+    "renderRecordParameters" => Shape::InputRecord(InputRecord::RenderRecordParameters),
     "itemInteractionStartParameters" => Shape::Plain(Plain::ItemInteractionStartParameters),
     "shapeTestEntityList" => Shape::EntityList,
     name if NUMBERS.contains(&name) => int(32, true),

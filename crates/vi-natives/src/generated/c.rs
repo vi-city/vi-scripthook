@@ -9337,8 +9337,10 @@ pub unsafe fn create_registry_entry_with_handle_and_index(reserved: u32, handle:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn create_render_record_from_parameters(parameters: *const ::core::ffi::c_void) -> i32 {
-  let mut __args = [parameters as u64];
+pub unsafe fn create_render_record_from_parameters(parameters: &crate::RenderRecordParameters) -> i32 {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0xD5FD8059A5ADD7F7, &mut __args, &mut __ret) };

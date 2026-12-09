@@ -2,6 +2,8 @@ use std::ffi::CStr;
 
 use crate::{VmString, records::pair};
 
+const RECORD_CELLS: usize = 16;
+
 pub struct InteractionActionSettings<T> {
   /// Four DWORDs at byte offsets 0, 4, 8 and 12.
   pub fields: [u32; 4],
@@ -29,13 +31,13 @@ enum Nested<'a> {
 }
 
 pub struct PreparedInputRecord<'a> {
-  cells: [u64; 10],
+  cells: [u64; RECORD_CELLS],
   nested: [Option<(usize, Nested<'a>)>; 2],
 }
 
 // Task-slot and spatial requests include aligned vectors (build 1.0.2.1, 0x14450FEE0 and 0x141D5B2D0).
 #[repr(C, align(16))]
-pub struct InputRecordCells([u64; 10]);
+pub struct InputRecordCells([u64; RECORD_CELLS]);
 
 impl InputRecordCells {
   pub fn as_ptr(&self) -> *const u64 {
@@ -59,7 +61,7 @@ impl PreparedInputRecord<'_> {
 
 impl PreparedInputRecord<'static> {
   pub(crate) fn plain<const N: usize>(prefix: [u64; N]) -> Self {
-    let mut cells = [0; 10];
+    let mut cells = [0; RECORD_CELLS];
     cells[..N].copy_from_slice(&prefix);
     Self {
       cells,
@@ -77,15 +79,16 @@ impl<T: AsRef<CStr>> InteractionActionSettings<T> {
   pub fn prepare(&self) -> PreparedInputRecord<'_> {
     // Build 1.0.2.1, 0x1436D0780 copies the text into the action and clears the borrowed pointer.
     let [dword0, dword4, dword8, dword_c] = self.fields;
+    let mut cells = [0; RECORD_CELLS];
+    cells[0] = pair(dword0, dword4);
+    cells[1] = pair(dword8, dword_c);
+    let text = self
+      .text
+      .as_ref()
+      .map(|text| (2, Nested::Text(VmString::new(text.as_ref()))));
     PreparedInputRecord {
-      cells: [pair(dword0, dword4), pair(dword8, dword_c), 0, 0, 0, 0, 0, 0, 0, 0],
-      nested: [
-        None,
-        self
-          .text
-          .as_ref()
-          .map(|text| (2, Nested::Text(VmString::new(text.as_ref())))),
-      ],
+      cells,
+      nested: [None, text],
     }
   }
 }

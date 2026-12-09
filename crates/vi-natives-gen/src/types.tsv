@@ -278,6 +278,7 @@ registryAggregateResult	5	40
 registryComponentData	2	16
 registryEntryIdCellSpan	2	16
 registryEntryIndex	1	8
+renderRecordParameters	16	128
 requestSlotConfiguration	8	64
 rigidTransform	4	32
 routeProjectionRequest	11	84

@@ -22,6 +22,7 @@
 mod descriptors;
 mod input_records;
 mod packed_records;
+mod render_record;
 mod shape_tests;
 mod spatial_requests;
 mod task_requests;
