@@ -5414,8 +5414,8 @@ pub unsafe fn try_copy_entity_last_linked_record(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_copy_keyed_combat_context_data(entry_key: u32, destination: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [u64::from(entry_key), destination as u64];
+pub unsafe fn try_copy_keyed_combat_context_data(entry_key: u32, destination: &mut crate::CombatContextData) -> bool {
+  let mut __args = [u64::from(entry_key), destination.reset() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x3E488E76D2A7A0E1, &mut __args, &mut __ret) };
@@ -5447,9 +5447,9 @@ pub unsafe fn try_copy_keyed_record_entry_array(entry_key: u32, key_code_info: &
 pub unsafe fn try_copy_scoped_combat_context_data(
   entry_key: u32,
   context_key: u32,
-  destination: *mut ::core::ffi::c_void,
+  destination: &mut crate::CombatContextData,
 ) -> bool {
-  let mut __args = [u64::from(entry_key), u64::from(context_key), destination as u64];
+  let mut __args = [u64::from(entry_key), u64::from(context_key), destination.reset() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x046647A0E676706E, &mut __args, &mut __ret) };

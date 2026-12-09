@@ -20,8 +20,9 @@
 //! - The signature is the prototype's, worked out from the game's handler and the scripts that call it. A wrong one
 //!   makes the handler read cells that were not passed or write more than was reserved.
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
-//! - Keep managed outputs, such as the object reference from `GET_ENTITY_FACTION_TRACE_INFO`, rooted for the call and
-//!   any subsequent read. The JS bridge uses the host's managed output scope and copies the fields.
+//! - Keep managed outputs, including the faction trace object and the arrays in a combat context, rooted for the call
+//!   and any subsequent read. Combat context commands need a thread whose program has their array element type. The JS
+//!   bridge uses the host's managed output scope and copies the fields.
 
 mod buffer;
 mod descriptors;
@@ -63,9 +64,9 @@ pub use invoker::{
 };
 pub use physical_attachment::{AttachmentBone, AttachmentRotationOrder, PhysicalAttachmentParameters};
 pub use records::{
-  CameraStateRecord, EventStartData, InteractionTargetState, KeyCodeInfo, KeyedRecordData, KeyedRecordState,
-  PedInteractionTask, ScopedPlacement, SharedState24, SkyCameraSwitchParameters, SpatialContextPositions,
-  UiQueueMessage, VolumeComponent30Data, WorldSample,
+  CameraStateRecord, CombatContextData, EventStartData, InteractionTargetState, KeyCodeInfo, KeyedRecordData,
+  KeyedRecordState, PedInteractionTask, ScopedPlacement, SharedState24, SkyCameraSwitchParameters,
+  SpatialContextPositions, UiQueueMessage, VolumeComponent30Data, WorldSample,
 };
 pub use render_record::RenderRecordParameters;
 pub use scoped_options::{ScopedMarkerVariant, ScopedRecordOptions, ScopedRecordSlot, ScopedRecordTarget};

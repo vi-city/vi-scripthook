@@ -2,18 +2,17 @@
 
 #![allow(unsafe_code)]
 
-use std::{fmt, slice};
-
 use rquickjs::{Array, Ctx, Object, Value};
 use vi_natives::signature::Value as Kind;
 
+use super::managed_output::{CopyError, copy_words, field};
 use crate::marshal;
 
 pub(super) struct FactionTrace {
   key: u32,
   related_entity: [u64; 2],
   trace_type: u32,
-  entry_ids: Vec<i32>,
+  entry_ids: Vec<u32>,
   position: [f32; 3],
   value56: f32,
   value60: f32,
@@ -25,30 +24,13 @@ pub(super) struct FactionTrace {
   byte80: u8,
 }
 
-#[derive(Debug)]
-pub(super) enum CopyError {
-  MissingObject,
-  InvalidArray,
-  Allocation,
-}
-
-impl fmt::Display for CopyError {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.write_str(match self {
-      Self::MissingObject => "Faction trace native returned success without an object",
-      Self::InvalidArray => "Faction trace native returned an invalid entry ID array",
-      Self::Allocation => "Could not allocate the faction trace entry ID copy",
-    })
-  }
-}
-
 impl FactionTrace {
   /// # Safety
   /// The address came from a successful faction trace call. The host keeps the object and children live
   /// throughout the copy.
   pub(super) unsafe fn copy_from_vm(address: u64) -> Result<Self, CopyError> {
     if address == 0 {
-      return Err(CopyError::MissingObject);
+      return Err(CopyError::MissingFactionTrace);
     }
     let object = address as *const u8;
     // SAFETY: Build 1.0.2.1 worker 0x142081F90 writes these fields into type 0x3A3787CB7465F00C.
@@ -57,7 +39,7 @@ impl FactionTrace {
         key: field(object, 8),
         related_entity: field(object, 12),
         trace_type: field(object, 28),
-        entry_ids: copy_entries(field(object, 32))?,
+        entry_ids: copy_words(field(object, 32))?,
         position: field(object, 40),
         value56: field(object, 56),
         value60: field(object, 60),
@@ -75,7 +57,7 @@ impl FactionTrace {
     let record = Object::new(ctx.clone())?;
     let entries = Array::new(ctx.clone())?;
     for (index, id) in self.entry_ids.into_iter().enumerate() {
-      entries.set(index, id)?;
+      entries.set(index, id as i32)?;
     }
     let position = Object::new(ctx.clone())?;
     let [x, y, z] = self.position;
@@ -107,33 +89,4 @@ impl FactionTrace {
     record.set("byte80", self.byte80)?;
     Ok(record.into_value())
   }
-}
-
-/// # Safety
-/// The field is readable and initialized with a bit pattern valid for `T`.
-unsafe fn field<T: Copy>(object: *const u8, offset: usize) -> T {
-  // SAFETY: the caller vouches for the bounds and representation.
-  unsafe { object.add(offset).cast::<T>().read_unaligned() }
-}
-
-/// # Safety
-/// A non-null array is the live array written by the faction trace native.
-unsafe fn copy_entries(array: *const u8) -> Result<Vec<i32>, CopyError> {
-  if array.is_null() {
-    return Ok(Vec::new());
-  }
-  // SAFETY: 0x1451A4400 on build 1.0.2.1 writes this header. 0x140E5EEE0 appends 4-byte entries at +0x28 for this
-  // native.
-  let (count, capacity, stride, flags): (u32, u32, u32, u8) =
-    unsafe { (field(array, 8), field(array, 12), field(array, 16), field(array, 20)) };
-  if count > capacity || stride != 4 || flags & 1 != 0 {
-    return Err(CopyError::InvalidArray);
-  }
-  let count = count as usize;
-  let mut entries = Vec::new();
-  entries.try_reserve_exact(count).map_err(|_| CopyError::Allocation)?;
-  // SAFETY: the aligned VM array has `count` initialized 4-byte entries in its inline payload.
-  let source = unsafe { slice::from_raw_parts(array.add(40).cast::<i32>(), count) };
-  entries.extend_from_slice(source);
-  Ok(entries)
 }

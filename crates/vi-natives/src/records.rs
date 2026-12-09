@@ -409,3 +409,18 @@ impl WorldSample {
 pub(crate) fn pair(low: u32, high: u32) -> u64 {
   u64::from(low) | (u64::from(high) << 32)
 }
+/// Build 1.0.2.1 type 0x89C190AC1B5F4408, written by 0x142E88E50.
+#[repr(C, align(16))]
+#[derive(Default)]
+pub struct CombatContextData([u64; 16]);
+
+impl CombatContextData {
+  pub fn cells(&self) -> &[u64; 16] {
+    &self.0
+  }
+
+  pub(crate) fn reset(&mut self) -> *mut u64 {
+    self.0.fill(0);
+    self.0.as_mut_ptr()
+  }
+}

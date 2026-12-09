@@ -13,7 +13,8 @@ thread_local! {
   static TRACE: Cell<u64> = const { Cell::new(0) };
 }
 
-fn scope(call: &mut dyn FnMut()) {
+fn scope(kind: vi_natives::signature::ManagedOutput, call: &mut dyn FnMut()) {
+  assert_eq!(kind, vi_natives::signature::ManagedOutput::FactionTrace);
   let mut entries = [0u64; 6];
   entries[1] = (2u64 << 32) | 2;
   entries[2] = 4;

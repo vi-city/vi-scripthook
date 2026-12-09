@@ -162,7 +162,8 @@ fn parameter_notes(native: &NativeInfo) -> Vec<(String, String)> {
           access: Access::Out, ..
         }
         | Param::Pointer
-        | Param::ByteBufferOut { .. } => return None,
+        | Param::ByteBufferOut { .. }
+        | Param::CombatContextOut => return None,
         Param::Reference {
           pointee,
           access: Access::In,
@@ -191,6 +192,7 @@ fn return_note(native: &NativeInfo) -> Option<String> {
         ..
       } => Some(value_note(pointee)),
       Param::ByteBufferOut { .. } => Some("a Uint8Array".to_owned()),
+      Param::CombatContextOut => Some("copied combat context data or null".to_owned()),
       _ => None,
     })
     .collect();

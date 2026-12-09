@@ -109,6 +109,7 @@ fn param_type(passed: &Passed) -> String {
       format!("&crate::{record:?}<impl AsRef<{nested}>>")
     }
     Param::ByteBufferOut { .. } => "&mut [u8]".to_owned(),
+    Param::CombatContextOut => "&mut crate::CombatContextData".to_owned(),
     Param::ShapeTestEntityList => "&crate::ShapeTestEntityList".to_owned(),
     Param::EntityReference => "&crate::EntityReference".to_owned(),
     Param::PackedHash32Array => "&crate::PackedHash32Array".to_owned(),
@@ -253,6 +254,7 @@ fn pass(passed: &Passed, index: usize) -> Passing {
       after: Vec::new(),
     },
     Param::ByteBufferOut { .. } => one(format!("{name}.as_mut_ptr() as u64")),
+    Param::CombatContextOut => one(format!("{name}.reset() as u64")),
     Param::ShapeTestEntityList => one(format!("{name}.as_ptr() as u64")),
     Param::EntityReference => one(format!("{name}.as_ptr() as u64")),
     Param::PackedHash32Array => one(format!("{name}.as_ptr() as u64")),

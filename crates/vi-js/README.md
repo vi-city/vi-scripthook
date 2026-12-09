@@ -248,6 +248,12 @@ For `in` and `inout`, `undefined` and `null` stand for a value that is all zero.
 call inside a verified VM dispatch tick. A host using its own invoker must supply a managed output scope for
 the bridge to call it.
 
+`natives.tryCopyKeyedCombatContextData(entryKey)` and
+`natives.tryCopyScopedCombatContextData(entryKey, contextKey)` return `[found, context]`.
+A miss writes `[false, null]`. The context includes three copied DWORD arrays, and `words` gives other observed
+scalar fields by their byte offsets. These calls require the array element type to be available to the active
+script program.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

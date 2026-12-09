@@ -47,6 +47,7 @@ fn parameter(passed: &Passed) -> String {
     Param::SpecialAbilitySlot => "P::SpecialAbilitySlot".to_owned(),
     Param::ScopedRecordSlot => "P::ScopedRecordSlot".to_owned(),
     Param::ByteBufferOut { length_parameter } => format!("P::ByteBufferOut {{ length_parameter: {length_parameter} }}"),
+    Param::CombatContextOut => "P::CombatContextOut".to_owned(),
     Param::Pointer { .. } => "P::Pointer".to_owned(),
     Param::Reference { pointee, bytes, access } => format!(
       "P::Reference {{ pointee: {}, bytes: {bytes}, access: A::{access:?} }}",

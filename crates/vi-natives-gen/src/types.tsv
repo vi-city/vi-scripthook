@@ -14,6 +14,7 @@ cameraStateRecord	4	32
 cameraVectorPairBlendData	5	40
 catalogItemDetails	11	88
 cell	1	-
+combatContextData	16	128
 character	2	16
 characterAppearanceHandle	2	12
 characterSwitchPedPair	5	36

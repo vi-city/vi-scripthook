@@ -142,6 +142,7 @@ pub enum Param {
   ShapeTestEntityList,
   SpecialAbilitySlot,
   ScopedRecordSlot,
+  CombatContextOut,
   ByteBufferOut {
     length_parameter: usize,
   },
@@ -218,6 +219,7 @@ enum Shape {
   InputRecord(InputRecord),
   EntityReference,
   InputCell(Param),
+  CombatContextOut,
   Address,
 }
 
@@ -233,6 +235,7 @@ fn shape(layout: Layout) -> Shape {
     "void" => Shape::Void,
     "vmString" => Shape::Text,
     "cString" | "nativeDataPointer" => Shape::Address,
+    "combatContextData" => Shape::CombatContextOut,
     "bool" | "bool32" => Shape::Plain(Plain::Bool),
     "int8" => int(8, true),
     "int16" => int(16, true),
@@ -311,9 +314,11 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::Plain(plain) => plain.cells(),
     Shape::Text | Shape::Address | Shape::InputCell(_) | Shape::EntityReference => 1,
     Shape::InputRecord(record) => record.bytes().div_ceil(8),
+    Shape::CombatContextOut => 16,
   };
   let valid_bytes = match shape {
     Shape::InputRecord(record) => layout.reference_bytes == Some(record.bytes()),
+    Shape::CombatContextOut => layout.reference_bytes == Some(128),
     Shape::EntityReference => layout.reference_bytes == Some(8),
     Shape::InputCell(Param::ShapeTestEntityList | Param::PackedHash32Array) => layout.reference_bytes.is_none(),
     Shape::InputCell(Param::SpecialAbilitySlot | Param::ScopedRecordSlot) => layout.reference_bytes == Some(4),
@@ -403,9 +408,23 @@ fn sized_output_buffer(parameter: &Parameter, parameters: &[Parameter], length: 
   }
 }
 
+fn combat_context_output(parameter: &Parameter) -> Result<Param, KindError> {
+  if parameter.direction == Some(Direction::Out) && !parameter.nullable && parameter.byte_length_parameter.is_none() {
+    Ok(Param::CombatContextOut)
+  } else {
+    Err(KindError {
+      ty: parameter.ty.clone(),
+      problem: Problem::OutputOnly,
+    })
+  }
+}
+
 pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter]) -> Result<Param, KindError> {
   let ty = parameter.ty.as_str();
   let (layout, shape) = known(layouts, ty)?;
+  if matches!(shape, Shape::CombatContextOut) {
+    return combat_context_output(parameter);
+  }
   if let Shape::InputCell(kind) = shape {
     return if parameter.direction.is_none() && parameter.byte_length_parameter.is_none() && !parameter.nullable {
       Ok(kind)
@@ -464,6 +483,10 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
   match shape {
     Shape::Plain(plain) => Ok(Param::Plain(plain)),
     Shape::Text => Ok(Param::Text),
+    Shape::CombatContextOut => Err(KindError {
+      ty: ty.to_owned(),
+      problem: Problem::OutputOnly,
+    }),
     Shape::InputRecord(_) | Shape::EntityReference => Err(input_record_reference(ty)),
     Shape::InputCell(_) => Err(KindError {
       ty: ty.to_owned(),
@@ -482,6 +505,12 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
 pub fn ret(layouts: &Layouts, ty: &str) -> Result<Ret, KindError> {
   Ok(match known(layouts, ty)?.1 {
     Shape::Void => Ret::Void,
+    Shape::CombatContextOut => {
+      return Err(KindError {
+        ty: ty.to_owned(),
+        problem: Problem::OutputOnly,
+      });
+    }
     Shape::Plain(Plain::TaggedParameterRecord) => {
       return Err(KindError {
         ty: ty.to_owned(),

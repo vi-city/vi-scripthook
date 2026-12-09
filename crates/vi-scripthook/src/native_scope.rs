@@ -2,19 +2,30 @@
 
 #![allow(unsafe_code)]
 
-use std::{arch::asm, cell::Cell, ptr};
+use std::{arch::asm, cell::Cell, mem, ptr, sync::OnceLock};
 
 use vi_core::{pe::ImageView, vm};
+use vi_natives::signature::ManagedOutput;
 
 thread_local! {
   static IN_DISPATCH_TICK: Cell<bool> = const { Cell::new(false) };
 }
 
-pub(crate) fn register(image: &ImageView<'_>) {
+type FindType = unsafe extern "win64" fn(*const u8, u64) -> *const u8;
+
+struct CombatTypes {
+  base: usize,
+  find_type: FindType,
+}
+
+static COMBAT_TYPES: OnceLock<CombatTypes> = OnceLock::new();
+
+pub(crate) fn register(base: usize, image: &ImageView<'_>) {
   if !vm::supports_native_stack_roots(image) {
     tracing::warn!("managed native outputs are unavailable on this image");
     return;
   }
+  CombatTypes::register(base, image);
   // SAFETY: the verified VM can scan the native stack. The callback runs only inside a dispatch tick with an
   // active GC read gate, and the native depth stays positive for the whole callback.
   if let Err(error) = unsafe { vi_natives::set_managed_output_scope(run) } {
@@ -35,12 +46,12 @@ pub(crate) fn during_dispatch_tick(tick: impl FnOnce()) {
   tick();
 }
 
-fn run(call: &mut dyn FnMut()) {
+fn run(output: ManagedOutput, call: &mut dyn FnMut()) {
   if !IN_DISPATCH_TICK.get() {
     return;
   }
   // SAFETY: `register` checked this build and the dispatch detour is executing on the VM's thread.
-  let Some(_depth) = (unsafe { NativeDepth::enter() }) else {
+  let Some(_depth) = (unsafe { NativeDepth::enter(output) }) else {
     return;
   };
   call();
@@ -54,7 +65,7 @@ struct NativeDepth {
 impl NativeDepth {
   /// # Safety
   /// The caller is in a dispatch tick on a game thread whose TLS accesses have been verified.
-  unsafe fn enter() -> Option<Self> {
+  unsafe fn enter(output: ManagedOutput) -> Option<Self> {
     // Build 1.0.2.1, dispatcher 0x143DE22E3 and GC read gate 0x140671607.
     const ACTIVE_VM: usize = 0x1470;
     const VM_ID: usize = 0x3988;
@@ -70,8 +81,7 @@ impl NativeDepth {
     }
     // SAFETY: the dispatch on this thread initializes slot zero before entering the handler.
     let tls = unsafe { tls_slots.read() };
-    // SAFETY: the dispatcher is on the verified thread, with its initialized game TLS.
-    if tls.is_null() || !unsafe { has_current_script(tls) } {
+    if tls.is_null() {
       return None;
     }
     // SAFETY: the verified game TLS has an optional pointer to the current VM's state.
@@ -95,6 +105,10 @@ impl NativeDepth {
     if reading <= 0 {
       return None;
     }
+    // SAFETY: the verified VM read gate is held on the active dispatch thread.
+    if !unsafe { current_script_supports(tls, output) } {
+      return None;
+    }
     // SAFETY: the TLS counter is owned by this thread and its address remains valid through the callback.
     let previous = unsafe { counter.read() };
     if !(0..i32::MAX).contains(&previous) {
@@ -108,19 +122,79 @@ impl NativeDepth {
 
 /// # Safety
 /// `tls` is the game TLS of the active dispatch thread.
-unsafe fn has_current_script(tls: *const u8) -> bool {
+unsafe fn current_script_supports(tls: *const u8, output: ManagedOutput) -> bool {
   // SAFETY: build 1.0.2.1 lookup 0x144F61F00 reads the current script through this TLS field.
   let script = unsafe { tls.add(0x1478).cast::<*const u8>().read() };
   if script.is_null() {
     return false;
   }
-  // SAFETY: the current script lives on the dispatch thread and holds its registered program at +8.
-  let program = unsafe { script.add(8).cast::<*const u8>().read() };
-  if program.is_null() {
+  // SAFETY: the current context holds its live script thread at +8.
+  let thread = unsafe { script.add(8).cast::<*const u8>().read() };
+  if thread.is_null() {
     return false;
   }
-  // SAFETY: the current program stays live while the script executes. The registry ID is at +0x348.
-  unsafe { program.add(0x348).cast::<u32>().read() != 0 }
+  // SAFETY: 0x144F61F00 gets the current thread's registry ID at +0x348.
+  if unsafe { thread.add(0x348).cast::<u32>().read() } == 0 {
+    return false;
+  }
+  match output {
+    ManagedOutput::FactionTrace => true,
+    // SAFETY: this is the live thread of the active dispatch, with its VM read gate held.
+    ManagedOutput::CombatContext => COMBAT_TYPES
+      .get()
+      .is_some_and(|types| unsafe { types.available(thread) }),
+  }
+}
+
+impl CombatTypes {
+  fn register(base: usize, image: &ImageView<'_>) {
+    let Some(rva) = vm::combat_context_type_lookup(image) else {
+      return;
+    };
+    // SAFETY: the verified image contains this routine, and it stays mapped throughout runtime.
+    let find_type = unsafe { mem::transmute::<usize, FindType>(base + rva as usize) };
+    if COMBAT_TYPES.set(Self { base, find_type }).is_err() {
+      tracing::warn!("combat context type lookup is already registered");
+    }
+  }
+
+  /// # Safety
+  /// The thread is the registered active script on this OS thread, with the VM read gate held.
+  unsafe fn available(&self, thread: *const u8) -> bool {
+    const ELEMENT_HASH: u64 = 0xFB9E_D3D4_10ED_B0D9;
+    // SAFETY: build 1.0.2.1 script thread vtable 0x146308290 has the always-true predicate at +0x58.
+    // 0x144F61E80 only supplies the thread ID for an eligible thread, and ignores state 7.
+    let pool_thread = unsafe { thread.cast::<usize>().read() } == self.base + 0x0630_8290;
+    if !pool_thread || unsafe { thread.add(0x344).read() } >= 4 {
+      return false;
+    }
+    // SAFETY: serializer 0x142E88E50 reads its descriptor cache and the retained program from this thread.
+    let (cached, program) = unsafe {
+      (
+        thread.add(0x268).cast::<*const u8>().read(),
+        thread.add(0x270).cast::<*const u8>().read(),
+      )
+    };
+    let descriptor = if !cached.is_null() {
+      cached
+    } else {
+      // SAFETY: the active thread retains the linked program. This vtable's import accessor is read-only.
+      if program.is_null() || unsafe { program.cast::<usize>().read() } != self.base + 0x0654_FD08 {
+        return false;
+      }
+      // SAFETY: the program, its imports, and the code and ABI of the read-only lookup have been verified.
+      unsafe { (self.find_type)(program, ELEMENT_HASH) }
+    };
+    if descriptor.is_null() {
+      return false;
+    }
+    // SAFETY: a cached or resolved descriptor remains live with the active program.
+    unsafe {
+      descriptor.add(0x10).cast::<u64>().read() == ELEMENT_HASH
+        && descriptor.add(0x70).cast::<u16>().read() == 4
+        && descriptor.add(8).cast::<u64>().read() == 0x21
+    }
+  }
 }
 
 impl Drop for NativeDepth {
