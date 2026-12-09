@@ -3,6 +3,14 @@ type Vector2 = { x: number; y: number };
 type Vector3 = { x: number; y: number; z: number };
 /** Four numbers: a quaternion is one. */
 type Vector4 = { x: number; y: number; z: number; w: number };
+type GpsDestination =
+  | { kind: \"position\"; position: Vector3; entity?: Entity | null }
+  | { kind: \"blip\"; blip: number }
+  | { kind: \"points\"; points: readonly Vector3[]; routeOption?: boolean };
+type GpsRequest = {
+  slot: 0 | 1 | 2 | 3; destination: GpsDestination;
+  style?: number; options?: number; flags?: ScriptContextSlotFlags;
+};
 type AnimationData = {
   dictionary: number; clip: number; startPhase?: number; scalar14?: number; scalar18?: number;
   tag1C?: number; blendIn?: number; blendOut?: number; duration?: number; options34?: number;

@@ -50,6 +50,7 @@ fn parameter(passed: &Passed) -> String {
     Param::ScopedRecordSlot => "P::ScopedRecordSlot".to_owned(),
     Param::NetworkEntryIndex => "P::NetworkEntryIndex".to_owned(),
     Param::AnimationData => "P::AnimationData".to_owned(),
+    Param::GpsRequest => "P::GpsRequest".to_owned(),
     Param::ByteBufferOut { length_parameter } => format!("P::ByteBufferOut {{ length_parameter: {length_parameter} }}"),
     Param::ManagedOut(record) => format!(
       "P::Managed {{ output: crate::signature::ManagedOutput::{record:?}, access: A::{:?} }}",

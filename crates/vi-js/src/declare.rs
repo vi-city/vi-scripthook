@@ -144,7 +144,7 @@ pub fn types<'a>(natives: impl IntoIterator<Item = &'a NativeInfo>) -> String {
 
 fn extra_parameter_type(param: Param) -> Option<Value> {
   let name = match param {
-    Param::ShapeTestEntityList | Param::EntityReference => "entity",
+    Param::ShapeTestEntityList | Param::EntityReference | Param::GpsRequest => "entity",
     Param::Managed {
       output: ManagedOutput::NetworkEntryGroupDetails,
       ..
@@ -402,6 +402,7 @@ fn passed<'a>(parameters: impl IntoIterator<Item = &'a Parameter>) -> Option<(Ve
       Param::SpecialAbilitySlot | Param::ScopedRecordSlot => taken.push((name, "0 | 1".to_owned(), true)),
       Param::NetworkEntryIndex => taken.push((name, "number".to_owned(), true)),
       Param::AnimationData => taken.push((name, "AnimationData".to_owned(), true)),
+      Param::GpsRequest => taken.push((name, "GpsRequest".to_owned(), true)),
       Param::ByteBufferOut { .. } => written.push("Uint8Array".to_owned()),
       Param::Managed { output, access } => {
         if access == Access::InOut {

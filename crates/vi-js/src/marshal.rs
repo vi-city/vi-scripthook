@@ -410,11 +410,30 @@ fn dword_tuple<const N: usize>(record: &Object<'_>, field: &str) -> rquickjs::Re
 
 fn entity_field(record: &Object<'_>, field: &str) -> rquickjs::Result<Option<vi_natives::types::Entity>> {
   let value: Value<'_> = record.get(field)?;
+  entity_value(record, field, &value)
+}
+
+pub(crate) fn optional_entity_field(
+  record: &Object<'_>,
+  field: &str,
+) -> rquickjs::Result<Option<vi_natives::types::Entity>> {
+  let value: Value<'_> = record.get(field)?;
+  if value.is_undefined() {
+    return Ok(None);
+  }
+  entity_value(record, field, &value)
+}
+
+fn entity_value(
+  record: &Object<'_>,
+  field: &str,
+  value: &Value<'_>,
+) -> rquickjs::Result<Option<vi_natives::types::Entity>> {
   if value.is_null() {
     return Ok(None);
   }
   let mut cells = Cells::new();
-  if value.is_undefined() || push_opaque(&value, 2, &mut cells).is_none() {
+  if value.is_undefined() || push_opaque(value, 2, &mut cells).is_none() {
     return Err(wrong(record.ctx(), field, "an Entity or null"));
   }
   Ok(Some(vi_natives::types::Entity([cells[0], cells[1]])))

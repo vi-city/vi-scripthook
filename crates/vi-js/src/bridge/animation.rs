@@ -3,24 +3,12 @@ use vi_natives::{AnimationData, Vector3};
 
 use crate::marshal;
 
-pub(super) fn lay<'js>(
-  ctx: &Ctx<'js>,
-  name: &str,
-  given: Option<&Value<'js>>,
-  data: &mut Option<Box<AnimationData>>,
-) -> rquickjs::Result<()> {
-  if data.is_some() {
-    return Err(Exception::throw_message(
-      ctx,
-      "Multiple AnimationData arguments in one call are unsupported",
-    ));
-  }
+pub(super) fn read<'js>(ctx: &Ctx<'js>, name: &str, given: Option<&Value<'js>>) -> rquickjs::Result<AnimationData> {
   let object = given
     .and_then(Value::as_object)
     .filter(|object| !object.is_array())
     .ok_or_else(|| Exception::throw_type(ctx, &format!("{name}: expected an AnimationData object")))?;
-  *data = Some(Box::new(parse(ctx, object)?));
-  Ok(())
+  parse(ctx, object)
 }
 
 fn parse<'js>(ctx: &Ctx<'js>, object: &Object<'js>) -> rquickjs::Result<AnimationData> {
@@ -132,20 +120,4 @@ fn wide_flags(value: &Value<'_>) -> Option<u64> {
     return None;
   }
   marshal::wide(value)
-}
-
-pub(super) fn with_argument<T>(
-  ctx: &Ctx<'_>,
-  animation: Option<(usize, &AnimationData)>,
-  cells: &mut [u64],
-  call: impl FnOnce(&mut [u64]) -> rquickjs::Result<T>,
-) -> rquickjs::Result<T> {
-  let Some((slot, data)) = animation else {
-    return call(cells);
-  };
-  vi_natives::with_animation_data(data, |object| {
-    cells[slot] = object.as_cell();
-    call(cells)
-  })
-  .ok_or_else(|| Exception::throw_message(ctx, "AnimationData is unavailable on this script thread"))?
 }

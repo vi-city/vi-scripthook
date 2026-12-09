@@ -5,7 +5,7 @@
 use std::{arch::asm, cell::Cell, mem, ptr, sync::OnceLock};
 
 use vi_core::{pe::ImageView, vm};
-use vi_natives::{AnimationData, signature::ManagedOutput};
+use vi_natives::{AnimationData, GpsDestination, signature::ManagedOutput};
 
 thread_local! {
   static IN_TICK: Cell<bool> = const { Cell::new(false) };
@@ -89,6 +89,23 @@ fn animation_data(data: &AnimationData, call: &mut dyn FnMut(u64)) {
   };
   // SAFETY: the descriptor and read gate were checked on this thread and the native depth guard keeps roots active.
   unsafe { crate::managed::with_animation_object(descriptor, data, call) };
+}
+
+pub(crate) struct GpsTypes {
+  pub request: *const u8,
+  pub flags: *const u8,
+  pub destination: *const u8,
+  pub vector: Option<*const u8>,
+}
+
+pub(crate) fn with_gps_types<T>(destination: &GpsDestination, call: impl FnOnce(GpsTypes) -> T) -> Option<T> {
+  if !in_tick() {
+    return None;
+  }
+  let types = SCRIPT_TYPES.get()?;
+  // SAFETY: registration verified native roots, and the VM tick has its current script and GC read gate.
+  let (_depth, descriptors) = unsafe { NativeDepth::enter(|thread| types.gps(thread, destination)) }?;
+  Some(call(descriptors))
 }
 
 struct NativeDepth {
@@ -239,6 +256,39 @@ impl ScriptTypes {
     let descriptor = unsafe { self.descriptor(thread, layout, false) }?;
     // SAFETY: the program retains the descriptor. The allocator at 0x145369284 gets log2 alignment from +0x72.
     (unsafe { descriptor.add(0x72).read() } == 4).then_some(descriptor)
+  }
+
+  /// # Safety
+  /// The thread is the registered active script, with the VM read gate held on this OS thread.
+  unsafe fn gps(&self, thread: *const u8, destination: &GpsDestination) -> Option<GpsTypes> {
+    // Core program 0x48391B87 types 1042, 3763, 2420, 2460, 1359 and 2195, respectively.
+    let find = |hash, bytes, gc, alignment| {
+      // SAFETY: the caller established the current script thread and keeps its GC read gate.
+      let descriptor = unsafe { self.descriptor(thread, TypeLayout { hash, bytes, gc }, false) }?;
+      // SAFETY: the live program retains the descriptor. The allocator reads log2 alignment at +0x72.
+      (unsafe { descriptor.add(0x72).read() } == alignment).then_some(descriptor)
+    };
+    let layout = match destination {
+      GpsDestination::Position { .. } => (0x97EA_D593_B2EF_6F44, 32, 0x101, 4),
+      GpsDestination::Blip { .. } => (0x9AC0_DF4C_4726_D556, 8, 0x41, 2),
+      GpsDestination::Points { .. } => (0x53F3_CB59_0A04_10EC, 24, 0x401B, 3),
+    };
+    let vector = if matches!(destination, GpsDestination::Points { .. }) {
+      let descriptor = find(0x8A2B_79B6_2C89_F639, 16, 0x81, 4)?;
+      // SAFETY: the descriptor is live. 0x1451A42F0 tests these flags to select the value-array allocator.
+      if unsafe { descriptor.add(0x6C).read() } & 0x1C == 0 {
+        return None;
+      }
+      Some(descriptor)
+    } else {
+      None
+    };
+    Some(GpsTypes {
+      request: find(0x3FF9_9385_317D_F79E, 48, 0x30033, 3)?,
+      flags: find(0xEDF9_4EC9_3672_139A, 56, 0x1C1, 3)?,
+      destination: find(layout.0, layout.1, layout.2, layout.3)?,
+      vector,
+    })
   }
 
   /// # Safety

@@ -35,6 +35,7 @@ mod descriptors;
 mod emergent_entry;
 mod entity_reference;
 mod generated;
+mod gps_request;
 mod handles;
 mod hash32_array;
 mod input_records;
@@ -75,6 +76,10 @@ pub use entity_reference::{
   EntityReference, EntityResolver, EntityResolverAlreadySet, EntityResolverUnavailable, set_entity_resolver,
 };
 pub use generated::{NATIVES, SUBTYPES, TASK_TYPES, commands, types};
+pub use gps_request::{
+  APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS, GpsDestination, GpsRequest, GpsRequestError, GpsRequestHost, GpsRequestRef,
+  set_gps_request_host, with_gps_request,
+};
 pub use handles::Subtype;
 pub use hash32_array::{Hash32ArrayError, PackedHash32Array};
 pub use input_records::{

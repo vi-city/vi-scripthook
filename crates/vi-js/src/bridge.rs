@@ -16,6 +16,8 @@ mod animation;
 mod emergent_entry;
 mod faction_trace;
 mod gamer_details;
+mod gps_request;
+mod managed_input;
 mod managed_output;
 mod network_entry_group_details;
 mod network_record_details;
@@ -25,14 +27,14 @@ mod spatial_record_query;
 
 use std::ffi::CString;
 
+use managed_input::ManagedInput;
 use managed_output::{ManagedSnapshot, ManagedStorage};
 use result::finish;
 use rquickjs::{Ctx, Exception, Function, Object, TypedArray, Value, function::Rest, qjs};
 use smallvec::SmallVec;
 use tracing::error;
 use vi_natives::{
-  AnimationData, CancellationSource, EntityReference, NativeInfo, PackedHash32Array, Parameter, ShapeTestEntityList,
-  VmString,
+  CancellationSource, EntityReference, NativeInfo, PackedHash32Array, Parameter, ShapeTestEntityList, VmString,
   signature::{Access, ManagedOutput, Param, Value as Kind},
   types::Entity,
 };
@@ -115,7 +117,7 @@ enum Passed {
   EntityList(usize),
   EntityReference(usize),
   PackedHash32Array(usize),
-  AnimationData,
+  ManagedInput,
   /// The address of a cell of the slots.
   Slot(usize),
   /// The token of one of the sources, as it is when the command is called.
@@ -152,7 +154,7 @@ struct Laid<'js> {
   entity_lists: SmallVec<[ShapeTestEntityList; 1]>,
   entity_handles: SmallVec<[Entity; 1]>,
   hash_arrays: SmallVec<[PackedHash32Array; 1]>,
-  animation_data: Option<Box<AnimationData>>,
+  managed_input: Option<Box<ManagedInput>>,
   /// What the references point at: zero where the script passed nothing.
   slots: Cells,
   slot_alignment: usize,
@@ -436,9 +438,9 @@ fn lay<'js>(ctx: &Ctx<'js>, native: &NativeInfo, args: &[Value<'js>]) -> rquickj
         u16::MAX,
         "an unsigned 16-bit integer",
       )?,
-      (Param::AnimationData, given) => {
-        animation::lay(ctx, name, given, &mut laid.animation_data)?;
-        Passed::AnimationData
+      (kind @ (Param::AnimationData | Param::GpsRequest), given) => {
+        ManagedInput::lay(ctx, kind, name, given, &mut laid.managed_input)?;
+        Passed::ManagedInput
       }
       (Param::Text, given) => {
         laid.texts.push(marshal::native_string(ctx, name, given)?);
@@ -518,7 +520,7 @@ fn run<'js, R>(
   let mut cells = Cells::new();
   let mut managed_storage = ManagedStorage::default();
   let mut managed_kind = None;
-  let mut animation_slot = None;
+  let mut managed_input_slot = None;
   for passed in &laid.passed {
     match *passed {
       Passed::Cells(at, count) => cells.extend_from_slice(&laid.values[at..at + count]),
@@ -527,8 +529,8 @@ fn run<'js, R>(
       Passed::EntityList(index) => cells.push(laid.entity_lists[index].as_ptr() as u64),
       Passed::EntityReference(index) => cells.push(entity_references[index].as_ptr() as u64),
       Passed::PackedHash32Array(index) => cells.push(laid.hash_arrays[index].as_ptr() as u64),
-      Passed::AnimationData => {
-        animation_slot = Some(cells.len());
+      Passed::ManagedInput => {
+        managed_input_slot = Some(cells.len());
         cells.push(0);
       }
       Passed::Slot(at) => cells.push(slot_base.wrapping_add(at) as u64),
@@ -563,8 +565,8 @@ fn run<'js, R>(
     // and the host's scopes keep managed values and indexed entries valid on the script thread.
     unsafe { vi_natives::invoke(native.hash, cells, ret) };
   };
-  let animation = animation_slot.zip(laid.animation_data.as_deref());
-  let snapshot = animation::with_argument(ctx, animation, &mut cells, |cells| {
+  let managed_input = managed_input_slot.zip(laid.managed_input.as_deref());
+  let snapshot = ManagedInput::with_argument(ctx, managed_input, &mut cells, |cells| {
     if let Some(kind) = managed_kind {
       return managed_storage.snapshot(ctx, kind, || {
         invoke(cells, &mut ret);

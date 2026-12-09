@@ -165,14 +165,16 @@ Hard requirements:
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
    `crates/vi-natives/src/generated/` (the generated wrappers), `invoker.rs` (the host's function pointer)
    `entity_reference.rs` (calls the game's entity resolver), `animation_data.rs` (registers the managed input host)
-   `emergent_entry.rs` (registers the indexed table scope) and `spatial_record_query.rs` (registers the volume scope);
+   `emergent_entry.rs` (registers the indexed table scope), `gps_request.rs` (registers the GPS object host) and
+   `spatial_record_query.rs` (registers the volume scope);
    `crates/vi-js/src/bridge.rs` (a script's call of a command), `bridge/faction_trace.rs` (copies a VM object),
    `bridge/managed_output.rs`, `bridge/outfit_counts.rs` and `bridge/network_entry_group_details.rs` (copy managed output arrays),
    and `heap.rs` (the allocator QuickJS is given);
    `crates/vi-rml/src/ffi.rs` and `ui.rs` (the C++ layer over RmlUi), `window.rs` (Windows' windows) and
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place),
-   `emergent_entry.rs` (the live table), `script_lock.rs` (the script lock), `spatial_record_query.rs` (the volume pool),
+   `emergent_entry.rs` (the live table), `gps_request.rs` (the managed GPS object graph), `script_lock.rs` (the script lock),
+   `spatial_record_query.rs` (the volume pool),
    `handlers.rs` (calls
    of the game's handlers), `managed_text.rs` and `network_group_text.rs` (the text writer hooks), `host.rs` (calls of the game's functions that place a script program, and the write of
    its slot in the game's store), `managed.rs` (calls of the game's functions that make an object of its VM and
@@ -184,7 +186,7 @@ Hard requirements:
    `interaction_target.rs`, `fixed_output_records.rs`, `sized_output_buffer.rs`, `native_input_records.rs`,
    `native_dword_records.rs`, `camera_event_records.rs`, `native_embedded_records.rs`, `native_descriptors.rs`,
    `spatial_requests.rs`, `shape_test_entities.rs`, `task_requests.rs`, `keyed_interaction_records.rs`,
-   `render_record.rs`, `ability_and_entity_status.rs`, `transport_entry.rs`, `entity_reference.rs`,
+   `render_record.rs`, `ability_and_entity_status.rs`, `transport_entry.rs`, `entity_reference.rs`, `gps_request.rs`,
    `scoped_entry_query.rs`, `scoped_options.rs`, `faction_trace.rs`, `combat_context.rs`, `outfit_counts.rs`,
    `gamer_details.rs`, `network_record_details.rs`, `network_entry_group_details.rs`, `animation_data.rs` and
    `emergent_entry.rs` and `spatial_record_query.rs`,

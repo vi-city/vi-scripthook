@@ -180,6 +180,37 @@ pub fn managed_array_routines(image: &ImageView<'_>) -> Option<ManagedArrayRvas>
   Some(ManagedArrayRvas { allocate, store_ref })
 }
 
+pub struct GpsRequestRvas {
+  pub apply: u32,
+  pub reset: u32,
+  pub merge_flags: u32,
+}
+
+/// Checks the request and its two constructor binders. Each takes the same reentrant script lock
+/// and passes the address of the caller's object reference slot to its worker.
+pub fn gps_request_routines(image: &ImageView<'_>) -> Option<GpsRequestRvas> {
+  Some(GpsRequestRvas {
+    apply: verified_rva(
+      image,
+      0x03C1_7180,
+      "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 28 48 8D 3D 4A D3 EB 06 48 89 F9 \
+       E8 A2 D9 3E FC 48 8B 06 48 8B 08 E8 B7 B6 00 00",
+    )?,
+    reset: verified_rva(
+      image,
+      0x03C0_D550,
+      "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 28 48 8D 3D 7A 6F EC 06 48 89 F9 \
+       E8 D2 75 3F FC 48 8B 06 48 8B 08 E8 17 FD 01 00",
+    )?,
+    merge_flags: verified_rva(
+      image,
+      0x03C0_D5A0,
+      "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 28 48 8D 3D 2A 6F EC 06 48 89 F9 \
+       E8 82 75 3F FC 48 8B 06 48 8B 08 E8 D7 F7 01 00",
+    )?,
+  })
+}
+
 /// The text writer used by the gamer-details worker at 0x141759120, build 1.0.2.1.
 pub fn gamer_display_name_writer(image: &ImageView<'_>) -> Option<u32> {
   const RVA: u32 = 0x0175_9320;

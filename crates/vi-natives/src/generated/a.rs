@@ -5488,14 +5488,15 @@ pub unsafe fn apply_script_context_entity_kind_operation(entity: impl Into<crate
   unsafe { crate::invoke(0x18DF83E9A16B15F6, &mut __args, &mut []) };
 }
 
-/// `APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS` (`0x4099BB3CF947ADCE`), name confidence 96 of 100. No return value.
+/// `APPLY_SCRIPT_CONTEXT_SLOT_PARAMETERS` (`0x4099BB3CF947ADCE`), name confidence 96 of 100. Applies a destination and
+/// its route parameters to the selected script context slot. No return value.
 ///
 /// # Safety
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_script_context_slot_parameters(parameters: *const ::core::ffi::c_void) {
-  let mut __args = [parameters as u64];
+pub unsafe fn apply_script_context_slot_parameters(request: &crate::GpsRequestRef<'_>) {
+  let mut __args = [request.as_cell()];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4099BB3CF947ADCE, &mut __args, &mut []) };
 }

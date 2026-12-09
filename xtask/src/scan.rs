@@ -158,6 +158,12 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
   } else {
     println!("vm array  value array allocator and write barrier unavailable");
   }
+  let gps = place(
+    vm::gps_request_routines(image)
+      .map(|rvas| rvas.apply)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("gps       request binder and constructor {gps}");
   let emergent_table = place(
     vm::indexed_emergent_table(image)
       .map(|rvas| rvas.lookup)

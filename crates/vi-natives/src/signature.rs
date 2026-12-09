@@ -153,6 +153,7 @@ pub enum Param {
   ScopedRecordSlot,
   NetworkEntryIndex,
   AnimationData,
+  GpsRequest,
   Managed {
     output: ManagedOutput,
     access: Access,

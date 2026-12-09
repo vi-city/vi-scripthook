@@ -68,13 +68,14 @@ pub enum Plain {
 impl Plain {
   pub fn cells(self) -> u32 {
     match self {
-      Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState => 2,
+      Plain::Vector3 | Plain::Vector4 | Plain::KeyedRecordState | Plain::ScopedRecordQueryResult => 2,
       Plain::ScopedPlacement | Plain::VolumeComponent30Data | Plain::KeyCodeInfo => 6,
-      Plain::ScriptContextSlotFlags => 8,
-      Plain::ScopedRecordQueryResult => 2,
       Plain::TaggedParameterRecord => 25,
       Plain::PedInteractionTask => 5,
-      Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters | Plain::EmergentEntryData => 8,
+      Plain::InteractionTargetState
+      | Plain::SkyCameraSwitchParameters
+      | Plain::EmergentEntryData
+      | Plain::ScriptContextSlotFlags => 8,
       Plain::ItemInteractionStartParameters => 9,
       Plain::KeyedRecordData | Plain::EventStartData => 7,
       Plain::UiQueueMessage | Plain::SharedState24 => 3,
@@ -170,6 +171,7 @@ pub enum Param {
   ScopedRecordSlot,
   NetworkEntryIndex,
   AnimationData,
+  GpsRequest,
   ManagedOut(ManagedRecord),
   ByteBufferOut {
     length_parameter: usize,
@@ -345,6 +347,7 @@ fn input_cell(name: &str) -> Option<Param> {
     "scopedRecordSlot" => Some(Param::ScopedRecordSlot),
     "networkEntryIndex" => Some(Param::NetworkEntryIndex),
     "animationData" => Some(Param::AnimationData),
+    "gpsRequest" => Some(Param::GpsRequest),
     _ => None,
   }
 }
@@ -371,6 +374,7 @@ fn known(layouts: &Layouts, ty: &str) -> Result<(Layout, Shape), KindError> {
     Shape::InputCell(Param::SpecialAbilitySlot | Param::ScopedRecordSlot) => layout.reference_bytes == Some(4),
     Shape::InputCell(Param::NetworkEntryIndex) => layout.reference_bytes == Some(2),
     Shape::InputCell(Param::AnimationData) => layout.managed_payload_bytes == Some(144),
+    Shape::InputCell(Param::GpsRequest) => layout.managed_payload_bytes == Some(48),
     _ => layout.managed_payload_bytes.is_none(),
   };
   if cells == layout.cells && valid_bytes {
@@ -549,36 +553,20 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
 }
 
 pub fn ret(layouts: &Layouts, ty: &str) -> Result<Ret, KindError> {
-  Ok(match known(layouts, ty)?.1 {
-    Shape::Void => Ret::Void,
-    Shape::Plain(Plain::CancellationToken) => {
-      return Err(KindError {
-        ty: ty.to_owned(),
-        problem: Problem::TakenOnly,
-      });
-    }
-    Shape::ManagedOut(_) => {
-      return Err(KindError {
-        ty: ty.to_owned(),
-        problem: Problem::OutputOnly,
-      });
-    }
-    Shape::Plain(Plain::TaggedParameterRecord) => {
-      return Err(KindError {
-        ty: ty.to_owned(),
-        problem: Problem::InOutOnly,
-      });
-    }
-    Shape::Plain(plain) => Ret::Plain(plain),
+  let problem = match known(layouts, ty)?.1 {
+    Shape::Void => return Ok(Ret::Void),
+    Shape::Plain(Plain::CancellationToken) => Problem::TakenOnly,
+    Shape::ManagedOut(_) => Problem::OutputOnly,
+    Shape::Plain(Plain::TaggedParameterRecord) => Problem::InOutOnly,
+    Shape::Plain(plain) => return Ok(Ret::Plain(plain)),
     Shape::InputRecord(_) | Shape::EntityReference => return Err(input_record_reference(ty)),
-    Shape::InputCell(_) => {
-      return Err(KindError {
-        ty: ty.to_owned(),
-        problem: Problem::InputCell,
-      });
-    }
+    Shape::InputCell(_) => Problem::InputCell,
     // An address: the wrappers do not read what it points at.
-    Shape::Text | Shape::Address => Ret::Plain(Plain::Raw),
+    Shape::Text | Shape::Address => return Ok(Ret::Plain(Plain::Raw)),
+  };
+  Err(KindError {
+    ty: ty.to_owned(),
+    problem,
   })
 }
 

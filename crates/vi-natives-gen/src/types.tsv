@@ -22,6 +22,7 @@ networkRecordDetails	8	64
 networkEntryGroupDetails	17	136
 networkEntryIndex	1	2
 animationData	1	-	managed:144
+gpsRequest	1	-	managed:48
 character	2	16
 characterAppearanceHandle	2	12
 characterSwitchPedPair	5	36
