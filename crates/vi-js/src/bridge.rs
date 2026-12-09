@@ -15,6 +15,7 @@
 mod faction_trace;
 mod gamer_details;
 mod managed_output;
+mod network_record_details;
 mod outfit_counts;
 mod result;
 

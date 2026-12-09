@@ -294,6 +294,11 @@ DWORDs in `words` keyed by their byte offsets, and `byte48`. The stock host capt
 build. A custom host supplies the name with `vi_natives::capture_gamer_name` for the exact output slot during
 the managed output scope.
 
+`natives.tryGetNetworkRecordDetails(recordId)` returns `[found, details]`. The game also serializes a
+record for a failed lookup, so `details` is present when `found` is false. It includes five strings passed
+to the game's text writer, the sale end date as a `bigint`, and the record flags. The custom host captures the
+five consecutive text slots beginning at byte offset 8 with `vi_natives::capture_native_text`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

@@ -28,12 +28,12 @@ mod buffer;
 mod cancellation;
 mod descriptors;
 mod entity_reference;
-mod gamer_name;
 mod generated;
 mod handles;
 mod hash32_array;
 mod input_records;
 mod invoker;
+mod native_text;
 mod physical_attachment;
 mod records;
 mod render_record;
@@ -59,7 +59,6 @@ pub use descriptors::{
 pub use entity_reference::{
   EntityReference, EntityResolver, EntityResolverAlreadySet, EntityResolverUnavailable, set_entity_resolver,
 };
-pub use gamer_name::{capture_gamer_name, with_gamer_name_capture};
 pub use generated::{NATIVES, SUBTYPES, TASK_TYPES, commands, types};
 pub use handles::Subtype;
 pub use hash32_array::{Hash32ArrayError, PackedHash32Array};
@@ -69,12 +68,13 @@ pub use input_records::{
 pub use invoker::{
   Invoker, InvokerAlreadySet, ManagedOutputScope, invoke, set_invoker, set_managed_output_scope, with_managed_output,
 };
+pub use native_text::{capture_gamer_name, capture_native_text, with_gamer_name_capture, with_native_text_capture};
 pub use physical_attachment::{AttachmentBone, AttachmentRotationOrder, PhysicalAttachmentParameters};
 pub use records::{
   CameraStateRecord, CombatContextData, EventStartData, GamerDetails, InteractionTargetState, KeyCodeInfo,
-  KeyedRecordData, KeyedRecordState, OutfitCollectionCounts, PedInteractionTask, ScopedPlacement, SharedState24,
-  SkyCameraSwitchParameters, SpatialContextPositions, UiQueueMessage, VariantRegistryArrays, VolumeComponent30Data,
-  WorldSample,
+  KeyedRecordData, KeyedRecordState, NetworkRecordDetails, OutfitCollectionCounts, PedInteractionTask, ScopedPlacement,
+  SharedState24, SkyCameraSwitchParameters, SpatialContextPositions, UiQueueMessage, VariantRegistryArrays,
+  VolumeComponent30Data, WorldSample,
 };
 pub use render_record::RenderRecordParameters;
 pub use scoped_options::{ScopedMarkerVariant, ScopedRecordOptions, ScopedRecordSlot, ScopedRecordTarget};

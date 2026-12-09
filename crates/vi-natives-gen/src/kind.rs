@@ -1,4 +1,8 @@
+mod managed;
+
 use std::fmt;
+
+pub use managed::ManagedRecord;
 
 use crate::{
   layout::{Layout, Layouts},
@@ -134,31 +138,6 @@ impl InputRecord {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ManagedRecord {
-  CombatContext,
-  VariantRegistry,
-  OutfitCounts,
-  GamerDetails,
-}
-
-impl ManagedRecord {
-  fn bytes(self) -> u32 {
-    match self {
-      Self::CombatContext => 128,
-      Self::VariantRegistry | Self::OutfitCounts => 24,
-      Self::GamerDetails => 56,
-    }
-  }
-
-  pub fn access(self) -> Access {
-    match self {
-      Self::CombatContext | Self::VariantRegistry | Self::GamerDetails => Access::Out,
-      Self::OutfitCounts => Access::InOut,
-    }
-  }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Param {
   Plain(Plain),
   /// A VM string, built from the caller's text.
@@ -260,15 +239,14 @@ fn shape(layout: Layout) -> Shape {
       count,
     });
   }
+  if let Some(record) = ManagedRecord::from_name(layout.name) {
+    return Shape::ManagedOut(record);
+  }
   let int = |bits, signed| Shape::Plain(Plain::Int { bits, signed });
   match layout.name {
     "void" => Shape::Void,
     "vmString" => Shape::Text,
     "cString" | "nativeDataPointer" => Shape::Address,
-    "combatContextData" => Shape::ManagedOut(ManagedRecord::CombatContext),
-    "variantRegistryArrays" => Shape::ManagedOut(ManagedRecord::VariantRegistry),
-    "outfitCollectionCounts" => Shape::ManagedOut(ManagedRecord::OutfitCounts),
-    "gamerDetails" => Shape::ManagedOut(ManagedRecord::GamerDetails),
     "bool" | "bool32" => Shape::Plain(Plain::Bool),
     "int8" => int(8, true),
     "int16" => int(16, true),

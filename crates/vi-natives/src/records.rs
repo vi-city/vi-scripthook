@@ -487,3 +487,22 @@ impl GamerDetails {
     self.0.as_mut_ptr()
   }
 }
+
+/// Build 1.0.2.1, serializer 0x144C1EED0 writes this record even when the lookup fails.
+#[repr(transparent)]
+#[derive(Default)]
+pub struct NetworkRecordDetails([u64; 8]);
+
+impl NetworkRecordDetails {
+  pub const FIRST_TEXT_OFFSET: u64 = 8;
+  pub const TEXT_COUNT: usize = 5;
+
+  pub fn cells(&self) -> &[u64; 8] {
+    &self.0
+  }
+
+  pub(crate) fn reset(&mut self) -> *mut u64 {
+    self.0.fill(0);
+    self.0.as_mut_ptr()
+  }
+}

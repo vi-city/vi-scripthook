@@ -8090,8 +8090,8 @@ pub unsafe fn try_get_network_entry_group_details(
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn try_get_network_record_details(record_id: u32, record_out: *mut ::core::ffi::c_void) -> bool {
-  let mut __args = [u64::from(record_id), record_out as u64];
+pub unsafe fn try_get_network_record_details(record_id: u32, record_out: &mut crate::NetworkRecordDetails) -> bool {
+  let mut __args = [u64::from(record_id), record_out.reset() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x30B2B1F2CA2DFA11, &mut __args, &mut __ret) };

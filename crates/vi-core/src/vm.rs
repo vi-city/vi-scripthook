@@ -133,11 +133,22 @@ pub fn script_type_lookup(image: &ImageView<'_>) -> Option<u32> {
 pub fn gamer_display_name_writer(image: &ImageView<'_>) -> Option<u32> {
   const RVA: u32 = 0x0175_9320;
   const BODY: &str = "56 57 48 83 EC 28 48 89 CE 48 89 D1 48 89 D7 E8 8C A3 7B 03 48 8D 4C 24 20 84 C0";
+  verified_text_writer(image, RVA, BODY)
+}
+
+/// The text writer used by the network-record serializer at 0x144C1EED0, build 1.0.2.1.
+pub fn network_record_text_writer(image: &ImageView<'_>) -> Option<u32> {
+  const RVA: u32 = 0x04C1_F020;
+  const BODY: &str = "56 57 48 83 EC 28 48 89 CE 48 89 D1 48 89 D7 E8 8C 46 2F 00 48 8D 4C 24 20 84 C0";
+  verified_text_writer(image, RVA, BODY)
+}
+
+fn verified_text_writer(image: &ImageView<'_>, rva: u32, body: &str) -> Option<u32> {
   if builds::identify(image.headers())?.version != "1.0.2.1" {
     return None;
   }
-  let pattern = Pattern::parse(BODY).expect("the gamer display name writer pattern is well formed");
-  pattern.matches(image.slice(RVA, pattern.len())?).then_some(RVA)
+  let pattern = Pattern::parse(body).expect("the verified text writer patterns are well formed");
+  pattern.matches(image.slice(rva, pattern.len())?).then_some(rva)
 }
 
 /// The RVA of the game's frame counter, a 32-bit number one higher each frame: what `GET_FRAME_COUNT` returns. It

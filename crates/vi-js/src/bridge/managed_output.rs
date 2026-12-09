@@ -7,7 +7,10 @@ use std::{cell::UnsafeCell, fmt, slice};
 use rquickjs::{Array, Ctx, Exception, Object, Value};
 use vi_natives::signature::{ManagedOutput, Value as Kind};
 
-use super::{faction_trace::FactionTrace, gamer_details::GamerDetails, outfit_counts::OutfitCounts};
+use super::{
+  faction_trace::FactionTrace, gamer_details::GamerDetails, network_record_details::NetworkRecordDetails,
+  outfit_counts::OutfitCounts,
+};
 use crate::marshal;
 
 #[repr(C, align(16))]
@@ -30,21 +33,36 @@ impl ManagedStorage {
     call: impl FnOnce() -> bool,
   ) -> rquickjs::Result<Option<ManagedSnapshot>> {
     vi_natives::with_managed_output(kind, || {
-      if kind == ManagedOutput::GamerDetails {
-        let destination = self.as_mut_ptr() as u64 + vi_natives::GamerDetails::DISPLAY_NAME_OFFSET;
-        let (_, name) = vi_natives::with_gamer_name_capture(destination, call);
-        // SAFETY: the call completed. The scalar slots are owned by this stack allocation.
-        let cells = unsafe { &*self.0.get() };
-        return GamerDetails::copy(cells, name).map(|details| details.map(ManagedSnapshot::GamerDetails));
+      match kind {
+        ManagedOutput::GamerDetails => self.snapshot_gamer(call),
+        ManagedOutput::NetworkRecordDetails => self.snapshot_network_record(call),
+        _ => {
+          if !call() && kind != ManagedOutput::OutfitCounts {
+            return Ok(None);
+          }
+          // SAFETY: the call completed and the host keeps the record's references live until the copy returns.
+          unsafe { self.copy_from_vm(kind) }.map(Some)
+        }
       }
-      if !call() && kind != ManagedOutput::OutfitCounts {
-        return Ok(None);
-      }
-      // SAFETY: the call completed and the host keeps the record's references live until the copy returns.
-      unsafe { self.copy_from_vm(kind) }.map(Some)
     })
     .ok_or_else(|| Exception::throw_message(ctx, "Managed native output is unavailable on this script thread"))?
     .map_err(|error| Exception::throw_message(ctx, &error.to_string()))
+  }
+
+  fn snapshot_gamer(&self, call: impl FnOnce() -> bool) -> Result<Option<ManagedSnapshot>, CopyError> {
+    let destination = self.as_mut_ptr() as u64 + vi_natives::GamerDetails::DISPLAY_NAME_OFFSET;
+    let (_, name) = vi_natives::with_gamer_name_capture(destination, call);
+    // SAFETY: the call completed and the scalar slots are owned by this stack allocation.
+    let cells = unsafe { &*self.0.get() };
+    GamerDetails::copy(cells, name).map(|details| details.map(ManagedSnapshot::GamerDetails))
+  }
+
+  fn snapshot_network_record(&self, call: impl FnOnce() -> bool) -> Result<Option<ManagedSnapshot>, CopyError> {
+    let first = self.as_mut_ptr() as u64 + vi_natives::NetworkRecordDetails::FIRST_TEXT_OFFSET;
+    let (_, texts) = vi_natives::with_native_text_capture(first, call);
+    // SAFETY: the call completed and the scalar slots are owned by this stack allocation.
+    let cells = unsafe { &*self.0.get() };
+    NetworkRecordDetails::copy(cells, texts).map(|record| Some(ManagedSnapshot::NetworkRecordDetails(record)))
   }
 
   /// # Safety
@@ -67,6 +85,7 @@ impl ManagedStorage {
         unsafe { OutfitCounts::copy_from_vm([cells[0], cells[1], cells[2]]) }.map(ManagedSnapshot::OutfitCounts)
       }
       ManagedOutput::GamerDetails => Err(CopyError::MissingGamerName),
+      ManagedOutput::NetworkRecordDetails => Err(CopyError::MissingNetworkRecordText),
     }
   }
 }
@@ -77,6 +96,7 @@ pub(super) enum ManagedSnapshot {
   VariantRegistry(DwordGroups),
   OutfitCounts(OutfitCounts),
   GamerDetails(GamerDetails),
+  NetworkRecordDetails(NetworkRecordDetails),
 }
 
 impl ManagedSnapshot {
@@ -86,6 +106,7 @@ impl ManagedSnapshot {
       Self::Combat(result) => result.into_js(ctx),
       Self::OutfitCounts(result) => result.into_js(ctx),
       Self::GamerDetails(result) => result.into_js(ctx),
+      Self::NetworkRecordDetails(result) => result.into_js(ctx),
       Self::VariantRegistry(groups) => {
         let result = Object::new(ctx.clone())?;
         groups.write_fields(ctx, &result, ["entries0", "entries8", "entries16"])?;
@@ -99,6 +120,7 @@ impl ManagedSnapshot {
 pub(super) enum CopyError {
   MissingFactionTrace,
   MissingGamerName,
+  MissingNetworkRecordText,
   InvalidArray,
   Allocation,
 }
@@ -108,6 +130,7 @@ impl fmt::Display for CopyError {
     f.write_str(match self {
       Self::MissingFactionTrace => "Faction trace native returned success without an object",
       Self::MissingGamerName => "Gamer details were written without a captured display name",
+      Self::MissingNetworkRecordText => "Network record details were written without all five captured texts",
       Self::InvalidArray => "Managed native returned an invalid array layout",
       Self::Allocation => "Could not allocate the managed native output copy",
     })

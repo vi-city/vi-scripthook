@@ -170,7 +170,7 @@ Hard requirements:
    `crates/vi-rml/src/ffi.rs` and `ui.rs` (the C++ layer over RmlUi), `window.rs` (Windows' windows) and
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
    `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
-   of the game's handlers), `gamer_text.rs` (the text writer hook), `host.rs` (calls of the game's functions that place a script program, and the write of
+   of the game's handlers), `managed_text.rs` (the text writer hooks), `host.rs` (calls of the game's functions that place a script program, and the write of
    its slot in the game's store), `managed.rs` (calls of the game's functions that make an object of its VM and
    take and give back a handle of one), `native_scope.rs` (the VM's thread-local native depth), `own.rs` (a call of
    the game's function that finds a script thread) and `tick.rs` (MinHook's hook, the detour and the function the
@@ -181,7 +181,7 @@ Hard requirements:
    `native_dword_records.rs`, `camera_event_records.rs`, `native_embedded_records.rs`, `native_descriptors.rs`,
    `spatial_requests.rs`, `shape_test_entities.rs`, `task_requests.rs`, `keyed_interaction_records.rs`,
    `render_record.rs`, `ability_and_entity_status.rs`, `transport_entry.rs`, `entity_reference.rs`,
-   `scoped_entry_query.rs`, `scoped_options.rs`, `faction_trace.rs`, `combat_context.rs`, `outfit_counts.rs` and `gamer_details.rs`,
+   `scoped_entry_query.rs`, `scoped_options.rs`, `faction_trace.rs`, `combat_context.rs`, `outfit_counts.rs`, `gamer_details.rs` and `network_record_details.rs`,
    and the `crates/vi-rml/tests/` files
    `overlay.rs` and `in_frame.rs`, and the `crates/vi-scripthook/tests/` files `support/vm.rs` and `support/game.rs`,
    and `crates/vi-process/tests/code.rs`.

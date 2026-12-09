@@ -26,7 +26,7 @@ pub(crate) fn register(base: usize, image: &ImageView<'_>) {
     return;
   }
   ManagedArrayTypes::register(base, image);
-  crate::gamer_text::install(base, image);
+  crate::managed_text::install(base, image);
   // SAFETY: the verified VM can scan the native stack. The callback runs only inside the tick, which the
   // scripthook's own script thread calls as a command, with an active GC read gate, and the native depth stays
   // positive for the whole callback.
@@ -141,7 +141,7 @@ unsafe fn current_script_supports(tls: *const u8, output: ManagedOutput) -> bool
   }
   match output {
     ManagedOutput::FactionTrace => true,
-    ManagedOutput::GamerDetails => crate::gamer_text::available(),
+    ManagedOutput::GamerDetails | ManagedOutput::NetworkRecordDetails => crate::managed_text::available(output),
     // SAFETY: this is the live script thread the tick is on, with its VM read gate held.
     ManagedOutput::CombatContext | ManagedOutput::VariantRegistry | ManagedOutput::OutfitCounts => MANAGED_ARRAY_TYPES
       .get()
@@ -167,7 +167,7 @@ impl ManagedArrayTypes {
     let (element_hash, element_bytes) = match output {
       ManagedOutput::CombatContext | ManagedOutput::VariantRegistry => (0xFB9E_D3D4_10ED_B0D9, 4u16),
       ManagedOutput::OutfitCounts => (0xACDB_F465_B568_F414, 8u16),
-      ManagedOutput::FactionTrace | ManagedOutput::GamerDetails => return false,
+      ManagedOutput::FactionTrace | ManagedOutput::GamerDetails | ManagedOutput::NetworkRecordDetails => return false,
     };
     // SAFETY: build 1.0.2.1 script thread vtable 0x146308290 has the always-true predicate at +0x58.
     // 0x144F61E80 only supplies the thread ID for an eligible thread, and ignores state 7.

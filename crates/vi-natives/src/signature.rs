@@ -237,6 +237,7 @@ pub enum ManagedOutput {
   VariantRegistry,
   OutfitCounts,
   GamerDetails,
+  NetworkRecordDetails,
 }
 
 impl Param {

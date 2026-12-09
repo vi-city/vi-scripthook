@@ -52,6 +52,10 @@ type CombatContextData = {
 type VariantRegistryArrays = { entries0: number[]; entries8: number[]; entries16: number[] };
 type OutfitItemCounters = { category8: number; category12: number; category16: number; category20: number };
 type OutfitCollectionCounts = OutfitItemCounters & { items: Array<{ entryId: number; word4: number }> };
+type NetworkRecordDetails = {
+  recordId: number; text8: string; text16: string; text24: string; formattedPrice: string; formattedBasePrice: string;
+  saleEndDate: bigint; inUserCollection: boolean; hasProductId: boolean; specialRecord: boolean;
+};
 type ItemInteractionStartParameters = {
   interactionKey: number; cachedInteractionId: number; dword12: number; dword52: number;
   options: readonly [byte62: number, byte63: number, byte64: number, byte65: number, byte66: number];
@@ -416,6 +420,7 @@ fn managed_output_type(output: ManagedOutput) -> String {
     ManagedOutput::VariantRegistry => "VariantRegistryArrays | null",
     ManagedOutput::OutfitCounts => "OutfitCollectionCounts",
     ManagedOutput::GamerDetails => "GamerDetails | null",
+    ManagedOutput::NetworkRecordDetails => "NetworkRecordDetails",
   }
   .to_owned()
 }
