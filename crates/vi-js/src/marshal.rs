@@ -219,52 +219,34 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
       record.set("status", data.status())?;
       record.into_value()
     }
-    Kind::PedInteractionTask => {
-      let task = PedInteractionTask::from_cells(std::array::from_fn(|index| cells[index]));
-      let record = Object::new(ctx.clone())?;
-      record.set(
-        "entity",
-        from_cells(
-          ctx,
-          Kind::Opaque {
-            name: "entity",
-            cells: 2,
-          },
-          &task.entity().0,
-        )?,
-      )?;
-      record.set(
-        "guid",
-        from_cells(
-          ctx,
-          Kind::Opaque {
-            name: "guid128",
-            cells: 2,
-          },
-          &task.guid().0,
-        )?,
-      )?;
-      record.set("stateValue", task.state_value())?;
-      record.into_value()
-    }
-    Kind::Opaque { cells: count, .. } => {
-      let held = &cells[..usize::from(count)];
-      if count >= 2 && held.iter().all(|cell| *cell == 0) {
-        Value::new_null(ctx.clone())
-      } else {
-        let mut digits = SmallVec::<[u8; 2 * HEX_DIGITS]>::new();
-        for cell in held {
-          digits.extend(
-            (0..HEX_DIGITS)
-              .rev()
-              .map(|digit| HEX[(cell >> (digit * 4)) as usize & 0xF]),
-          );
-        }
-        let digits = std::str::from_utf8(&digits).expect("hex digits are ASCII");
-        rquickjs::String::from_str(ctx.clone(), digits)?.into_value()
-      }
-    }
+    Kind::PedInteractionTask => ped_interaction_from_cells(ctx, cells)?,
+    Kind::Opaque { cells: count, .. } => opaque_from_cells(ctx, &cells[..usize::from(count)])?,
   })
+}
+
+fn ped_interaction_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::Result<Value<'js>> {
+  let task = PedInteractionTask::from_cells(std::array::from_fn(|index| cells[index]));
+  let record = Object::new(ctx.clone())?;
+  record.set("entity", opaque_from_cells(ctx, &task.entity().0)?)?;
+  record.set("guid", opaque_from_cells(ctx, &task.guid().0)?)?;
+  record.set("stateValue", task.state_value())?;
+  Ok(record.into_value())
+}
+
+fn opaque_from_cells<'js>(ctx: &Ctx<'js>, cells: &[u64]) -> rquickjs::Result<Value<'js>> {
+  if cells.len() >= 2 && cells.iter().all(|cell| *cell == 0) {
+    return Ok(Value::new_null(ctx.clone()));
+  }
+  let mut digits = SmallVec::<[u8; 2 * HEX_DIGITS]>::new();
+  for cell in cells {
+    digits.extend(
+      (0..HEX_DIGITS)
+        .rev()
+        .map(|digit| HEX[(cell >> (digit * 4)) as usize & 0xF]),
+    );
+  }
+  let digits = std::str::from_utf8(&digits).expect("hex digits are ASCII");
+  Ok(rquickjs::String::from_str(ctx.clone(), digits)?.into_value())
 }
 
 fn object<'js>(ctx: &Ctx<'js>, lanes: &[(&str, f32)]) -> rquickjs::Result<Value<'js>> {
