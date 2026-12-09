@@ -4180,7 +4180,7 @@ pub unsafe fn get_entity_discoverable_name_string(entity: impl Into<crate::types
 }
 
 /// `GET_ENTITY_FACTION_TRACE_INFO` (`0xB508B6766FBBCC27`), name confidence 93 of 100. Returns true when it finds the
-/// trace instance and populates the supplied FactionTraceInfo record.
+/// trace instance and writes a new FactionTraceInfo object reference into the output cell.
 ///
 /// # Safety
 ///

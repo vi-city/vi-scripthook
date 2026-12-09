@@ -90,8 +90,8 @@ pub unsafe fn network_get_entity_is_networked(entity: impl Into<crate::types::En
   __ret[0] != 0
 }
 
-/// `NETWORK_GET_GAMER_DETAILS` (`0x3F5312683BF8A426`), name confidence 90 of 100. Writes gamer details when the input
-/// handle is valid, including a VM string at byte offset 40.
+/// `NETWORK_GET_GAMER_DETAILS` (`0x3F5312683BF8A426`), name confidence 90 of 100. Writes the resolved gamer handle,
+/// properties and managed display name into the output record when the input handle is valid.
 ///
 /// # Safety
 ///
