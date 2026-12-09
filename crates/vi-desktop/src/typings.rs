@@ -68,6 +68,31 @@ declare const mouse: {
   position(): { x: number; y: number } | null;
 };
 
+/**
+ * Documents shown in the game's picture: menus and the like, written in RML and RCSS (RmlUi's HTML and CSS) and
+ * drawn over every frame of the game. A document is known by the number `load` gives.
+ *
+ * What is asked is done before the next frame is drawn, and not waited for: what fails then (a file that is no
+ * document, an id no element has) is said in the log, not thrown. A script's documents are closed with the script,
+ * and a snippet's when its run is stopped.
+ * `[ui] enabled = false` in `vi_scripthook_conf.toml` turns it off; off, these throw.
+ */
+declare const ui: {
+  /**
+   * Loads the document of an `.rml` file and shows it. A script that is a folder names a file of its folder
+   * (`menu.rml`); any script may give a full path. Text is in the font family `Segoe UI`.
+   */
+  load(file: string): number;
+  /** Closes a document this script loaded. */
+  close(document: number): void;
+  /** Shows a document, or hides it with all it holds. */
+  show(document: number, visible: boolean): void;
+  /** Replaces what is inside the element of this id with `rml`. */
+  setContent(document: number, id: string, rml: string): void;
+  /** Gives the element of this id a class, or takes it away. */
+  setClass(document: number, id: string, name: string, on: boolean): void;
+};
+
 /** Written to `vi_scripthook.log`, and shown in the console. */
 declare const console: {
   log(...values: unknown[]): void;

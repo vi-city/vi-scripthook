@@ -60,7 +60,8 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   copy what crosses (`exchange`); the scripts come from one folder or several, the first to have a name keeping it
   (`folders`); a script named in `.turned-off` is not loaded (`turned_off`). It also runs code on
   request and gives its value back as text (`eval`), says how a command looks to a script, in TypeScript's
-  notation (`declare`), and measures what each script costs while that is asked for (`meter`). It knows nothing of
+  notation (`declare`), measures what each script costs while that is asked for (`meter`), and hands what a
+  script asks of its documents (`ui`: RML and RCSS shown in the game's picture) to the host. It knows nothing of
   Windows or the process, and its tests run scripts against a stand-in for the game.
 - `crates/vi-link` (`vi-link`): the link between the scripthook in the game and the programs that drive it — the
   requests and answers (`message`: status, eval, runs, stop, reload, output, costs) and the named pipe
@@ -78,7 +79,8 @@ Workspace layout. A crate appears with the work that fills it; no empty placehol
   image among the loaded modules (`image`), scans its natives, gives `vi-natives` its invoker over the handlers it found
   (`handlers`), hooks the VM's dispatch of commands with MinHook (`PLAYER_PED_ID`'s handler where it is not found)
   for a tick on the script thread once a frame, in which the scripts of `vi-js`
-  run and are reloaded on a key (`tick`), each tick told of the keyboard and the mouse (`controls`), and logs
+  run and are reloaded on a key (`tick`), each tick told of the keyboard and the mouse (`controls`), draws the
+  scripts' documents into the frames the game presents (`ui`, with `vi-rml`), and logs
   through `tracing` to `vi_scripthook.log` beside itself and to memory (`logging`). Its settings (the folders of scripts, the reload key, a script's budget, the log, the MCP
   server) are in `vi_scripthook_conf.toml` beside it, written with the defaults when there is none (`config`); the
   folders of scripts are read from it again at every reload, the rest at the start. It serves the

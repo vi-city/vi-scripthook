@@ -13,7 +13,7 @@ use crate::{
   keys,
   modules::Modules,
   scripts::Registry,
-  timers,
+  timers, ui,
 };
 
 /// How much memory one script's engine may take. Past it, what allocates throws, and only that script fails.
@@ -28,6 +28,8 @@ pub struct Realm {
   context: Context,
   /// When the code that is running must stop, for the interrupt handler to read.
   deadline: Arc<Mutex<Option<Instant>>>,
+  /// The script's documents, closed with it.
+  _documents: ui::Documents,
   // Dropped after the context, which holds on to it too.
   runtime: Runtime,
 }
@@ -47,20 +49,23 @@ impl Realm {
         error!(target: "script", script = %script, "{}", crate::describe(&ctx, reason));
       }
     })));
+    let folder = modules.folder.as_ref().map(|(_, folder)| folder.clone());
     runtime.set_loader(modules.clone(), modules);
 
     let context = Context::full(&runtime).map_err(|error| error.to_string())?;
     let caller = deadline.clone();
-    context
+    let documents = context
       .with(|ctx| {
         console::install(&ctx, name)?;
         timers::install(&ctx)?;
         keys::install(&ctx)?;
+        let documents = ui::install(&ctx, folder)?;
         if snippets {
           eval::install(&ctx)?;
         }
         bridge::install(&ctx)?;
-        exchange::install(&ctx, registry, caller)
+        exchange::install(&ctx, registry, caller)?;
+        Ok::<_, rquickjs::Error>(documents)
       })
       .map_err(|error| error.to_string())?;
     // Set once the engine is made: the commands' functions are 2 MB of it, alike in every script.
@@ -69,6 +74,7 @@ impl Realm {
       name: name.to_owned(),
       context,
       deadline,
+      _documents: documents,
       runtime,
     })
   }

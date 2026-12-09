@@ -24,6 +24,7 @@ vi-js.workspace = true
 vi-link.workspace = true
 vi-natives.workspace = true
 vi-process.workspace = true
+vi-rml.workspace = true
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_SystemServices"] }
 
 [lints]

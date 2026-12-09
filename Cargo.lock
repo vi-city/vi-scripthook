@@ -4226,6 +4226,7 @@ dependencies = [
  "vi-link",
  "vi-natives",
  "vi-process",
+ "vi-rml",
  "windows-sys 0.61.2",
 ]
 

@@ -35,3 +35,8 @@ port = 46829
 # The named pipe the desktop app and the MCP server reach the scripthook by. Another name only for a second
 # scripthook beside this one, as cargo xtask selftest runs it: the desktop app knows the default alone.
 pipe = '\\.\pipe\vi-scripthook'
+
+[ui]
+# Whether the scripts have documents (ui.load): menus and the like, drawn into the game's own frames. It hooks the
+# game's presenting of each frame; turn it off if the game does not start or its picture breaks.
+enabled = true

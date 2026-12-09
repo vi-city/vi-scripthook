@@ -1,0 +1,129 @@
+//! The scripts' documents (`vi_js::ui`), drawn by vi-rml into the frames the game presents.
+//!
+//! What a script asks is sent to vi-rml's own thread and done there. The tick never waits for it: the thread that
+//! presents the game's frames may be waiting for the tick.
+
+use std::{
+  collections::HashMap,
+  env,
+  path::{Path, PathBuf},
+  sync::OnceLock,
+};
+
+use parking_lot::Mutex;
+use tracing::{error, warn};
+use vi_rml::{Document, InFrame, Ui};
+
+/// Windows' own fonts, which a document names as the family "Segoe UI": the regular one, which also gives the
+/// characters another font lacks, and the bold.
+const FONTS: [(&str, bool); 2] = [("segoeui.ttf", true), ("segoeuib.ttf", false)];
+
+struct Drawn {
+  frames: InFrame,
+  /// The documents by the numbers the scripts know them by. Touched on vi-rml's thread alone.
+  documents: Mutex<HashMap<u32, Document>>,
+}
+
+static DRAWN: OnceLock<Drawn> = OnceLock::new();
+
+/// Hooks the game's frames and gives the scripts their documents. Without it `ui` throws in a script.
+pub fn start() {
+  let frames = match InFrame::install() {
+    Ok(frames) => frames,
+    Err(error) => {
+      error!(%error, "the scripts have no documents: the game's frames are not hooked");
+      return;
+    }
+  };
+  frames.send(load_fonts);
+  let drawn = Drawn {
+    frames,
+    documents: Mutex::new(HashMap::new()),
+  };
+  if DRAWN.set(drawn).is_err() {
+    return;
+  }
+  let host = vi_js::ui::Host {
+    load,
+    close,
+    show,
+    set_content,
+    set_class,
+  };
+  if let Err(error) = vi_js::ui::set_host(host) {
+    warn!(%error, "the scripts' documents are drawn as before");
+  }
+}
+
+fn load_fonts(ui: &mut Ui) {
+  let fonts = PathBuf::from(env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into())).join("Fonts");
+  for (file, fallback) in FONTS {
+    if let Err(error) = ui.load_font(&fonts.join(file), fallback) {
+      warn!(%error, file, "a font of Windows' was not loaded: documents that name it show no text");
+    }
+  }
+}
+
+fn send(work: impl FnOnce(&Drawn, &mut Ui) + Send + 'static) {
+  if let Some(drawn) = DRAWN.get() {
+    drawn.frames.send(move |ui| work(drawn, ui));
+  }
+}
+
+/// Does `work` with a document a script loaded, and says in the log what did not work.
+fn with(
+  number: u32,
+  doing: &'static str,
+  work: impl FnOnce(&mut Ui, Document) -> Result<(), vi_rml::Error> + Send + 'static,
+) {
+  send(move |drawn, ui| {
+    let Some(document) = drawn.documents.lock().get(&number).copied() else {
+      warn!(document = number, "ui: {doing}: the document was not loaded");
+      return;
+    };
+    if let Err(error) = work(ui, document) {
+      warn!(document = number, %error, "ui: {doing}");
+    }
+  });
+}
+
+fn load(number: u32, file: &Path) {
+  let file = file.to_path_buf();
+  send(move |drawn, ui| match ui.load_document(&file) {
+    Ok(document) => {
+      drawn.documents.lock().insert(number, document);
+    }
+    Err(error) => warn!(document = number, file = %file.display(), %error, "ui: loading a document"),
+  });
+}
+
+fn close(number: u32) {
+  send(move |drawn, ui| {
+    // None for a document that did not load: there is nothing to close.
+    if let Some(document) = drawn.documents.lock().remove(&number)
+      && let Err(error) = ui.close_document(document)
+    {
+      warn!(document = number, %error, "ui: closing a document");
+    }
+  });
+}
+
+fn show(number: u32, visible: bool) {
+  with(number, "showing a document", move |ui, document| {
+    ui.show_document(document, visible)
+  });
+}
+
+fn set_content(number: u32, id: &str, rml: &str) {
+  let (id, rml) = (id.to_owned(), rml.to_owned());
+  with(number, "changing what an element holds", move |ui, document| {
+    ui.set_inner_rml(document, &id, &rml)
+  });
+}
+
+fn set_class(number: u32, id: &str, class: &str, on: bool) {
+  let (id, class) = (id.to_owned(), class.to_owned());
+  with(number, "changing an element's class", move |ui, document| {
+    ui.set_class(document, &id, &class, on)
+  });
+}

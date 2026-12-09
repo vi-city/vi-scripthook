@@ -107,6 +107,7 @@ const SOURCE: &str = r#"
   define("__viAs", (of) => {
     owner = of;
   });
+  define("__viOwner", () => owner);
   // Of every owner, or of one.
   define("__viTimers", (of) => {
     const mine = (thing) => of === undefined || thing.owner === of;

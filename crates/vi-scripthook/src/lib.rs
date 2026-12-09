@@ -9,6 +9,7 @@ mod link;
 mod logging;
 mod mcp;
 mod tick;
+mod ui;
 
 use std::{
   collections::HashMap,
@@ -62,6 +63,7 @@ fn run(settings: tick::Settings, config: &config::Config, own_path: Option<&Path
   info!(version = env!("CARGO_PKG_VERSION"), host = %path_text(module::path(0)), "scripthook loaded");
   let inbox = link::start(&settings.folders, &config.link.pipe);
   start_mcp(own_path, config, log_dir);
+  start_ui(config);
 
   let Some(game) = wait_for_game() else {
     let waited_s = GAME_IMAGE_TIMEOUT.as_secs();
@@ -73,6 +75,14 @@ fn run(settings: tick::Settings, config: &config::Config, own_path: Option<&Path
   inbox.note_build(game.build.map(|build| build.version));
   if let Some(natives) = scan_natives(&game) {
     start_tick(&game, &natives, settings, inbox);
+  }
+}
+
+fn start_ui(config: &config::Config) {
+  if config.ui.enabled {
+    ui::start();
+  } else {
+    info!("the scripts' documents are turned off in the settings");
   }
 }
 
