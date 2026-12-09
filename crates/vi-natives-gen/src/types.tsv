@@ -398,6 +398,7 @@ volumeComponentValue	2	16
 volumeHandle	1	4
 volumeId	1	4
 volumeLockRequest	10	76
+spatialRecordQuery	24	192
 volumeLockRequestId	1	4
 volumeNieComponentsInfo	8	64
 waypointPlaybackTarget	3	24

@@ -21,6 +21,7 @@ mod network_entry_group_details;
 mod network_record_details;
 mod outfit_counts;
 mod result;
+mod spatial_record_query;
 
 use std::ffi::CString;
 
@@ -570,7 +571,9 @@ fn run<'js, R>(
         ret.first() != Some(&0)
       });
     }
-    emergent_entry::with_selection(ctx, indexed_entry, || invoke(cells, &mut ret))?;
+    spatial_record_query::with_volumes(ctx, &laid.input_records, || {
+      emergent_entry::with_selection(ctx, indexed_entry, || invoke(cells, &mut ret))
+    })?;
     Ok(None)
   })?;
   meter::called(native, began);

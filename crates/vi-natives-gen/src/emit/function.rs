@@ -106,6 +106,7 @@ fn param_type(passed: &Passed) -> String {
         | InputRecord::PhysicalAttachmentParameters
         | InputRecord::ObjectComponentSpatialDescriptor
         | InputRecord::ScopedRecordQueryParameters
+        | InputRecord::SpatialRecordQuery
         | InputRecord::ScopedRecordOptions
         | InputRecord::SpecialAbilityParameters => {
           return format!("&crate::{record:?}");

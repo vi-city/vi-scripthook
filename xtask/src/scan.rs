@@ -156,6 +156,12 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
       .ok_or(vm::VmError::NotFound),
   );
   println!("tables    indexed emergent entry lookup {emergent_table}");
+  let query_volumes = place(
+    vm::spatial_query_volumes(image)
+      .map(|rvas| rvas.lookup)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("volumes   spatial record query lookup {query_volumes}");
   let gamer_name = place(vm::gamer_display_name_writer(image).ok_or(vm::VmError::NotFound));
   println!("vm text   gamer display name writer {gamer_name}");
   let network_text = place(vm::network_record_text_writer(image).ok_or(vm::VmError::NotFound));

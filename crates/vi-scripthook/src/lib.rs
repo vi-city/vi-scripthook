@@ -17,7 +17,9 @@ mod native_scope;
 mod network_group_text;
 pub mod own;
 pub mod pool;
+mod script_lock;
 pub mod sources;
+mod spatial_record_query;
 pub mod task_types;
 pub mod tasks;
 mod tick;
@@ -113,6 +115,11 @@ fn start_tick(game: &GameImage, natives: &HashMap<u64, u32>, settings: tick::Set
     game.base,
     &game.view,
     natives.get(&vi_natives::INDEXED_EMERGENT_ENTRY).copied(),
+  );
+  spatial_record_query::register(
+    game.base,
+    &game.view,
+    natives.get(&vi_natives::SUBMIT_SPATIAL_RECORD_QUERY).copied(),
   );
   if let Err(error) = vi_js::keys::set_namer(input::key_named) {
     warn!(%error, "the scripts name the keys as before");

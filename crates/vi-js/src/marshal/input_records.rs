@@ -5,13 +5,13 @@ use vi_natives::{
   DescriptorQueueRequest, EntityOrPositionSpatialRequest, IkPointAtParameters, InteractionActionSettings,
   LinkedEntriesDescriptor, MeleeTaskParameters, ObjectComponentSpatialDescriptor, PhysicalAttachmentParameters,
   PreparedInputRecord, RenderRecordParameters, ScopedRecordOptions, ScopedRecordQueryParameters,
-  SpatialCollectionRequest, SpecialAbilityParameters, TaskSlotTarget, TrackedLookupRecord, TransportEntryParameters,
-  UiStateEventData, VehicleManagementEventData, VolumeLockRequest, signature::InputRecord,
+  SpatialCollectionRequest, SpatialRecordQuery, SpecialAbilityParameters, TaskSlotTarget, TrackedLookupRecord,
+  TransportEntryParameters, UiStateEventData, VehicleManagementEventData, VolumeLockRequest, signature::InputRecord,
 };
 
 use super::{
   descriptors, dword_tuple, packed_records::word_field, physical_attachment, render_record, scoped_options,
-  scoped_query, spatial_requests, task_requests, transport, wide, words, wrong,
+  scoped_query, spatial_record_query, spatial_requests, task_requests, transport, wide, words, wrong,
 };
 
 pub(crate) enum ParsedInputRecord {
@@ -23,6 +23,7 @@ pub(crate) enum ParsedInputRecord {
   TaskSlot(TaskSlotTarget),
   EntityOrPositionSpatial(EntityOrPositionSpatialRequest),
   SpatialCollection(SpatialCollectionRequest<Vec<u32>>),
+  SpatialRecordQuery(Box<SpatialRecordQuery>),
   VolumeLock(VolumeLockRequest<Vec<u32>>),
   Melee(MeleeTaskParameters),
   IkPointAt(IkPointAtParameters),
@@ -84,6 +85,7 @@ impl ParsedInputRecord {
         Self::EntityOrPositionSpatial(spatial_requests::entity_or_position(record)?)
       }
       InputRecord::SpatialCollectionRequest => Self::SpatialCollection(spatial_requests::collection(record)?),
+      InputRecord::SpatialRecordQuery => Self::SpatialRecordQuery(Box::new(spatial_record_query::parse(record)?)),
       InputRecord::VolumeLockRequest => Self::VolumeLock(spatial_requests::volume_lock(record)?),
       InputRecord::MeleeTaskParameters => Self::Melee(task_requests::melee(record)?),
       InputRecord::IkPointAtParameters => Self::IkPointAt(task_requests::point_at(record)?),
@@ -110,6 +112,7 @@ impl ParsedInputRecord {
       Self::TaskSlot(record) => record.prepare(),
       Self::EntityOrPositionSpatial(record) => record.prepare(),
       Self::SpatialCollection(record) => record.prepare(),
+      Self::SpatialRecordQuery(record) => record.prepare(),
       Self::VolumeLock(record) => record.prepare(),
       Self::Melee(record) => record.prepare(),
       Self::IkPointAt(record) => record.prepare(),
@@ -121,6 +124,13 @@ impl ParsedInputRecord {
       Self::Transport(record) => record.prepare(),
       Self::ScopedOptions(record) => record.prepare(),
       Self::ScopedQuery(record) => record.prepare(),
+    }
+  }
+
+  pub(crate) fn spatial_query(&self) -> Option<&SpatialRecordQuery> {
+    match self {
+      Self::SpatialRecordQuery(query) => Some(query),
+      _ => None,
     }
   }
 }

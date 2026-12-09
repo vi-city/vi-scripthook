@@ -198,6 +198,64 @@ pub struct EmergentTableRvas {
   pub lookup: u32,
 }
 
+pub const SCRIPT_LOCK: u32 = 0x0AAD_44E0;
+
+pub fn script_lock_routines(image: &ImageView<'_>) -> Option<(u32, u32)> {
+  let try_lock = verified_rva(
+    image,
+    0x054F_50F0,
+    "56 57 53 48 83 EC 20 48 8B 31 65 48 8B 04 25 58 00 00 00 48 8B 00 8B 90 54 14 00 00 \
+     83 FA FF 74 42 48 89 F0 48 C1 E8 20 39 C2 74 32 48 B8 00 00 00 00 FF FF FF FF 48 39 C6 \
+     75 1F 48 C1 E2 20 48 FF C2 F0 48 0F B1 11 75 11 C7 41 10 01 00 00 00 B0 01",
+  )?;
+  let unlock = verified_rva(
+    image,
+    0x04D9_DAB0,
+    "48 8B 01 FF 49 10 75 2A 49 B8 00 00 00 00 FF FF FF FF 44 8D 48 FF 48 89 C2 4D 09 C1 F0 4C 0F B1 09",
+  )?;
+  Some((try_lock, unlock))
+}
+
+pub struct SpatialQueryVolumeRvas {
+  pub handler: u32,
+  pub pool: u32,
+  pub lookup: u32,
+}
+
+/// Build 1.0.2.1. The spatial query's binder shares the script lock with the other volume binders.
+pub fn spatial_query_volumes(image: &ImageView<'_>) -> Option<SpatialQueryVolumeRvas> {
+  let handler = verified_rva(
+    image,
+    0x0445_CFD0,
+    "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 31 48 8D 3D FA 74 67 06 48 89 F9 \
+     E8 52 7B BA FB 48 8B 06 48 8B 08 E8 37 BD 14 FD",
+  )?;
+  // Pool construction 0x141895E90 stores the capacity at +0x0C and allocates that many DWORD slot flags.
+  verified_rva(
+    image,
+    0x0189_5F40,
+    "41 89 FE 31 C9 B2 05 48 89 06 89 5E 08 89 7E 0C 48 C7 46 20 00 00 00 00 \
+     4A 8D 1C B5 00 00 00 00 E8 5B 3A 73 03 41 B8 04 00 00 00",
+  )?;
+  // The volume lookup indexes the slot flags from the ID's high 24 bits.
+  verified_rva(
+    image,
+    0x008B_C570,
+    "8D 41 01 83 F8 02 72 3D 48 8B 15 21 BF 03 09 89 C8 C1 E8 08 4C 8B 42 28 45 8B 04 80",
+  )?;
+  // The typed lookup used for each filter checks the resolved object's volume type.
+  let lookup = verified_rva(
+    image,
+    0x015A_98F0,
+    "56 48 83 EC 20 E8 76 2C 31 FF 48 85 C0 74 1E 48 89 C6 48 8B 00 BA 2B C6 72 2A 48 89 F1 FF 50 08",
+  )?;
+  Some(SpatialQueryVolumeRvas {
+    handler,
+    pool: 0x098F_84A0,
+    lookup,
+  })
+}
+
 /// Build 1.0.2.1. Handler 0x144469A90 takes the game's script lock. The companion try-acquire at
 /// 0x1454F50F0 uses the same ownership and recursion fields and returns without waiting if occupied.
 pub fn indexed_emergent_table(image: &ImageView<'_>) -> Option<EmergentTableRvas> {
@@ -223,21 +281,12 @@ pub fn indexed_emergent_table(image: &ImageView<'_>) -> Option<EmergentTableRvas
     "B8 FF FF FF FF 39 91 E0 0B 00 00 75 67 8B 51 04 48 85 D2 74 5F C4 C1 78 28 00 \
      C5 FA 10 0D 7E 52 9D 02 C5 FA 10 1D 1A A0 B6 02 48 C1 E2 04 45 31 C0 C5 E8 57 D2 48 8D 14 92",
   )?;
+  let (try_lock, unlock) = script_lock_routines(image)?;
   Some(EmergentTableRvas {
     handler,
-    lock: 0x0AAD_44E0,
-    try_lock: verified_rva(
-      image,
-      0x054F_50F0,
-      "56 57 53 48 83 EC 20 48 8B 31 65 48 8B 04 25 58 00 00 00 48 8B 00 8B 90 54 14 00 00 \
-       83 FA FF 74 42 48 89 F0 48 C1 E8 20 39 C2 74 32 48 B8 00 00 00 00 FF FF FF FF 48 39 C6 \
-       75 1F 48 C1 E2 20 48 FF C2 F0 48 0F B1 11 75 11 C7 41 10 01 00 00 00 B0 01",
-    )?,
-    unlock: verified_rva(
-      image,
-      0x04D9_DAB0,
-      "48 8B 01 FF 49 10 75 2A 49 B8 00 00 00 00 FF FF FF FF 44 8D 48 FF 48 89 C2 4D 09 C1 F0 4C 0F B1 09",
-    )?,
+    lock: SCRIPT_LOCK,
+    try_lock,
+    unlock,
     lookup: verified_rva(
       image,
       0x04F4_A800,

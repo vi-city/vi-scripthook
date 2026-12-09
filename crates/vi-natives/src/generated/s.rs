@@ -25058,8 +25058,10 @@ pub unsafe fn submit_script_field_reference(field_reference: *const ::core::ffi:
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn submit_spatial_record_query(parameters: *const ::core::ffi::c_void) -> u32 {
-  let mut __args = [parameters as u64];
+pub unsafe fn submit_spatial_record_query(parameters: &crate::SpatialRecordQuery) -> u32 {
+  let __p0 = parameters.prepare();
+  let __p0_cells = __p0.cells();
+  let mut __args = [__p0_cells.as_ptr() as u64];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4194D89441A3EFEF, &mut __args, &mut __ret) };

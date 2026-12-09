@@ -84,6 +84,21 @@ declare const __gameType: unique symbol;
 type GameType<Name extends string> = { readonly [__gameType]: { readonly [Key in Name]: true } };
 ";
 
+pub(super) const SPATIAL_RECORD_QUERY: &str = "\
+type SpatialVolumeRequirement = { volume: VolumeHandle; flag8?: boolean };
+type SpatialVolumePreference = SpatialVolumeRequirement & { weight: number };
+type SpatialRecordQuery = {
+  position: Vector3; direction?: Vector4; referencePosition?: Vector3; radius?: number;
+  maxResults?: number; searchFlags?: number; filterFlags?: number; distanceWeight?: number;
+  headingToleranceDegrees?: number; flag112?: boolean; scalar116?: number;
+  options120?: readonly [boolean, boolean, boolean, boolean];
+  categoryFlagsA?: number; categoryFlagsB?: number; tagFlagsA?: bigint | number; tagFlagsB?: bigint | number;
+  traitFlagsA?: number; traitFlagsB?: number; extraFlagsA?: number; extraFlagsB?: number;
+  locationKey?: bigint | number; scalar176?: number; flag180?: boolean; flag181?: boolean;
+  volumeRequirements?: readonly SpatialVolumeRequirement[]; volumePreferences?: readonly SpatialVolumePreference[];
+};
+";
+
 pub(super) const NETWORK_ENTRY_GROUP_DETAILS: &str = "\
 type NetworkEntryGroupItem = { key: number; kind: number; text: string; value16: bigint };
 type NetworkEntryGroupDetails = {

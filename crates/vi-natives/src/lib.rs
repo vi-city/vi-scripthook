@@ -22,6 +22,8 @@
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
 //! - The indexed emergent entry call requires a live table and an index within it. Use [`with_emergent_entry`] to keep
 //!   that entry valid through the call.
+//! - Spatial record queries with volume filters require valid volume handles. Use [`with_spatial_volumes`] on the
+//!   script thread to check their liveness before invoking the generated wrapper.
 //! - Keep managed outputs, including the faction trace object and the arrays in a combat context, rooted for the call
 //!   and any subsequent read. Combat context commands need a thread whose program has their array element type. The JS
 //!   bridge uses the host's managed output scope and copies the fields.
@@ -47,6 +49,7 @@ mod scoped_query;
 mod script_context;
 mod shape_tests;
 pub mod signature;
+mod spatial_record_query;
 mod spatial_requests;
 mod tagged_parameter;
 mod task_requests;
@@ -99,6 +102,10 @@ pub use scoped_query::{
 };
 pub use script_context::{ScriptContextFlagGroup, ScriptContextSlotFlags};
 pub use shape_tests::{ShapeTestEntityList, ShapeTestEntityListError};
+pub use spatial_record_query::{
+  SUBMIT_SPATIAL_RECORD_QUERY, SpatialRecordQuery, SpatialVolumeError, SpatialVolumePreference,
+  SpatialVolumeRequirement, SpatialVolumeScope, set_spatial_volume_scope, with_spatial_volumes,
+};
 pub use spatial_requests::{EntityOrPositionSpatialRequest, SpatialCollectionRequest, VolumeLockRequest};
 pub use tagged_parameter::{TaggedParameterKind, TaggedParameterRecord};
 pub use task_requests::{

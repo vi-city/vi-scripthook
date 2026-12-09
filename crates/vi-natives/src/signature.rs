@@ -126,6 +126,7 @@ pub enum InputRecord {
   EntityOrPositionSpatialRequest,
   SpatialCollectionRequest,
   VolumeLockRequest,
+  SpatialRecordQuery,
   MeleeTaskParameters,
   IkPointAtParameters,
   TrackedLookupRecord,

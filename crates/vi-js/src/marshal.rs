@@ -31,6 +31,7 @@ mod scoped_options;
 mod scoped_query;
 mod script_context;
 mod shape_tests;
+mod spatial_record_query;
 mod spatial_requests;
 mod tagged_parameter;
 mod task_requests;

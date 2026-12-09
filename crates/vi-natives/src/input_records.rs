@@ -31,7 +31,7 @@ pub struct UiStateEventData<A> {
 
 enum Nested<'a> {
   Text(VmString<'a>),
-  Dwords(Box<[u64]>),
+  Array(Box<[u64]>),
 }
 
 pub struct PreparedInputRecord<'a> {
@@ -60,7 +60,7 @@ impl PreparedInputRecord<'_> {
     for (index, nested) in self.nested.iter().flatten() {
       cells[self.start + index] = match nested {
         Nested::Text(text) => text.as_cell(),
-        Nested::Dwords(words) => words.as_ptr() as u64,
+        Nested::Array(words) => words.as_ptr() as u64,
       };
     }
     InputRecordCells {
@@ -85,9 +85,13 @@ impl PreparedInputRecord<'static> {
     }
   }
 
-  pub(crate) fn with_dword_arrays(mut self, arrays: [(usize, &[u32], usize); 2]) -> Self {
-    for (nested, (index, values, limit)) in self.nested.iter_mut().zip(arrays) {
-      *nested = vm_dwords(values, limit).map(|array| (index, array));
+  pub(crate) fn with_dword_arrays(self, arrays: [(usize, &[u32], usize); 2]) -> Self {
+    self.with_arrays(arrays.map(|(index, values, limit)| (index, vm_dwords(values, limit))))
+  }
+
+  pub(crate) fn with_arrays(mut self, arrays: [(usize, Option<Box<[u64]>>); 2]) -> Self {
+    for (nested, (index, array)) in self.nested.iter_mut().zip(arrays) {
+      *nested = array.map(|array| (index, Nested::Array(array)));
     }
     self
   }
@@ -113,17 +117,14 @@ impl<T: AsRef<CStr>> InteractionActionSettings<T> {
   }
 }
 
-fn vm_dwords(values: &[u32], limit: usize) -> Option<Nested<'static>> {
+fn vm_dwords(values: &[u32], limit: usize) -> Option<Box<[u64]>> {
   let count = values.len().min(limit);
   if count == 0 {
     return None;
   }
   // Build 1.0.2.1, 0x141A20F20 and 0x144A99500 use count (+0x08), stride (+0x10) and inline DWORDs (+0x28).
   // These spatial and event workers copy the data before queueing it.
-  Some(Nested::Dwords(pack_dwords(
-    &values[..count],
-    Vec::with_capacity(cells_for(count)),
-  )))
+  Some(pack_dwords(&values[..count], Vec::with_capacity(cells_for(count))))
 }
 
 impl<A: AsRef<[u32]>> VehicleManagementEventData<A> {

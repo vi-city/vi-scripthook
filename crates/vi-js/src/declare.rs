@@ -190,6 +190,10 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
   };
   match record {
     InputRecord::LinkedEntriesDescriptor => &[GUID],
+    InputRecord::SpatialRecordQuery => &[Value::Opaque {
+      name: "volumeHandle",
+      cells: 1,
+    }],
     InputRecord::DescriptorQueueRequest => &[
       GUID,
       Value::Opaque {
@@ -222,6 +226,9 @@ fn input_record_dependencies(record: InputRecord) -> &'static [Value] {
 fn append_input_record_types(text: &mut String, records: &BTreeSet<InputRecord>) {
   append_descriptor_types(text, records);
   append_spatial_request_types(text, records);
+  if records.contains(&InputRecord::SpatialRecordQuery) {
+    text.push_str(builtins::SPATIAL_RECORD_QUERY);
+  }
   append_task_request_types(text, records);
   if records.contains(&InputRecord::RenderRecordParameters) {
     text.push_str(

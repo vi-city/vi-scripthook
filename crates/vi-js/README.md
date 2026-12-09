@@ -326,6 +326,16 @@ An unavailable scope, including a busy lock, throws. A custom host registers the
 with `vi_natives::set_emergent_entry_scope`. Rust callers can use `vi_natives::with_emergent_entry`
 to hold the selected entry through the generated wrapper.
 
+`natives.submitSpatialRecordQuery({ position, radius, maxResults })` returns the request ID. Only
+`position` is required. The initializer defaults to a radius of 100 and up to 100 results. This family
+accepts a maximum result count from 0 to 65,535. Pass `volumeRequirements` and `volumePreferences`
+to filter using existing volume handles. A preference also takes a `weight`. The engine copies the
+filters into the request and the caller keeps ownership of the volumes.
+
+The stock host verifies each volume ID under the game's script lock. A stale handle or an unavailable
+scope throws before submission. For these filters a custom host registers
+`vi_natives::set_spatial_volume_scope`. Rust callers can use `vi_natives::with_spatial_volumes`.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a
