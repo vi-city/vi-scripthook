@@ -317,6 +317,15 @@ script program cannot supply the verified type, the call throws. A custom host r
 `vi_natives::set_animation_data_host` to initialize and hold the managed object through the callback.
 Rust wrappers use `vi_natives::with_animation_data` to borrow it.
 
+`natives.tryGetIndexedEmergentEntryData(tableKey, entryIndex)` returns `[found, entry]`.
+Use the record ID from `tryFindNearestSpatialRecord` and an index from
+`findEmergentEntryIndexAtCoords`. Both arguments must be signed 32-bit integers.
+An unloaded table or index outside its current range returns `false` and a zeroed entry.
+The stock host validates the index and invokes the native while holding the game's script lock.
+An unavailable scope, including a busy lock, throws. A custom host registers the same contract
+with `vi_natives::set_emergent_entry_scope`. Rust callers can use `vi_natives::with_emergent_entry`
+to hold the selected entry through the generated wrapper.
+
 ### Null
 
 A parameter the prototype marks as one that may be zero takes `null`, and may be left out at the end of a call: a

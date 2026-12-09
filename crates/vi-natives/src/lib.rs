@@ -20,6 +20,8 @@
 //! - The signature is the prototype's, worked out from the game's handler and the scripts that call it. A wrong one
 //!   makes the handler read cells that were not passed or write more than was reserved.
 //! - Raw pointers must point at what the command expects, for as long as it uses them.
+//! - The indexed emergent entry call requires a live table and an index within it. Use [`with_emergent_entry`] to keep
+//!   that entry valid through the call.
 //! - Keep managed outputs, including the faction trace object and the arrays in a combat context, rooted for the call
 //!   and any subsequent read. Combat context commands need a thread whose program has their array element type. The JS
 //!   bridge uses the host's managed output scope and copies the fields.
@@ -28,6 +30,7 @@ mod animation_data;
 mod buffer;
 mod cancellation;
 mod descriptors;
+mod emergent_entry;
 mod entity_reference;
 mod generated;
 mod handles;
@@ -60,6 +63,10 @@ pub use cancellation::{
 pub use descriptors::{
   DescriptorIdentity, DescriptorQueueRequest, LinkedEntriesDescriptor, ObjectComponentSpatialDescriptor,
   TaskSlotPositionMode, TaskSlotTarget, TrackedLookupRecord,
+};
+pub use emergent_entry::{
+  EmergentEntryData, EmergentEntryScope, EmergentEntryUnavailable, INDEXED_EMERGENT_ENTRY, set_emergent_entry_scope,
+  with_emergent_entry,
 };
 pub use entity_reference::{
   EntityReference, EntityResolver, EntityResolverAlreadySet, EntityResolverUnavailable, set_entity_resolver,

@@ -42,6 +42,7 @@ pub enum Value {
   SkyCameraSwitchParameters,
   EventStartData,
   WorldSample,
+  EmergentEntryData,
   ItemInteractionStartParameters,
   /// A packed sequence of 32-bit fields in byte order.
   Dwords {
@@ -65,7 +66,7 @@ impl Value {
       Value::ScopedRecordQueryResult => 2,
       Value::TaggedParameterRecord => 25,
       Value::PedInteractionTask => 5,
-      Value::InteractionTargetState | Value::SkyCameraSwitchParameters => 8,
+      Value::InteractionTargetState | Value::SkyCameraSwitchParameters | Value::EmergentEntryData => 8,
       Value::ItemInteractionStartParameters => 9,
       Value::KeyedRecordData | Value::EventStartData => 7,
       Value::UiQueueMessage | Value::SharedState24 => 3,
@@ -85,6 +86,7 @@ impl Value {
       Value::CameraStateRecord => align_of::<crate::CameraStateRecord>(),
       Value::SkyCameraSwitchParameters => align_of::<crate::SkyCameraSwitchParameters>(),
       Value::WorldSample => align_of::<crate::WorldSample>(),
+      Value::EmergentEntryData => align_of::<crate::EmergentEntryData>(),
       Value::TaggedParameterRecord => align_of::<crate::TaggedParameterRecord>(),
       Value::Opaque {
         name: "activityTransitionParameters",

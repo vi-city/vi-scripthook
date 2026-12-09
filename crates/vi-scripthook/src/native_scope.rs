@@ -61,6 +61,10 @@ pub(crate) fn during_tick(tick: impl FnOnce()) {
   tick();
 }
 
+pub(crate) fn in_tick() -> bool {
+  IN_TICK.get()
+}
+
 fn run(output: ManagedOutput, call: &mut dyn FnMut()) {
   if !IN_TICK.get() {
     return;

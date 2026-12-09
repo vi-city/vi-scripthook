@@ -150,6 +150,12 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
   println!("vm types  program type descriptor lookup {types}");
   let allocator = place(vm::animation_data_allocator(image).ok_or(vm::VmError::NotFound));
   println!("vm alloc  animation data allocator {allocator}");
+  let emergent_table = place(
+    vm::indexed_emergent_table(image)
+      .map(|rvas| rvas.lookup)
+      .ok_or(vm::VmError::NotFound),
+  );
+  println!("tables    indexed emergent entry lookup {emergent_table}");
   let gamer_name = place(vm::gamer_display_name_writer(image).ok_or(vm::VmError::NotFound));
   println!("vm text   gamer display name writer {gamer_name}");
   let network_text = place(vm::network_record_text_writer(image).ok_or(vm::VmError::NotFound));

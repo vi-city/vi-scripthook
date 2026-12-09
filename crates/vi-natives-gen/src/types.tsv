@@ -408,3 +408,4 @@ wideKeyedRegistryValue	2	16
 worldEventRequestData	2	16
 worldItemCreationParameters	18	144
 worldSample	4	28
+emergentEntryData	8	64

@@ -52,6 +52,7 @@ pub enum Plain {
   SkyCameraSwitchParameters,
   EventStartData,
   WorldSample,
+  EmergentEntryData,
   ItemInteractionStartParameters,
   Dwords {
     name: &'static str,
@@ -73,7 +74,7 @@ impl Plain {
       Plain::ScopedRecordQueryResult => 2,
       Plain::TaggedParameterRecord => 25,
       Plain::PedInteractionTask => 5,
-      Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters => 8,
+      Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters | Plain::EmergentEntryData => 8,
       Plain::ItemInteractionStartParameters => 9,
       Plain::KeyedRecordData | Plain::EventStartData => 7,
       Plain::UiQueueMessage | Plain::SharedState24 => 3,
@@ -82,6 +83,23 @@ impl Plain {
       Plain::Opaque { cells, .. } => cells,
       _ => 1,
     }
+  }
+
+  fn output_only(self) -> bool {
+    matches!(
+      self,
+      Plain::ScopedPlacement
+        | Plain::VolumeComponent30Data
+        | Plain::PedInteractionTask
+        | Plain::InteractionTargetState
+        | Plain::KeyedRecordData
+        | Plain::KeyCodeInfo
+        | Plain::ScopedRecordQueryResult
+        | Plain::UiQueueMessage
+        | Plain::SharedState24
+        | Plain::WorldSample
+        | Plain::EmergentEntryData
+    )
   }
 }
 
@@ -286,6 +304,7 @@ fn shape(layout: Layout) -> Shape {
     "skyCameraSwitchParameters" => Shape::Plain(Plain::SkyCameraSwitchParameters),
     "eventStartData" => Shape::Plain(Plain::EventStartData),
     "worldSample" => Shape::Plain(Plain::WorldSample),
+    "emergentEntryData" => Shape::Plain(Plain::EmergentEntryData),
     "interactionActionSettings" => Shape::InputRecord(InputRecord::InteractionActionSettings),
     "vehicleManagementEventData" => Shape::InputRecord(InputRecord::VehicleManagementEventData),
     "uiStateEventData" => Shape::InputRecord(InputRecord::UiStateEventData),
@@ -376,6 +395,7 @@ fn pointee_bytes(pointee: Plain) -> Option<&'static [u32]> {
     Plain::InteractionTargetState | Plain::SkyCameraSwitchParameters | Plain::ScriptContextSlotFlags => Some(&[64]),
     Plain::KeyedRecordData | Plain::EventStartData => Some(&[52]),
     Plain::WorldSample => Some(&[28]),
+    Plain::EmergentEntryData => Some(&[64]),
     Plain::ItemInteractionStartParameters => Some(&[67]),
     Plain::UiQueueMessage | Plain::SharedState24 => Some(&[24]),
     Plain::SpatialContextPositions | Plain::CameraStateRecord => Some(&[32]),
@@ -476,22 +496,7 @@ pub fn param(layouts: &Layouts, parameter: &Parameter, parameters: &[Parameter])
   if let Some(length) = &parameter.byte_length_parameter {
     return sized_output_buffer(parameter, parameters, length);
   }
-  if matches!(
-    shape,
-    Shape::Plain(
-      Plain::ScopedPlacement
-        | Plain::VolumeComponent30Data
-        | Plain::PedInteractionTask
-        | Plain::InteractionTargetState
-        | Plain::KeyedRecordData
-        | Plain::KeyCodeInfo
-        | Plain::ScopedRecordQueryResult
-        | Plain::UiQueueMessage
-        | Plain::SharedState24
-        | Plain::WorldSample
-    )
-  ) && parameter.direction != Some(Direction::Out)
-  {
+  if matches!(shape, Shape::Plain(plain) if plain.output_only()) && parameter.direction != Some(Direction::Out) {
     return Err(KindError {
       ty: ty.to_owned(),
       problem: Problem::OutputOnly,

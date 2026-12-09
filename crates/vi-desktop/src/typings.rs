@@ -368,6 +368,7 @@ fn value_note(kind: Value) -> String {
     Value::SkyCameraSwitchParameters => "a sky-camera switch record with positions and options".to_owned(),
     Value::EventStartData => "an event-start record with a content GUID and event identifiers".to_owned(),
     Value::WorldSample => "a world sample with a position and angle in degrees".to_owned(),
+    Value::EmergentEntryData => "an indexed emergent entry with position, heading and state".to_owned(),
     Value::ItemInteractionStartParameters => "item interaction parameters with a cached interaction ID".to_owned(),
     Value::Dwords { name, count } => format!("a `{name}` tuple of {count} 32-bit fields in byte order"),
     Value::UiQueueMessage => "a UI queue message { eventHash, detail }".to_owned(),

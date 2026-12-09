@@ -164,13 +164,15 @@ Hard requirements:
    `child.rs` (the job object that ends a started program);
    `crates/vi-loader/src/entry.rs` (`DllMain`, and the `.drectve` section with the export forwarders);
    `crates/vi-natives/src/generated/` (the generated wrappers), `invoker.rs` (the host's function pointer)
-   `entity_reference.rs` (calls the game's entity resolver) and `animation_data.rs` (registers the managed input host);
+   `entity_reference.rs` (calls the game's entity resolver), `animation_data.rs` (registers the managed input host)
+   and `emergent_entry.rs` (registers the indexed table scope);
    `crates/vi-js/src/bridge.rs` (a script's call of a command), `bridge/faction_trace.rs` (copies a VM object),
    `bridge/managed_output.rs`, `bridge/outfit_counts.rs` and `bridge/network_entry_group_details.rs` (copy managed output arrays),
    and `heap.rs` (the allocator QuickJS is given);
    `crates/vi-rml/src/ffi.rs` and `ui.rs` (the C++ layer over RmlUi), `window.rs` (Windows' windows) and
    `in_frame.rs` (MinHook's hooks on DXGI, and the detours its callers reach);
-   `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place), `handlers.rs` (calls
+   `crates/vi-scripthook/src/entry.rs` (`DllMain`), `image.rs` (the game image read in place),
+   `emergent_entry.rs` (the script lock and live table), `handlers.rs` (calls
    of the game's handlers), `managed_text.rs` and `network_group_text.rs` (the text writer hooks), `host.rs` (calls of the game's functions that place a script program, and the write of
    its slot in the game's store), `managed.rs` (calls of the game's functions that make an object of its VM and
    take and give back a handle of one), `native_scope.rs` (the VM's thread-local native depth), `own.rs` (a call of
@@ -183,7 +185,8 @@ Hard requirements:
    `spatial_requests.rs`, `shape_test_entities.rs`, `task_requests.rs`, `keyed_interaction_records.rs`,
    `render_record.rs`, `ability_and_entity_status.rs`, `transport_entry.rs`, `entity_reference.rs`,
    `scoped_entry_query.rs`, `scoped_options.rs`, `faction_trace.rs`, `combat_context.rs`, `outfit_counts.rs`,
-   `gamer_details.rs`, `network_record_details.rs`, `network_entry_group_details.rs` and `animation_data.rs`,
+   `gamer_details.rs`, `network_record_details.rs`, `network_entry_group_details.rs`, `animation_data.rs` and
+   `emergent_entry.rs`,
    and the `crates/vi-rml/tests/` files
    `overlay.rs` and `in_frame.rs`, and the `crates/vi-scripthook/tests/` files `support/vm.rs` and `support/game.rs`,
    and `crates/vi-process/tests/code.rs`.

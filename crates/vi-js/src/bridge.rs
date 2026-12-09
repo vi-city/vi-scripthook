@@ -13,6 +13,7 @@
 #![allow(unsafe_code)]
 
 mod animation;
+mod emergent_entry;
 mod faction_trace;
 mod gamer_details;
 mod managed_output;
@@ -503,6 +504,7 @@ fn run<'js, R>(
     let message = format!("{} takes {expected} argument(s), not {}", native.name, args.len());
     return Err(Exception::throw_type(ctx, &message));
   }
+  let indexed_entry = emergent_entry::selection(ctx, native.hash, args)?;
   let mut laid = lay(ctx, native, args)?;
   let slots = aligned_slots(&mut laid.slots, laid.slot_alignment);
 
@@ -557,7 +559,7 @@ fn run<'js, R>(
   let began = meter::calling();
   let invoke = |cells: &mut [u64], ret: &mut [u64]| {
     // SAFETY: the cells are laid out as the prototype says. The pointed-to values stay live through the native,
-    // and managed arguments and results stay in the host's scope on the script thread.
+    // and the host's scopes keep managed values and indexed entries valid on the script thread.
     unsafe { vi_natives::invoke(native.hash, cells, ret) };
   };
   let animation = animation_slot.zip(laid.animation_data.as_deref());
@@ -568,7 +570,7 @@ fn run<'js, R>(
         ret.first() != Some(&0)
       });
     }
-    invoke(cells, &mut ret);
+    emergent_entry::with_selection(ctx, indexed_entry, || invoke(cells, &mut ret))?;
     Ok(None)
   })?;
   meter::called(native, began);

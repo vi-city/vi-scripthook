@@ -35,6 +35,10 @@ type ScriptContextSlotFlags = {
 type UiQueueMessage = { eventHash: number; detail: number };
 type SharedState24 = { dword0: number; dword4: number; dword8: number };
 type WorldSample = { position: Vector3; angleDegrees: number };
+type EmergentEntryData = {
+  position: Vector3; headingDegrees: number; word20: number; word24: bigint; word32: bigint;
+  byte40: number; flags: [boolean, boolean, boolean, boolean]; state: number; durationSeconds: number;
+};
 type FactionTraceInfo = {
   key: number; relatedEntity: Entity | null; traceType: number; entryIds: number[]; position: Vector3;
   value56: number; value60: number; flag64: boolean; flag65: boolean;

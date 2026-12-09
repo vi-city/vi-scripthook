@@ -21,6 +21,7 @@
 //! |                                             | `null` for one of two cells or more that is all zero      |
 
 mod descriptors;
+mod emergent_entry;
 mod hash32_array;
 mod input_records;
 mod packed_records;
@@ -193,7 +194,8 @@ pub fn push_cells<'js>(
     | Kind::KeyCodeInfo
     | Kind::UiQueueMessage
     | Kind::SharedState24
-    | Kind::WorldSample => Err(Exception::throw_type(
+    | Kind::WorldSample
+    | Kind::EmergentEntryData => Err(Exception::throw_type(
       ctx,
       &format!("{name}: this record is output-only"),
     )),
@@ -290,6 +292,7 @@ pub fn from_cells<'js>(ctx: &Ctx<'js>, kind: Kind, cells: &[u64]) -> rquickjs::R
       record.set("angleDegrees", sample.angle_degrees())?;
       record.into_value()
     }
+    Kind::EmergentEntryData => emergent_entry::from_cells(ctx, cells)?,
     Kind::Opaque { cells: count, .. } => opaque_from_cells(ctx, &cells[..usize::from(count)])?,
   })
 }

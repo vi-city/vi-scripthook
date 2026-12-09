@@ -7073,14 +7073,14 @@ pub unsafe fn try_get_indexed_collection_qword(collection_key: u32, index: u32, 
 /// See the crate's documentation.
 #[inline]
 pub unsafe fn try_get_indexed_emergent_entry_data(
-  table_index: i32,
+  table_key: i32,
   entry_index: i32,
-  entry: *mut ::core::ffi::c_void,
+  entry: &mut crate::EmergentEntryData,
 ) -> bool {
   let mut __args = [
-    i64::from(table_index) as u64,
+    i64::from(table_key) as u64,
     i64::from(entry_index) as u64,
-    entry as u64,
+    ::core::ptr::from_mut(entry) as u64,
   ];
   let mut __ret = [0u64; 1];
   // SAFETY: the caller's, by this function's contract.

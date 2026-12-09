@@ -190,6 +190,62 @@ pub fn network_group_text(image: &ImageView<'_>) -> Option<NetworkGroupTextRvas>
   })
 }
 
+pub struct EmergentTableRvas {
+  pub handler: u32,
+  pub try_lock: u32,
+  pub unlock: u32,
+  pub lock: u32,
+  pub lookup: u32,
+}
+
+/// Build 1.0.2.1. Handler 0x144469A90 takes the game's script lock. The companion try-acquire at
+/// 0x1454F50F0 uses the same ownership and recursion fields and returns without waiting if occupied.
+pub fn indexed_emergent_table(image: &ImageView<'_>) -> Option<EmergentTableRvas> {
+  let handler = verified_rva(
+    image,
+    0x0446_9A90,
+    "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 38 48 8D 3D 3A AA 66 06 48 89 F9 \
+     E8 92 B0 B9 FB 48 8B 06 4C 8B 40 10 8B 08 8B 50 08 E8 71 2C 00 00 48 8B 4E 08 \
+     0F B6 C0 48 89 01 48 89 F9 48 83 C4 28 5F 5E E9 D9 3F 93 00",
+  )?;
+  // The worker clears a 64-byte output and indexes the selected table with an 80-byte stride.
+  verified_rva(
+    image,
+    0x0446_C730,
+    "56 57 53 48 83 EC 20 89 D0 C5 F8 57 C0 09 C8 C4 C1 7C 11 40 20 C4 C1 7C 11 00 \
+     0F 88 0E 01 00 00 4C 89 C6 89 D3 C5 F8 77 E8 A3 E0 AD 00 48 85 C0 0F 84 F8 00 00 00 \
+     48 89 C7 89 D8 C4 E2 79 18 15 9C A7 B5 01 48 8D 1C 80 48 C1 E3 04",
+  )?;
+  // The spatial search checks the key at +0xBE0, then iterates count(+4) * 80 bytes of the same table.
+  verified_rva(
+    image,
+    0x035F_1CB0,
+    "B8 FF FF FF FF 39 91 E0 0B 00 00 75 67 8B 51 04 48 85 D2 74 5F C4 C1 78 28 00 \
+     C5 FA 10 0D 7E 52 9D 02 C5 FA 10 1D 1A A0 B6 02 48 C1 E2 04 45 31 C0 C5 E8 57 D2 48 8D 14 92",
+  )?;
+  Some(EmergentTableRvas {
+    handler,
+    lock: 0x0AAD_44E0,
+    try_lock: verified_rva(
+      image,
+      0x054F_50F0,
+      "56 57 53 48 83 EC 20 48 8B 31 65 48 8B 04 25 58 00 00 00 48 8B 00 8B 90 54 14 00 00 \
+       83 FA FF 74 42 48 89 F0 48 C1 E8 20 39 C2 74 32 48 B8 00 00 00 00 FF FF FF FF 48 39 C6 \
+       75 1F 48 C1 E2 20 48 FF C2 F0 48 0F B1 11 75 11 C7 41 10 01 00 00 00 B0 01",
+    )?,
+    unlock: verified_rva(
+      image,
+      0x04D9_DAB0,
+      "48 8B 01 FF 49 10 75 2A 49 B8 00 00 00 00 FF FF FF FF 44 8D 48 FF 48 89 C2 4D 09 C1 F0 4C 0F B1 09",
+    )?,
+    lookup: verified_rva(
+      image,
+      0x04F4_A800,
+      "56 57 48 83 EC 28 66 83 F9 FF 0F 84 02 01 00 00 8B 05 AA D0 29 05 85 C0 0F 84 F4 00 00 00",
+    )?,
+  })
+}
+
 /// The RVA of the game's frame counter, a 32-bit number one higher each frame: what `GET_FRAME_COUNT` returns. It
 /// is found from that command's handler, at `handler`, which reads it through a function of its own.
 pub fn frame_counter(image: &ImageView<'_>, handler: u32) -> Result<u32, VmError> {

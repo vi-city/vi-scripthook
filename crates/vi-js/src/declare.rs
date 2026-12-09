@@ -523,6 +523,7 @@ fn given_type(kind: Value) -> String {
     Value::SkyCameraSwitchParameters => "SkyCameraSwitchParameters".to_owned(),
     Value::EventStartData => "EventStartData".to_owned(),
     Value::WorldSample => "WorldSample".to_owned(),
+    Value::EmergentEntryData => "EmergentEntryData".to_owned(),
     Value::ItemInteractionStartParameters => "ItemInteractionStartParameters".to_owned(),
     Value::Dwords { name, .. } => type_name(name),
     Value::Opaque { name, cells: 2.. } => format!("{} | null", type_name(name)),
