@@ -150,6 +150,14 @@ fn report_vm(image: &ImageView<'_>, found: &HashMap<u64, u32>) {
   println!("vm types  program type descriptor lookup {types}");
   let allocator = place(vm::animation_data_allocator(image).ok_or(vm::VmError::NotFound));
   println!("vm alloc  animation data allocator {allocator}");
+  if let Some(rvas) = vm::managed_array_routines(image) {
+    println!(
+      "vm array  value array allocator {:#010X}, write barrier {:#010X}",
+      rvas.allocate, rvas.store_ref
+    );
+  } else {
+    println!("vm array  value array allocator and write barrier unavailable");
+  }
   let emergent_table = place(
     vm::indexed_emergent_table(image)
       .map(|rvas| rvas.lookup)

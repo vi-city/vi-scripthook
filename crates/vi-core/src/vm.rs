@@ -141,6 +141,45 @@ pub fn animation_data_allocator(image: &ImageView<'_>) -> Option<u32> {
   )
 }
 
+pub struct ManagedArrayRvas {
+  pub allocate: u32,
+  pub store_ref: u32,
+}
+
+/// Build 1.0.2.1. The interpreter's array opcode (0x143DE86BD) calls 0x140AEB590, which forwards the
+/// element descriptor and capacity to this allocator. Its value-type branch returns a null pointer
+/// when allocation fails. Field stores in the interpreter (0x143DE5342) use the same card-marking rule
+/// as the separate write barrier at 0x143E20F10.
+pub fn managed_array_routines(image: &ImageView<'_>) -> Option<ManagedArrayRvas> {
+  let allocate = verified_rva(
+    image,
+    0x051A_42F0,
+    "41 56 56 57 53 48 83 EC 48 8B 41 6C 89 D6 48 89 CF A8 1C 0F 84 9E 00 00 00 \
+     8B 4F 08 44 0F B7 77 70 65 4C 8B 14 25 58 00 00 00 89 F2 49 0F AF D6 83 E1 07 \
+     83 F9 06 49 8B 0A 44 8A 57 72 C6 44 24 30 00 48 C7 44 24 20 28 00 00 00",
+  )?;
+  // Check the value-array header initializer: length and capacity at +8/+12, element stride at
+  // +16, and the element descriptor at +32. The allocation above reserves 40 bytes before the data.
+  verified_rva(
+    image,
+    0x051A_4384,
+    "48 89 D9 48 89 FA 41 89 F0 41 89 F1 44 89 74 24 20 E8 66 00 00 00",
+  )?;
+  verified_rva(
+    image,
+    0x051A_4422,
+    "E8 99 76 C4 FF 89 6E 08 89 5E 0C 44 89 76 10 48 89 7E 20",
+  )?;
+  let store_ref = verified_rva(
+    image,
+    0x03E2_0F10,
+    "48 89 11 48 8B 05 5E D2 DA 06 4C 8D 80 FF FF 1F 00 48 39 D0 0F 96 C0 49 39 D0 \
+     0F 93 C2 20 C2 80 FA 01 75 27 48 2B 0D AD D2 DA 06 0F 92 C0 48 81 F9 00 00 00 01 \
+     0F 93 C2 08 C2 75 0F 48 8B 05 A5 D2 DA 06 48 C1 E9 09 C6 04 08 01 C3",
+  )?;
+  Some(ManagedArrayRvas { allocate, store_ref })
+}
+
 /// The text writer used by the gamer-details worker at 0x141759120, build 1.0.2.1.
 pub fn gamer_display_name_writer(image: &ImageView<'_>) -> Option<u32> {
   const RVA: u32 = 0x0175_9320;
