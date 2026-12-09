@@ -36,6 +36,8 @@ durationSpatialCommandData	4	32
 enterCoverParameters	16	128
 entity	2	16
 entityCallbackHandle	2	16
+entityComponent33DefaultDescriptor	6	44	dwords
+entityComponent33Descriptor	6	48	dwords
 entityContextRecord	5	40
 entityRecordData	5	40
 entityReferenceId	1	4
@@ -224,6 +226,7 @@ nativeDataPointer	1	-
 nativeWorldEventRequestHandle	1	4
 navmeshBlockingObjectId	1	4
 navmeshPath	1	4
+networkEntryDescriptor	3	20	dwords
 nonInteractiveEventParameters	22	176
 object	2	16
 objectComponentTaskParameters	14	112

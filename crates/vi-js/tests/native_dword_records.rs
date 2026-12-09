@@ -9,7 +9,10 @@ use std::{
 use vi_js::Engine;
 use vi_natives::{
   commands,
-  types::{CameraActionEventData, LocationActionEventData},
+  types::{
+    CameraActionEventData, EntityComponent33DefaultDescriptor, EntityComponent33Descriptor, LocationActionEventData,
+    NetworkEntryDescriptor,
+  },
 };
 
 thread_local! {
@@ -17,22 +20,43 @@ thread_local! {
 }
 
 const WORDS: [u32; 9] = [0xCAFE_1234, u32::MAX, 3, 4, 5, 6, 7, 8, 9];
+const DESCRIPTOR: [u32; 12] = [0x1D27_16A5, 0xEFFF_D54F, 0, 0, u32::MAX, u32::MAX, 0, 0, 0, 0, 0, 1];
+const NETWORK: [u32; 5] = [0xE4DF_46D5, 2, 3, 4, 5];
+
+unsafe fn check_words(pointer: u64, expected: &[u32]) {
+  assert_eq!(pointer % 4, 0);
+  // SAFETY: the entry points provide readable storage for exactly this command's field count.
+  let words = unsafe { std::slice::from_raw_parts(pointer as *const u32, expected.len()) };
+  assert_eq!(words, expected);
+}
 
 unsafe fn mock_submit(hash: u64, args: &mut [u64], ret: &mut [u64]) {
-  assert_eq!(args.len(), 1);
   assert!(ret.is_empty());
+  CALLS.set(CALLS.get() + 1);
+  if matches!(hash, 0x11F7_0E93_6A5B_D8C4 | 0x6DDF_1206_165E_7BFC) {
+    assert_eq!(&args[..2], &[0, 0]);
+    let explicit = hash == 0x11F7_0E93_6A5B_D8C4;
+    assert_eq!(&args[3..], if explicit { &[1, 0][..] } else { &[] });
+    let count = if explicit { 12 } else { 11 };
+    // SAFETY: the component wrappers place the aligned descriptor after the two entity cells.
+    unsafe { check_words(args[2], &DESCRIPTOR[..count]) };
+    return;
+  }
+  assert_eq!(args.len(), 1);
   let count = match hash {
+    0x4D96_E0CB_D540_401B => {
+      // SAFETY: the network descriptor is five DWORDs in the only argument.
+      unsafe { check_words(args[0], &NETWORK) };
+      return;
+    }
     0xB156_FF78_7B80_57AC => 6,
     0xB69F_133E_ADFB_8D13 | 0xBA43_A917_EB3B_7F52 => 7,
     0xB915_44EC_9476_D61C => 8,
     0xBCCF_DDF4_3BD5_42E9 => 9,
     _ => panic!("unexpected command {hash:016X}"),
   };
-  assert_eq!(args[0] % 4, 0);
   // SAFETY: the entry points provide readable storage for exactly this command's field count.
-  let words = unsafe { std::slice::from_raw_parts(args[0] as *const u32, count) };
-  assert_eq!(words, &WORDS[..count]);
-  CALLS.set(CALLS.get() + 1);
+  unsafe { check_words(args[0], &WORDS[..count]) };
 }
 
 #[test]
@@ -40,6 +64,9 @@ fn native_dword_records_pack_the_verified_fields_and_reject_invalid_values() {
   vi_natives::set_invoker(mock_submit).expect("the mock is installed");
   assert_eq!(size_of::<CameraActionEventData>(), 28);
   assert_eq!(size_of::<LocationActionEventData>(), 36);
+  assert_eq!(size_of::<EntityComponent33Descriptor>(), 48);
+  assert_eq!(size_of::<EntityComponent33DefaultDescriptor>(), 44);
+  assert_eq!(size_of::<NetworkEntryDescriptor>(), 20);
   let record = LocationActionEventData(WORDS);
   assert_eq!(LocationActionEventData::from_cells(record.to_cells()), record);
   // SAFETY: this process uses the mock handler above.
@@ -63,11 +90,15 @@ fn native_dword_records_pack_the_verified_fields_and_reject_invalid_values() {
        natives.submitMicrogameOverEvent(words.slice(0, 7));
        natives.submitPlayerProgressEvent(words.slice(0, 8));
        natives.submitLocationActionEvent(words);
+       const descriptor = [0x1D2716A5, 0xEFFFD54F, 0, 0, -1, -1, 0, 0, 0, 0, 0, 1];
+       natives.applyEntityComponent33Descriptor(null, descriptor, 1, 0);
+       natives.applyEntityComponent33DescriptorWithDefaultMode(null, descriptor.slice(0, 11));
+       natives.applyNetworkEntryDescriptor([0xE4DF46D5, 2, 3, 4, 5]);
        return true;",
       None,
       Instant::now(),
     )
     .expect("the code compiles");
   assert_eq!(engine.eval_result(id), Some(Ok("true".to_owned())));
-  assert_eq!(CALLS.get(), 6);
+  assert_eq!(CALLS.get(), 9);
 }

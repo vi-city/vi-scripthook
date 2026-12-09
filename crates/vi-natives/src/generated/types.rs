@@ -330,8 +330,11 @@ crate::handles::opaque_types! {
 
 crate::handles::dword_records! {
   CameraActionEventData: 7,
+  EntityComponent33DefaultDescriptor: 11,
+  EntityComponent33Descriptor: 12,
   LocationActionEventData: 9,
   MicrogameOverEventData: 7,
+  NetworkEntryDescriptor: 5,
   PackedFourEntryRequestData: 6,
   PlayerProgressEventData: 8,
 }

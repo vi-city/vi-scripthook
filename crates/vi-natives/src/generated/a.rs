@@ -2636,7 +2636,7 @@ pub unsafe fn apply_entity_banked_component_descriptor(
 #[inline]
 pub unsafe fn apply_entity_component_33_descriptor(
   entity: impl Into<crate::types::Entity>,
-  descriptor: *const ::core::ffi::c_void,
+  descriptor: &crate::types::EntityComponent33Descriptor,
   mode: i32,
   flags: i32,
 ) {
@@ -2644,7 +2644,7 @@ pub unsafe fn apply_entity_component_33_descriptor(
   let mut __args = [
     __p0.0[0],
     __p0.0[1],
-    descriptor as u64,
+    ::core::ptr::from_ref(descriptor) as u64,
     i64::from(mode) as u64,
     i64::from(flags) as u64,
   ];
@@ -2661,10 +2661,10 @@ pub unsafe fn apply_entity_component_33_descriptor(
 #[inline]
 pub unsafe fn apply_entity_component_33_descriptor_with_default_mode(
   entity: impl Into<crate::types::Entity>,
-  descriptor: *const ::core::ffi::c_void,
+  descriptor: &crate::types::EntityComponent33DefaultDescriptor,
 ) {
   let __p0: crate::types::Entity = entity.into();
-  let mut __args = [__p0.0[0], __p0.0[1], descriptor as u64];
+  let mut __args = [__p0.0[0], __p0.0[1], ::core::ptr::from_ref(descriptor) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x6DDF1206165E7BFC, &mut __args, &mut []) };
 }
@@ -3755,8 +3755,8 @@ pub unsafe fn apply_nested_registry_entry_mode_1(group_key: u32, entry_key: u32)
 ///
 /// See the crate's documentation.
 #[inline]
-pub unsafe fn apply_network_entry_descriptor(descriptor: *const ::core::ffi::c_void) {
-  let mut __args = [descriptor as u64];
+pub unsafe fn apply_network_entry_descriptor(descriptor: &crate::types::NetworkEntryDescriptor) {
+  let mut __args = [::core::ptr::from_ref(descriptor) as u64];
   // SAFETY: the caller's, by this function's contract.
   unsafe { crate::invoke(0x4D96E0CBD540401B, &mut __args, &mut []) };
 }
