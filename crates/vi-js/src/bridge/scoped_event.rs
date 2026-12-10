@@ -2,14 +2,13 @@ use rquickjs::{Array, Ctx, Exception, Object, TypedArray, Value};
 use vi_natives::{
   NativeInfo,
   scoped_event::{
-    ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT, EventPayload, ReferenceValue,
+    ADVANCE_EVENT_CURSOR, DISPATCH_SCOPED_EVENT, ENQUEUE_TYPED_EVENT, EventPayload, PREPARE_EVENT_LIST, ReferenceValue,
     TRIGGER_NETWORK_SCRIPT_EVENT, advance_cursor, dispatch, enqueue, trigger_network_script_event,
   },
 };
 
 use crate::marshal;
 
-const PREPARE_EVENT_LIST: u64 = 0x4566_E7F7_29CA_9638;
 const REGISTER_SUBSCRIPTION: u64 = 0xC148_E399_94ED_217E;
 
 pub(crate) fn signature(hash: u64) -> Option<String> {

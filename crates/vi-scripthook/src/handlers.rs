@@ -149,6 +149,9 @@ unsafe fn invoke(hash: u64, args: &mut [u64], ret: &mut [u64]) {
   // SAFETY: `register`'s caller vouched that this is the handler of the command, and the wrapper's caller for the
   // rest.
   unsafe { call::call(mem::transmute::<usize, Handler>(handler.address), args, ret) }
+  if hash == vi_natives::scoped_event::PREPARE_EVENT_LIST {
+    crate::scoped_event::note_prepared_list(args, ret);
+  }
   if let (Some(task), Some(&made)) = (handler.task, ret.first())
     && made != 0
   {

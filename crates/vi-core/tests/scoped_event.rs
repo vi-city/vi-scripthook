@@ -1,6 +1,24 @@
 use vi_core::scoped_event::{Registry, batch};
 
 #[test]
+fn scoped_event_reads_require_the_prepared_category_context_and_slot_count() {
+  use vi_core::scoped_event::PreparedList;
+
+  let list = PreparedList::new(1, 0x1000, 3).expect("category 1 can contain three events");
+  assert!(list.matches(1, 0x1000, 3));
+  assert!(!list.matches(4, 0x1000, 3));
+  assert!(!list.matches(1, 0x2000, 3));
+  assert!(!list.matches(1, 0x1000, 2));
+  assert!(
+    PreparedList::new(1, 0x1000, 0)
+      .expect("empty list")
+      .matches(1, 0x1000, 0)
+  );
+  assert!(PreparedList::new(1, 0x1000, 901).is_none());
+  assert!(PreparedList::new(9, 0x1000, 0).is_none());
+}
+
+#[test]
 fn direct_event_snapshots_include_network_records_and_check_the_writer() {
   use vi_core::scoped_event::payload::{Layout, direct_layout};
 

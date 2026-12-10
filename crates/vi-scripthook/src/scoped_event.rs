@@ -4,11 +4,11 @@
 
 mod payload;
 
-use std::{mem, sync::OnceLock};
+use std::{cell::Cell, mem, sync::OnceLock};
 
 use vi_core::{
   pe::ImageView,
-  scoped_event::{self, EVENT_COUNT, EVENT_INDICES, Registry, SCRIPT_EVENTS},
+  scoped_event::{self, EVENT_COUNT, EVENT_INDICES, PreparedList, Registry, SCRIPT_EVENTS},
   vm,
 };
 use vi_natives::scoped_event::{self as api, EventTypes, ReadError};
@@ -30,15 +30,19 @@ struct Events {
 
 static EVENTS: OnceLock<Events> = OnceLock::new();
 
+thread_local! {
+  static PREPARED: Cell<Option<PreparedList>> = const { Cell::new(None) };
+}
+
 pub(crate) fn register(
   base: usize,
   image: &ImageView<'_>,
-  handler: Option<u32>,
+  list_handlers: [Option<u32>; 2],
   dispatch: Option<u32>,
   enqueue: Option<u32>,
   network_event: Option<u32>,
 ) {
-  let Some(events) = Events::from_image(base, image, handler) else {
+  let Some(events) = Events::from_image(base, image, list_handlers) else {
     tracing::warn!("scoped event lookup is unavailable on this image");
     return;
   };
@@ -55,8 +59,9 @@ pub(crate) fn register(
 }
 
 impl Events {
-  fn from_image(base: usize, image: &ImageView<'_>, handler: Option<u32>) -> Option<Self> {
-    let rvas = scoped_event::routines(image).filter(|rvas| Some(rvas.enumerate) == handler)?;
+  fn from_image(base: usize, image: &ImageView<'_>, [enumerate, prepare]: [Option<u32>; 2]) -> Option<Self> {
+    let rvas = scoped_event::routines(image)
+      .filter(|rvas| Some(rvas.enumerate) == enumerate && Some(rvas.prepare) == prepare)?;
     let (try_lock, unlock) = vm::script_lock_routines(image)?;
     // SAFETY: the enumerator verifies both locks, the active thread selector and its number lookup.
     Some(unsafe {
@@ -102,6 +107,22 @@ impl Events {
     }
     read(self.base + scoped_event::EVENT_NAMES as usize + 4 * id as usize).map(u32::from_le_bytes)
   }
+}
+
+pub(crate) fn reset_prepared_list() {
+  PREPARED.set(None);
+}
+
+pub(crate) fn note_prepared_list(args: &[u64], ret: &[u64]) {
+  reset_prepared_list();
+  let ([category], [count]) = (args, ret) else { return };
+  let Ok(count) = u32::try_from(*count) else { return };
+  let Some(events) = EVENTS.get() else { return };
+  let Some(_script) = events.scripts.try_acquire() else {
+    return;
+  };
+  let Some(context) = events.context() else { return };
+  PREPARED.set(PreparedList::new(*category as u32, context, count));
 }
 
 struct EventList {
@@ -162,7 +183,10 @@ fn with_event_list<T>(
   let count = read(context + EVENT_COUNT)
     .map(u32::from_le_bytes)
     .ok_or(ReadError::StaleList)?;
-  if count > u32::from(layout.slots) {
+  if !PREPARED
+    .get()
+    .is_some_and(|list| list.matches(category, context, count))
+  {
     return Err(ReadError::StaleList);
   }
   f(events, &EventList { layout, count, context })

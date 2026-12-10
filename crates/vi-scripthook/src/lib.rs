@@ -182,7 +182,11 @@ fn register_native_bridges(game: &GameImage, natives: &HashMap<u64, u32>) {
   scoped_event::register(
     game.base,
     &game.view,
-    natives.get(&vi_natives::scoped_event::ADVANCE_EVENT_CURSOR).copied(),
+    [
+      vi_natives::scoped_event::ADVANCE_EVENT_CURSOR,
+      vi_natives::scoped_event::PREPARE_EVENT_LIST,
+    ]
+    .map(|hash| natives.get(&hash).copied()),
     natives.get(&vi_natives::scoped_event::DISPATCH_SCOPED_EVENT).copied(),
     natives.get(&vi_natives::scoped_event::ENQUEUE_TYPED_EVENT).copied(),
     natives

@@ -421,8 +421,9 @@ prepare the list with `natives.getCurrentScriptContextIndexedValue(eventCategory
 It returns the number of matching slots. Categories range from 0 through 8. Start at cursor zero.
 The returned `Uint32Array` contains exactly the event type IDs for this batch. A zero capacity
 checks whether there is more data and leaves the cursor in place. Read each list in the same
-script tick and prepare a new list after switching categories. An unavailable registry or stale
-list throws. Rust callers use `vi_natives::scoped_event::advance_cursor`.
+script tick and prepare a new list after switching categories. The stock host rejects a read
+unless the active game script thread prepared the list for that category in the same tick.
+Rust callers use `vi_natives::scoped_event::advance_cursor`.
 
 `natives.dispatchScopedScriptOperation(eventCategory, eventIndex)` reads a slot from the same
 prepared list. It returns `[status, payload]`. A missing slot gives `[5, null]`. For a verified

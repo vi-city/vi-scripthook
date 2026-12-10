@@ -63,8 +63,31 @@ pub fn batch(cursor: u32, limit: u32, count: u32) -> Range<u32> {
   cursor..cursor.saturating_add(limit).min(count).max(cursor)
 }
 
+#[derive(Clone, Copy)]
+pub struct PreparedList {
+  category: u32,
+  context: usize,
+  count: u32,
+}
+
+impl PreparedList {
+  pub fn new(category: u32, context: usize, count: u32) -> Option<Self> {
+    let layout = Registry::for_category(category)?;
+    (count <= u32::from(layout.slots)).then_some(Self {
+      category,
+      context,
+      count,
+    })
+  }
+
+  pub fn matches(self, category: u32, context: usize, count: u32) -> bool {
+    self.category == category && self.context == context && self.count == count
+  }
+}
+
 pub struct EventRvas {
   pub enumerate: u32,
+  pub prepare: u32,
   pub active_number: u32,
   pub thread_by_number: u32,
 }
@@ -87,6 +110,15 @@ const LAYOUT_CODE: &[(u32, &str)] = &[
     "56 48 83 EC 20 44 39 C9 0F 86 9C 00 00 00 44 89 C8 0F B7 34 42 45 85 C0 75 20 48 8B 05 67 15 1B 08 0F B7 8C 70 0C 09 00 00 C1 E1 04",
   ),
   (0x029C_E200, "89 D0 85 C9 75 0C 89 C0 48 8D 0D 81 95 93 03 8B 04 81 C3"),
+  // Preparation selects a category subscription but resets a single index list in build 1.0.2.1.
+  (
+    0x0103_44E0,
+    "56 57 48 83 EC 28 48 8D 7C 24 24 89 CE 48 89 F9 E8 8B D9 F2 03 8B 0F E8 34 DA F2 03 48 8D 88 B8 04 00 00 89 F2",
+  ),
+  (
+    0x0103_454A,
+    "C7 86 94 00 00 00 00 00 00 00 83 FB 08 0F 87 20 01 00 00 48 8D 05 90 D9 71 05 48 63 D3 4C 8D 86 90",
+  ),
   (
     0x055B_3CC0,
     "48 8D 41 10 48 81 C1 D8 01 00 00 83 FA 04 48 0F 45 C8 8B 01 C3",
@@ -102,6 +134,11 @@ pub fn routines(image: &ImageView<'_>) -> Option<EventRvas> {
       image,
       0x029C_C290,
       "56 57 48 83 EC 38 83 79 10 00 48 89 CE 78 44 48 8D 3D 3A 82 10 08 48 89 F9 E8 92 88 63 FD",
+    )?,
+    prepare: verified_rva(
+      image,
+      0x029C_C170,
+      "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 30 48 8D 3D 5A 83 10 08 48 89 F9 E8 B2 89 63 FD 48 8B 06 8B 08 E8 48 83 66 FE",
     )?,
     active_number: verified_rva(
       image,

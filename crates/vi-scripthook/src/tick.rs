@@ -306,6 +306,7 @@ impl State {
   /// One call of the scripthook's thread, which the game makes once each time it runs its script threads: also
   /// while it is paused, when its frame counter stands still.
   fn advance(&mut self, settings: &Settings) {
+    crate::scoped_event::reset_prepared_list();
     // SAFETY: this is a thread of the game running a script: the scripthook's own, which has just called this.
     let frame = unsafe { commands::get_frame_count() };
     self.note_thread(frame);
