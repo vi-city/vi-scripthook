@@ -14,6 +14,9 @@ use vi_natives::{EntityReference, NATIVES, commands, types::Entity};
 
 const HANDLE: Entity = Entity([0x1234, 0x5678]);
 const COMPUTED_FLOAT: u64 = 0xF639_1E3C_4090_072A;
+const FLOAT_14: u64 = 0xFE9A_EBD6_F9FD_3B0E;
+const LINKED_FLOAT: u64 = 0xB898_53B7_B990_3B39;
+const NORMALIZED_SCALAR: u64 = 0xFC79_6020_E2D4_594F;
 static ENTITY_OBJECT: u8 = 13;
 
 thread_local! {
@@ -44,18 +47,26 @@ unsafe fn inspect(hash: u64, args: &mut [u64], ret: &mut [u64]) {
   }
   assert_eq!(ret.len(), 1);
   match hash {
-    COMPUTED_FLOAT => {
+    COMPUTED_FLOAT | FLOAT_14 => {
       assert_eq!(args.len(), 3);
       assert_eq!(args[1], 0x1234_FEDC);
-      if live {
+      if live || hash == FLOAT_14 {
         // SAFETY: the last argument points to a writable float.
-        unsafe { (args[2] as *mut f32).write(-2.25) };
+        unsafe { (args[2] as *mut f32).write(if live { -2.25 } else { 1.5 }) };
       }
       ret[0] = u64::from(live);
     }
     0xBD10_8B2F_2E5D_5F55 => {
       assert_eq!(args.len(), 1);
       ret[0] = u64::from(live);
+    }
+    LINKED_FLOAT => {
+      assert_eq!(args.len(), 1);
+      ret[0] = u64::from(if live { 3.25f32 } else { 0.0 }.to_bits());
+    }
+    NORMALIZED_SCALAR => {
+      assert_eq!(args.len(), 1);
+      ret[0] = u64::from(if live { 0.5f32 } else { 0.0 }.to_bits());
     }
     _ => panic!("unexpected native {hash:016X}"),
   }
@@ -81,18 +92,26 @@ fn entity_references_resolve_typed_handles_and_keep_null_as_a_pointer_slot() {
   assert!(declare::types([signature]).contains("type Entity ="));
 
   let engine = Engine::new(Duration::from_millis(300)).expect("the engine starts");
-  let job = engine.eval(
-    "const live = '00000000000012340000000000005678';
+  let job = engine
+    .eval(
+      "const live = '00000000000012340000000000005678';
      const stale = '00000000000022220000000000004444';
      let rejected = false;
      try { natives.hasLinkedEntityComponentFlag5(4660n); }
      catch (error) { rejected = error instanceof TypeError; }
      const [ok, value] = natives.tryGetEntityKeyedComponentComputedFloat(live, 0x1234FEDC);
      const [found, empty] = natives.tryGetEntityKeyedComponentComputedFloat(stale, 0x1234FEDC);
-     return rejected && ok && value === -2.25 && !found && empty === 0 && !natives.hasLinkedEntityComponentFlag5(null);",
-    None,
-    Instant::now(),
-  ).expect("the code runs");
+     const [hasFloat14, float14] = natives.tryGetEntityKeyedComponentFloat14(live, 0x1234FEDC);
+     const [hasStaleFloat14, defaultFloat14] = natives.tryGetEntityKeyedComponentFloat14(stale, 0x1234FEDC);
+     return rejected && ok && value === -2.25 && !found && empty === 0 && !natives.hasLinkedEntityComponentFlag5(null)
+       && hasFloat14 && float14 === -2.25 && !hasStaleFloat14 && defaultFloat14 === 1.5
+       && natives.getLinkedComponentFloat5a8(live) === 3.25 && natives.getLinkedComponentFloat5a8(null) === 0
+       && natives.getReferencedPedComponentNormalizedScalar(live) === 0.5
+       && natives.getReferencedPedComponentNormalizedScalar(null) === 0;",
+      None,
+      Instant::now(),
+    )
+    .expect("the code runs");
   assert_eq!(engine.eval_result(job), Some(Ok("true".to_owned())));
-  assert_eq!(RESOLUTIONS.get(), 3);
+  assert_eq!(RESOLUTIONS.get(), 7);
 }
