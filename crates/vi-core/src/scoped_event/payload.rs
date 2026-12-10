@@ -77,6 +77,8 @@ pub fn clear_unused_payload_bytes(vtable: u32, bytes: &mut [u8]) -> Option<()> {
   match vtable {
     // 0x1454256D2 initializes one byte at +40 before the two DWORDs at +44 and +48.
     0x0618_7370 => bytes.get_mut(1..4)?.fill(0),
+    // 0x141D107D6 through 0x141D107E1 initialize fourteen bytes. The clone copies all sixteen.
+    0x0618_73E0 | 0x0618_7450 => bytes.get_mut(14..16)?.fill(0),
     // 0x1422063DB through 0x1422063FE initialize ten of the twelve copied bytes.
     0x0618_7750 | 0x0618_77C0 => bytes.get_mut(10..12)?.fill(0),
     // 0x1426E74EA, 0x1417CAEBD and 0x141903506 initialize a DWORD and one byte.

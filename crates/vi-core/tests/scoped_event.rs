@@ -78,6 +78,8 @@ fn scoped_event_direct_snapshot_zeros_only_record_padding() {
 
   for (hash, vtable, writer, padding) in [
     (0x1A42_1B89, 0x0618_7370, 0x0220_7B30, 1..4),
+    (0x8640_7E20, 0x0618_73E0, 0x0220_DE00, 14..16),
+    (0x8640_7E20, 0x0618_7450, 0x0220_DE00, 14..16),
     (0x09C1_9B90, 0x0618_7750, 0x0220_7B30, 10..12),
     (0x09C1_9B90, 0x0618_77C0, 0x0220_7B30, 10..12),
     (0xD579_3EAB, 0x0620_E220, 0x0220_C860, 5..8),
