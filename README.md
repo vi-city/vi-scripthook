@@ -9,8 +9,10 @@ them, and an MCP server through which an AI agent can look up commands and run c
 
 ## What it is
 
-- **The scripthook** (`vi_scripthook.dll`), loaded into the game by larp. It finds the game's native commands, runs
-  the scripts of `Larp\mods\scripts` on the game's script thread, and reloads them when F11 is pressed.
+- **The scripthook** (`vi_scripthook.dll`), which gets into the game through `xinput1_4.dll`: a stand-in for the
+  system's input DLL, put in larp's `bin` folder, that passes every call on to the real one and loads the
+  scripthook. It finds the game's native commands, runs the scripts of `Larp\mods\scripts` on a script thread of
+  its own among the game's, and reloads them when F11 is pressed.
 - **Scripts** are `.js` files of that folder, or folders with a `main.js` in them. Each runs in an engine of its own
   (QuickJS), calls the game as `natives.getEntityCoords(ped, true)`, waits with `await wait(ms)`, and calls what
   another script exports with `import { lap } from "script:racing"`. A script can be turned off, and stays off.
