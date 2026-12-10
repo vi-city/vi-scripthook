@@ -28,7 +28,7 @@ fn scoped_event_inline_text_preserves_content_and_clears_the_unused_tail() {
 
   let mut bytes = [0xAB; 140];
   bytes[12..16].copy_from_slice(b"abc\0");
-  assert_eq!(clear_unused_payload_bytes(0x0618_7370, &mut bytes), Some(()));
+  assert_eq!(clear_unused_payload_bytes(0x0618_74C0, &mut bytes), Some(()));
   assert_eq!(bytes[139], 0xAB);
   assert_eq!(clear_unused_payload_bytes(0x063D_C2D0, &mut bytes), Some(()));
   assert_eq!(&bytes[..12], &[0xAB; 12]);
@@ -52,6 +52,27 @@ fn scoped_event_inline_text_preserves_content_and_clears_the_unused_tail() {
   assert_eq!(&presence[132..144], &[0xAB; 12]);
   assert_eq!(presence[144], b'd');
   assert_eq!(&presence[145..], &[0; 127]);
+}
+
+#[test]
+fn scoped_event_direct_snapshot_zeros_only_record_padding() {
+  use vi_core::scoped_event::payload::{clear_unused_payload_bytes, direct_layout};
+
+  for (hash, vtable, writer, padding) in [
+    (0x1A42_1B89, 0x0618_7370, 0x0220_7B30, 1..4),
+    (0x09C1_9B90, 0x0618_7750, 0x0220_7B30, 10..12),
+    (0x09C1_9B90, 0x0618_77C0, 0x0220_7B30, 10..12),
+    (0xD579_3EAB, 0x0620_E220, 0x0220_C860, 5..8),
+    (0xB9E4_3EC4, 0x0624_6D70, 0x0220_C860, 5..8),
+  ] {
+    let layout = direct_layout(hash, vtable, writer).expect("direct event record");
+    let mut bytes: Vec<_> = (1..=layout.bytes as u8).collect();
+    let mut expected = bytes.clone();
+    expected[padding.clone()].fill(0);
+    assert_eq!(clear_unused_payload_bytes(vtable, &mut bytes[..padding.end - 1]), None);
+    assert_eq!(clear_unused_payload_bytes(vtable, &mut bytes), Some(()));
+    assert_eq!(bytes, expected);
+  }
 }
 
 #[test]

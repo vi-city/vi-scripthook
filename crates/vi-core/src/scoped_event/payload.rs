@@ -75,6 +75,12 @@ pub fn direct_layout(event_hash: u32, vtable: u32, writer: u32) -> Option<Layout
 
 pub fn clear_unused_payload_bytes(vtable: u32, bytes: &mut [u8]) -> Option<()> {
   match vtable {
+    // 0x1454256D2 initializes one byte at +40 before the two DWORDs at +44 and +48.
+    0x0618_7370 => bytes.get_mut(1..4)?.fill(0),
+    // 0x1422063DB through 0x1422063FE initialize ten of the twelve copied bytes.
+    0x0618_7750 | 0x0618_77C0 => bytes.get_mut(10..12)?.fill(0),
+    // 0x1426E74EA, 0x1417CAEBD and 0x141903506 initialize a DWORD and one byte.
+    0x0620_E220 | 0x0624_6D70 => bytes.get_mut(5..8)?.fill(0),
     // 0x1426F44C0 writes a byte and DWORD at offsets 32 and 36, then copies the gap.
     0x0622_5D30 | 0x062B_7BD0 => bytes.get_mut(33..36)?.fill(0),
     // 0x1426FB730 initializes the byte at 44. The writer includes its trailing alignment.
