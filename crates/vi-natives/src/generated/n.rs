@@ -368,7 +368,7 @@ pub unsafe fn network_is_handle_valid(gamer_handle: &crate::types::GamerHandle) 
   __ret[0] != 0
 }
 
-/// `NETWORK_IS_HOST_OF_THIS_SCRIPT` (`0x19F9E54A7C32665E`), name confidence 95 of 100. Always false in this build.
+/// `NETWORK_IS_HOST_OF_THIS_SCRIPT` (`0x19F9E54A7C32665E`), name confidence 95 of 100. Always true in build 1.0.2.1.
 ///
 /// # Safety
 ///
@@ -381,8 +381,8 @@ pub unsafe fn network_is_host_of_this_script() -> bool {
   __ret[0] != 0
 }
 
-/// `NETWORK_IS_PLAYER_A_PARTICIPANT` (`0x4834287BC35A7093`), name confidence 98 of 100. True when the selected player
-/// is a participant in the script.
+/// `NETWORK_IS_PLAYER_A_PARTICIPANT` (`0x4834287BC35A7093`), name confidence 98 of 100. Returns true when the low byte
+/// of the player argument is zero in build 1.0.2.1.
 ///
 /// # Safety
 ///

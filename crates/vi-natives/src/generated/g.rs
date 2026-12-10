@@ -2916,8 +2916,9 @@ pub unsafe fn get_current_runtime_reference_status() -> u8 {
   __ret[0] as u8
 }
 
-/// `GET_CURRENT_SCRIPT_CONTEXT_INDEXED_VALUE` (`0x4566E7F729CA9638`), name confidence 98 of 100. Signed result from the
-/// current script context entry lookup.
+/// `GET_CURRENT_SCRIPT_CONTEXT_INDEXED_VALUE` (`0x4566E7F729CA9638`), name confidence 98 of 100. Returns the number of
+/// events in the requested category that match the active script subscriptions. Rebuilds the current context event list
+/// used by the cursor and payload natives.
 ///
 /// # Safety
 ///

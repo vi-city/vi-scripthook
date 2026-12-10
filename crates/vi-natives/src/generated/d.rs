@@ -1641,8 +1641,9 @@ pub unsafe fn dispatch_scoped_script_command(command_key: u32, scope_id: u32, op
   unsafe { crate::invoke(0x5A802FD298FC7A2C, &mut __args, &mut []) };
 }
 
-/// `DISPATCH_SCOPED_SCRIPT_OPERATION` (`0xB43C52820BB931FC`), name confidence 96 of 100. Returns zero after writing the
-/// event payload and 5 when no event matches the slot. Other statuses come from the selected event serializer.
+/// `DISPATCH_SCOPED_SCRIPT_OPERATION` (`0xB43C52820BB931FC`), name confidence 96 of 100. Returns 5 when no event
+/// matches the slot. Otherwise returns the selected serializer status. Status 0 allows the caller to read the output
+/// record. Some event classes return 0 without changing that record.
 ///
 /// # Safety
 ///
