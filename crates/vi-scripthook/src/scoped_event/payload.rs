@@ -86,34 +86,49 @@ fn dispatch(category: u32, index: u32) -> Result<DispatchResult, ReadError> {
       });
     }
     let object = list.pool(events.base)?.object(index)?;
-    let (vtable, writer) = event_writer(events.base, object).ok_or(ReadError::UnsupportedPayload)?;
-    if let Span::NoWrite(status) = writer.span
+    let (vtable_rva, serializer_rva) = serializer_rvas(events, object).ok_or(ReadError::UnsupportedPayload)?;
+    let writer = verified_writer(serializer_rva);
+    if let Some(Writer {
+      span: Span::NoWrite(status),
+      ..
+    }) = writer
       && status != 0
     {
       return Ok(DispatchResult { status, payload: None });
     }
     let id = list.event_id(object)?;
     let hash = events.event_hash(category, id).ok_or(ReadError::StaleList)?;
-    let Some(layout) = event_layout(category, id, hash, vtable, writer) else {
+    let unverified = ReadError::UnverifiedEvent {
+      category,
+      event_hash: hash,
+      vtable_rva,
+      serializer_rva,
+    };
+    let writer = writer.ok_or(unverified)?;
+    let Some(layout) = event_layout(category, id, hash, vtable_rva, writer) else {
       return match writer.span {
         Span::NoWrite(status) => Ok(DispatchResult { status, payload: None }),
-        _ => Err(ReadError::UnsupportedPayload),
+        _ => Err(unverified),
       };
     };
     // SAFETY: this is the event's vtable slot +0x38 and its verified build-specific writer.
     let target = unsafe { mem::transmute::<usize, Serialize>(events.base + writer.rva as usize) };
-    crate::native_scope::with_native_roots(|| serialize(events, object, target, layout, vtable))
+    crate::native_scope::with_native_roots(|| serialize(events, object, target, layout, vtable_rva))
       .ok_or(ReadError::Unavailable)?
   })
 }
 
-fn event_writer(base: usize, object: usize) -> Option<(u32, Writer)> {
+fn serializer_rvas(events: &Events, object: usize) -> Option<(u32, u32)> {
   let vtable = pointer(object)?;
+  let vtable_rva = events.image_rva(vtable)?;
   let target = pointer(vtable.checked_add(payload::WRITER_SLOT)?)?;
-  let rva = u32::try_from(target.checked_sub(base)?).ok()?;
+  Some((vtable_rva, events.image_rva(target)?))
+}
+
+fn verified_writer(rva: u32) -> Option<Writer> {
   let writers = WRITERS.get()?;
   let index = writers.binary_search_by_key(&rva, |writer| writer.rva).ok()?;
-  Some((u32::try_from(vtable.checked_sub(base)?).ok()?, writers[index]))
+  Some(writers[index])
 }
 
 fn event_layout(category: u32, id: u32, hash: u32, vtable: u32, writer: Writer) -> Option<Layout> {

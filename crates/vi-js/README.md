@@ -432,8 +432,10 @@ when the layout is unknown. A nonzero serializer status returns with a null payl
 If the record has a managed field, `payload.reference` gives its byte offset and its value as a string, `Uint32Array`,
 `BigUint64Array`, or `null`. The corresponding eight bytes in `payload.bytes` are zeroed.
 The stock host handles verified layouts from the category-0 name table, verified classes
-that store their event hash directly, and category-4 queued events with known untraced VM types. It throws for an unsupported layout before invoking its
-serializer. The Rust entry point is `vi_natives::scoped_event::dispatch`.
+that store their event hash directly, and category-4 queued events with known untraced VM
+types. It throws for an unsupported layout before invoking its serializer. When the host can
+identify the event class in the game image, the error includes the category, type hash,
+vtable RVA, and serializer RVA. The Rust entry point is `vi_natives::scoped_event::dispatch`.
 
 ```js
 const category = 4;

@@ -21,6 +21,7 @@ type ThreadByNumber = unsafe extern "win64" fn(u32) -> usize;
 
 struct Events {
   base: usize,
+  image_size: u32,
   scripts: ScriptLock,
   registry: ScriptLock,
   active: ActiveNumber,
@@ -61,6 +62,7 @@ impl Events {
     Some(unsafe {
       Self {
         base,
+        image_size: image.headers().size_of_image,
         scripts: ScriptLock::new(
           base + vm::SCRIPT_LOCK as usize,
           base + try_lock as usize,
@@ -75,6 +77,11 @@ impl Events {
         thread: mem::transmute::<usize, ThreadByNumber>(base + rvas.thread_by_number as usize),
       }
     })
+  }
+
+  fn image_rva(&self, address: usize) -> Option<u32> {
+    let rva = u32::try_from(address.checked_sub(self.base)?).ok()?;
+    (rva < self.image_size).then_some(rva)
   }
 
   fn context(&self) -> Option<usize> {

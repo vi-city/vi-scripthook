@@ -19,6 +19,12 @@ pub enum ReadError {
   Unavailable,
   StaleList,
   UnsupportedPayload,
+  UnverifiedEvent {
+    category: u32,
+    event_hash: u32,
+    vtable_rva: u32,
+    serializer_rva: u32,
+  },
   InvalidPayload,
 }
 
@@ -29,6 +35,17 @@ impl fmt::Display for ReadError {
       Self::Unavailable => "Script event lookup is unavailable on this thread",
       Self::StaleList => "The current script event list is no longer valid",
       Self::UnsupportedPayload => "This event serializer and payload layout are not verified",
+      Self::UnverifiedEvent {
+        category,
+        event_hash,
+        vtable_rva,
+        serializer_rva,
+      } => {
+        return write!(
+          f,
+          "Unverified event payload layout in category {category}, type 0x{event_hash:08X}, vtable RVA 0x{vtable_rva:08X}, serializer RVA 0x{serializer_rva:08X}"
+        );
+      }
       Self::InvalidPayload => "The game returned an invalid event payload",
     })
   }

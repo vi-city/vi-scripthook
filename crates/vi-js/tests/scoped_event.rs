@@ -103,7 +103,12 @@ fn scoped_event_dispatch_returns_owned_bytes_and_typed_references() {
 
   set_dispatcher(|category, index| {
     if category != 0 {
-      return Err(ReadError::UnsupportedPayload);
+      return Err(ReadError::UnverifiedEvent {
+        category,
+        event_hash: 0x1234_ABCD,
+        vtable_rva: 0x654_3210,
+        serializer_rva: 0x234_5678,
+      });
     }
     let payload = match index {
       0 => Some(EventPayload {
@@ -154,7 +159,10 @@ fn scoped_event_dispatch_returns_owned_bytes_and_typed_references() {
     if (empty !== 0 || unwritten !== null) return false;
     const [skipped, noPayload] = read(0, 5);
     if (skipped !== 3 || noPayload !== null) return false;
-    try { read(1, 0); } catch (error) { return error.message.includes('layout'); }
+    try { read(1, 0); } catch (error) {
+      return ['layout', 'category 1', 'type 0x1234ABCD', 'vtable RVA 0x06543210',
+        'serializer RVA 0x02345678'].every(part => error.message.includes(part));
+    }
     return false;
   ";
   let id = engine.eval(script, None, Instant::now()).expect("run script");
